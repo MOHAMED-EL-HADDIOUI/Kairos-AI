@@ -120,6 +120,14 @@ const Store = {
         this._state.activeView = seed.activeView;
       }
     }
+
+    // Trigger local SQLite database migration & synchronization
+    if (typeof window !== 'undefined' && window.KairosMigrationService) {
+      window.KairosMigrationService.migrateLocalStorageToSQLite().catch((e) => {
+        console.warn('SQLite auto-migration warning:', e);
+      });
+    }
+
     return this._state;
   },
 
@@ -128,6 +136,10 @@ const Store = {
     if (this._saveTimer) clearTimeout(this._saveTimer);
     this._saveTimer = setTimeout(() => {
       try {
+        if (typeof window !== 'undefined' && window.KairosDatabase) {
+          window.KairosDatabase.setMemory(STORE_KEY, this._state);
+        }
+
         localStorage.setItem(STORE_KEY, JSON.stringify(this._state));
       } catch (e) {
         console.warn('[Store] Failed to save:', e);

@@ -36,9 +36,15 @@ module.exports = [
       },
     },
   },
-  // Renderer (browser)
+  // Renderer & Shared Client Code
   {
-    files: ['src/renderer/**/*.js'],
+    files: [
+      'src/renderer/**/*.js',
+      'src/design/**/*.js',
+      'src/database/**/*.js',
+      'src/repositories/**/*.js',
+      'src/services/**/*.js',
+    ],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'script',
