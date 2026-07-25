@@ -1,0 +1,269 @@
+// Kairos AI — Productivity Suite View v1.0
+// Comprehensive productivity hub: Calendar & Planner, Kanban Board, Focus Mode / Pomodoro Timer, and Whiteboard & Mind Map.
+/* global Store, setInterval, clearInterval */
+
+const ProductivityView = (() => {
+  let _activeSubtab = 'pomodoro';
+  let _pomodoroSeconds = 25 * 60;
+  let _timerInterval = null;
+  let _isTimerRunning = false;
+
+  const SUBTABS = [
+    { id: 'pomodoro', name: 'Focus & Pomodoro', icon: '⏱️' },
+    { id: 'kanban', name: 'Kanban Board', icon: '📋' },
+    { id: 'calendar', name: 'Calendar & Planner', icon: '📅' },
+    { id: 'whiteboard', name: 'Whiteboard & MindMap', icon: '🧠' },
+  ];
+
+  function render(container) {
+    container.innerHTML = `
+      <div class="prod-suite-layout" style="display: flex; flex-direction: column; height: 100%; padding: var(--sp-4); gap: var(--sp-4);">
+        <!-- Top Subtab Navigation -->
+        <div style="display: flex; justify-content: space-between; align-items: center; background: var(--k-s1); padding: 8px var(--sp-3); border-radius: var(--r-md); border: 1px solid var(--k-border);">
+          <div style="display: flex; gap: var(--sp-2);">
+            ${SUBTABS.map(
+              (st) => `
+              <button class="prod-subtab-btn ${st.id === _activeSubtab ? 'active' : ''}" data-subtab="${st.id}" style="display: flex; align-items: center; gap: 6px; padding: 6px var(--sp-3); background: ${st.id === _activeSubtab ? 'var(--k-s3)' : 'transparent'}; border: 1px solid ${st.id === _activeSubtab ? 'var(--k-violet)' : 'transparent'}; border-radius: var(--r-sm); color: var(--k-t1); font-weight: var(--fw-medium); cursor: pointer;">
+                <span>${st.icon}</span> ${st.name}
+              </button>
+            `
+            ).join('')}
+          </div>
+          <span style="font-size: var(--text-2xs); color: var(--k-t3);">Kairos Productivity Suite v1.0</span>
+        </div>
+
+        <!-- Subtab Content Viewport -->
+        <main class="prod-suite-viewport" style="flex: 1; background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); overflow: hidden;">
+          ${renderSubtabContent()}
+        </main>
+      </div>
+    `;
+
+    bindEvents(container);
+  }
+
+  function renderSubtabContent() {
+    switch (_activeSubtab) {
+      case 'pomodoro':
+        return renderPomodoro();
+      case 'kanban':
+        return renderKanban();
+      case 'calendar':
+        return renderCalendar();
+      case 'whiteboard':
+        return renderWhiteboard();
+      default:
+        return renderPomodoro();
+    }
+  }
+
+  // ── 1. FOCUS & POMODORO TIMER ─────────────────────────────────────────────
+  function renderPomodoro() {
+    const mins = Math.floor(_pomodoroSeconds / 60);
+    const secs = _pomodoroSeconds % 60;
+    const timeStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    return `
+      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: var(--sp-6);">
+        <div style="text-align: center;">
+          <h2 style="font-size: var(--text-2xl); font-weight: var(--fw-bold); color: var(--k-t1);">Deep Focus Mode</h2>
+          <p style="font-size: var(--text-sm); color: var(--k-t3);">Stay focused on your priority target for 25 minutes</p>
+        </div>
+
+        <!-- Circular Timer Ring -->
+        <div style="position: relative; width: 220px; height: 220px; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, var(--k-s2) 0%, var(--k-s1) 100%); border-radius: 50%; border: 4px solid var(--k-violet-dim); box-shadow: 0 0 32px var(--k-violet-glow);">
+          <div style="font-size: 48px; font-weight: var(--fw-black); font-family: var(--font-mono); color: var(--k-t1);">${timeStr}</div>
+        </div>
+
+        <!-- Timer Controls -->
+        <div style="display: flex; gap: var(--sp-3);">
+          <button id="btn-pomo-toggle" style="padding: 12px var(--sp-6); background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-md); font-weight: var(--fw-semi); cursor: pointer; font-size: var(--text-base);">
+            ${_isTimerRunning ? '⏸ Pause' : '▶ Start Focus'}
+          </button>
+          <button id="btn-pomo-reset" style="padding: 12px var(--sp-4); background: var(--k-s2); color: var(--k-t1); border: 1px solid var(--k-border); border-radius: var(--r-md); font-weight: var(--fw-medium); cursor: pointer;">
+            🔄 Reset
+          </button>
+        </div>
+
+        <!-- Presets -->
+        <div style="display: flex; gap: var(--sp-2);">
+          <button class="btn-pomo-preset" data-mins="25" style="padding: 4px 12px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-full); color: var(--k-t2); cursor: pointer;">25m Work</button>
+          <button class="btn-pomo-preset" data-mins="5" style="padding: 4px 12px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-full); color: var(--k-t2); cursor: pointer;">5m Short Break</button>
+          <button class="btn-pomo-preset" data-mins="15" style="padding: 4px 12px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-full); color: var(--k-t2); cursor: pointer;">15m Long Break</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── 2. KANBAN BOARD ────────────────────────────────────────────────────────
+  function renderKanban() {
+    const tasks = Store.get('tasks') || [];
+    const todo = tasks.filter((t) => !t.done && t.priority !== 'High');
+    const doing = tasks.filter((t) => !t.done && t.priority === 'High');
+    const done = tasks.filter((t) => t.done);
+
+    return `
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); height: 100%; overflow-x: auto;">
+        <!-- Column 1: Todo -->
+        <div style="background: var(--k-s2); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2);">
+          <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t2); display: flex; justify-content: space-between;">
+            <span>To Do (${todo.length})</span>
+          </div>
+          <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-2);">
+            ${todo.map((t) => renderKanbanCard(t)).join('')}
+          </div>
+        </div>
+
+        <!-- Column 2: In Progress -->
+        <div style="background: var(--k-s2); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2);">
+          <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-violet-light); display: flex; justify-content: space-between;">
+            <span>In Progress (${doing.length})</span>
+          </div>
+          <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-2);">
+            ${doing.map((t) => renderKanbanCard(t)).join('')}
+          </div>
+        </div>
+
+        <!-- Column 3: Completed -->
+        <div style="background: var(--k-s2); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2);">
+          <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-gold); display: flex; justify-content: space-between;">
+            <span>Completed (${done.length})</span>
+          </div>
+          <div style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-2);">
+            ${done.map((t) => renderKanbanCard(t)).join('')}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderKanbanCard(task) {
+    return `
+      <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-sm); padding: var(--sp-2); font-size: var(--text-xs);">
+        <div style="font-weight: var(--fw-semi); color: var(--k-t1);">${task.title}</div>
+        <div style="display: flex; justify-content: space-between; margin-top: 6px; color: var(--k-t3); font-size: 10px;">
+          <span>${task.project || 'General'}</span>
+          <span>${task.due || 'No date'}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── 3. CALENDAR & PLANNER ──────────────────────────────────────────────────
+  function renderCalendar() {
+    const interviews = Store.get('careerInterviews') || [];
+    return `
+      <div style="display: flex; flex-direction: column; height: 100%; gap: var(--sp-3);">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Weekly Schedule & Events</h3>
+          <span style="font-size: var(--text-xs); color: var(--k-t3);">July 2026</span>
+        </div>
+        <div style="flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; overflow-y: auto;">
+          ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+            .map(
+              (day, idx) => `
+            <div style="background: var(--k-s2); border-radius: var(--r-sm); padding: 8px; display: flex; flex-direction: column; gap: 8px;">
+              <div style="font-size: var(--text-xs); font-weight: var(--fw-bold); color: var(--k-t2); text-align: center;">${day}</div>
+              <div style="font-size: 10px; color: var(--k-t3); text-align: center;">Jul ${20 + idx}</div>
+              ${interviews
+                .filter((i) => i.date && new Date(i.date).getDay() === idx + 1)
+                .map(
+                  (ev) => `
+                <div style="background: var(--k-violet-dim); border: 1px solid var(--k-violet); padding: 4px; border-radius: var(--r-sm); font-size: 10px; color: var(--k-violet-light);">
+                  📌 ${ev.company} (${ev.time || 'TBD'})
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // ── 4. WHITEBOARD & MINDMAP ────────────────────────────────────────────────
+  function renderWhiteboard() {
+    return `
+      <div style="display: flex; flex-direction: column; height: 100%; gap: var(--sp-3);">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Visual MindMap & Architecture Canvas</h3>
+          <button style="padding: 4px 10px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); cursor: pointer; font-size: var(--text-xs);">+ Add Node</button>
+        </div>
+        <div style="flex: 1; background: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 20px 20px; border-radius: var(--r-md); border: 1px solid var(--k-border); position: relative; display: flex; align-items: center; justify-content: center;">
+          <!-- Node Canvas Simulation -->
+          <div style="position: absolute; top: 30%; left: 40%; background: var(--k-s3); border: 2px solid var(--k-violet); padding: 12px var(--sp-4); border-radius: var(--r-md); color: var(--k-t1); font-weight: var(--fw-bold); font-size: var(--text-sm); box-shadow: 0 0 16px var(--k-violet-glow);">
+            🚀 Career Goal: Staff AI Engineer
+          </div>
+          <div style="position: absolute; top: 55%; left: 25%; background: var(--k-s2); border: 1px solid var(--k-gold); padding: 10px var(--sp-3); border-radius: var(--r-sm); color: var(--k-t1); font-size: var(--text-xs);">
+            📄 Resume Tailoring & ATS (96%)
+          </div>
+          <div style="position: absolute; top: 55%; left: 58%; background: var(--k-s2); border: 1px solid var(--k-blue); padding: 10px var(--sp-3); border-radius: var(--r-sm); color: var(--k-t1); font-size: var(--text-xs);">
+            🎤 System Design Interview Prep
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function bindEvents(container) {
+    container.querySelectorAll('.prod-subtab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        _activeSubtab = btn.dataset.subtab;
+        render(container);
+      });
+    });
+
+    const btnPomoToggle = container.querySelector('#btn-pomo-toggle');
+    if (btnPomoToggle) {
+      btnPomoToggle.addEventListener('click', () => {
+        if (_isTimerRunning) {
+          clearInterval(_timerInterval);
+          _isTimerRunning = false;
+        } else {
+          _isTimerRunning = true;
+          _timerInterval = setInterval(() => {
+            if (_pomodoroSeconds > 0) {
+              _pomodoroSeconds--;
+              render(container);
+            } else {
+              clearInterval(_timerInterval);
+              _isTimerRunning = false;
+            }
+          }, 1000);
+        }
+        render(container);
+      });
+    }
+
+    const btnPomoReset = container.querySelector('#btn-pomo-reset');
+    if (btnPomoReset) {
+      btnPomoReset.addEventListener('click', () => {
+        clearInterval(_timerInterval);
+        _isTimerRunning = false;
+        _pomodoroSeconds = 25 * 60;
+        render(container);
+      });
+    }
+
+    container.querySelectorAll('.btn-pomo-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clearInterval(_timerInterval);
+        _isTimerRunning = false;
+        _pomodoroSeconds = parseInt(btn.dataset.mins, 10) * 60;
+        render(container);
+      });
+    });
+  }
+
+  return { render };
+})();
+
+if (typeof window !== 'undefined') {
+  window.ProductivityView = ProductivityView;
+}
+if (typeof module !== 'undefined') {
+  module.exports = ProductivityView;
+}

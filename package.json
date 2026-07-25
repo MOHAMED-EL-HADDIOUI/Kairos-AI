@@ -1,0 +1,47 @@
+{
+  "name": "kairos-ai",
+  "version": "1.0.0",
+  "description": "Kairos AI — Universal AI Desktop Operating System. Multi-provider LLMs, Enterprise RAG, Document Studio, Career Hub CRM, Productivity Suite, 10 Premium Themes.",
+  "main": "src/main/main.js",
+  "scripts": {
+    "dev": "electron .",
+    "start": "electron .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src/",
+    "lint:fix": "eslint src/ --fix",
+    "format": "prettier --write \"src/**/*.{js,css,html}\"",
+    "build:win": "electron-builder --win",
+    "build:mac": "electron-builder --mac",
+    "build:linux": "electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.kairosai.app",
+    "productName": "Kairos AI",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "node_modules/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/",
+        "to": "assets/"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-store": "^8.1.0",
+    "mammoth": "^1.6.0",
+    "pdfjs-dist": "^3.11.174"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.0",
+    "eslint": "^10.7.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.9.6",
+    "vitest": "^4.1.10"
+  }
+}

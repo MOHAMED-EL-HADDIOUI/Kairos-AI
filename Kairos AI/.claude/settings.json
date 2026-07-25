@@ -1,0 +1,12 @@
+{
+    "env": {
+        "ANTHROPIC_AUTH_TOKEN": "Hydra-d37acb9bb98699b2e9b846a5c14a9413aeba0b84e3277315",
+        "ANTHROPIC_BASE_URL": "http://localhost:31415",
+        "ANTHROPIC_MODEL": "minimaxai/minimax-m3",
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": "minimaxai/minimax-m3",
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": "minimaxai/minimax-m3",
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": "minimaxai/minimax-m3",
+        "CLAUDE_CODE_SUBAGENT_MODEL": "minimaxai/minimax-m3"
+    }
+}
+

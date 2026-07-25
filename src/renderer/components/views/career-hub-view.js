@@ -1,0 +1,578 @@
+// Kairos AI — Career Hub View v3.0
+// Full Career CRM: Contacts, Interviews, Salary Tracker, Offer Comparison, Career Timeline
+/* global Store */
+
+const CareerHubView = (() => {
+  let _activeTab = 'contacts';
+
+  const TABS = [
+    { id: 'contacts', label: 'Contacts', icon: '👤' },
+    { id: 'interviews', label: 'Interviews', icon: '🎤' },
+    { id: 'interview-sim', label: 'AI Interview Simulator', icon: '🤖' },
+    { id: 'salary', label: 'Salary Tracker', icon: '💰' },
+    { id: 'offers', label: 'Offer Compare', icon: '🤝' },
+    { id: 'timeline', label: 'Timeline', icon: '📅' },
+  ];
+
+  function render(container) {
+    container.innerHTML = `
+      <div class="career-hub-layout">
+        <div class="career-hub-header">
+          <div>
+            <h1 class="career-hub-title">Career Hub</h1>
+            <p class="career-hub-subtitle">Your unified career operations center</p>
+          </div>
+          <button class="btn-hub-action" id="btn-hub-add">+ Add ${capitalizeFirst(_activeTab.slice(0, -1))}</button>
+        </div>
+
+        <div class="career-hub-tabs">
+          ${TABS.map(
+            (t) => `
+            <button class="career-hub-tab ${_activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">
+              <span class="career-tab-icon">${t.icon}</span>
+              ${t.label}
+            </button>
+          `
+          ).join('')}
+        </div>
+
+        <div class="career-hub-body" id="career-hub-body">
+          ${renderTabContent()}
+        </div>
+      </div>
+
+      <!-- Add Modal -->
+      <div class="modal-backdrop hidden" id="hub-modal-backdrop">
+        <div class="hub-modal" id="hub-modal">
+          <div class="hub-modal-header">
+            <h3 id="hub-modal-title">Add Contact</h3>
+            <button class="hub-modal-close" id="btn-hub-modal-close">✕</button>
+          </div>
+          <div class="hub-modal-body" id="hub-modal-body"></div>
+          <div class="hub-modal-footer">
+            <button class="btn-modal-cancel" id="btn-hub-modal-cancel">Cancel</button>
+            <button class="btn-modal-save" id="btn-hub-modal-save">Save</button>
+          </div>
+        </div>
+      </div>
+    `;
+    bindEvents(container);
+  }
+
+  function renderTabContent() {
+    switch (_activeTab) {
+      case 'contacts':
+        return renderContacts();
+      case 'interviews':
+        return renderInterviews();
+      case 'interview-sim':
+        return renderInterviewSim();
+      case 'salary':
+        return renderSalary();
+      case 'offers':
+        return renderOffers();
+      case 'timeline':
+        return renderTimeline();
+      default:
+        return '';
+    }
+  }
+
+  function renderInterviewSim() {
+    return `
+      <div style="display: flex; flex-direction: column; gap: var(--sp-4); height: 100%;">
+        <div style="background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); display: flex; justify-content: space-between; align-items: center;">
+          <div>
+            <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">AI Technical & Behavioral Mock Interviewer</h3>
+            <p style="font-size: var(--text-xs); color: var(--k-t3);">Simulate realistic FAANG/Startup interviews with instant STAR framework scoring</p>
+          </div>
+          <button class="btn-hub-action" id="btn-sim-start">▶ Start Mock Session</button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); flex: 1;">
+          <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-3);">
+            <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-violet-light);">Active Interview Question</div>
+            <div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-sm); line-height: 1.5; color: var(--k-t1);">
+              "Tell me about a time you had to redesign a critical system architecture under severe time constraints. What tradeoffs did you consider?"
+            </div>
+            <textarea placeholder="Type your STAR framework response here (Situation, Task, Action, Result)…" style="flex: 1; padding: var(--sp-3); background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); resize: none;"></textarea>
+            <button style="padding: 10px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); font-weight: var(--fw-semi); cursor: pointer;">Evaluate My Response</button>
+          </div>
+
+          <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2);">
+            <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-gold);">AI Feedback & STAR Score</div>
+            <div style="flex: 1; background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-xs); color: var(--k-t2); overflow-y: auto;">
+              <p><strong>STAR Metrics:</strong></p>
+              <ul>
+                <li>Situation Clarity: 95%</li>
+                <li>Action Specificity: 90%</li>
+                <li>Quantified Result: 88%</li>
+              </ul>
+              <br/>
+              <p>Your previous answer demonstrated strong leadership and technical mastery of Electron IPC optimization. Suggest highlighting memory footprint numbers.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ── CONTACTS ────────────────────────────────────────────────────────────
+  function renderContacts() {
+    const contacts = Store.get('careerContacts') || [];
+    if (contacts.length === 0) {
+      return `<div class="hub-empty"><div class="hub-empty-icon">👤</div><h3>No Contacts Yet</h3><p>Add your first career contact to get started.</p></div>`;
+    }
+    return `
+      <div class="contacts-grid">
+        ${contacts
+          .map(
+            (c) => `
+          <div class="contact-card" data-contact-id="${c.id}">
+            <div class="contact-card-header">
+              <div class="contact-avatar">${getInitials(c.name)}</div>
+              <div class="contact-info">
+                <div class="contact-name">${c.name}</div>
+                <div class="contact-role">${c.title}</div>
+                <div class="contact-company">${c.company}</div>
+              </div>
+              <div class="contact-status contact-status-${c.status?.toLowerCase()}">${c.status || 'Active'}</div>
+            </div>
+            <div class="contact-tags">
+              ${(c.tags || []).map((tag) => `<span class="contact-tag">${tag}</span>`).join('')}
+            </div>
+            <div class="contact-meta">
+              <span class="contact-meta-item">📧 ${c.email || '—'}</span>
+              <span class="contact-meta-item">📅 Last: ${c.lastContact || 'Never'}</span>
+            </div>
+            ${c.notes ? `<p class="contact-notes">${c.notes}</p>` : ''}
+            <div class="contact-actions">
+              <button class="btn-contact-action" onclick="window.open('mailto:${c.email}')">Email</button>
+              <button class="btn-contact-action" data-delete-contact="${c.id}">Delete</button>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  // ── INTERVIEWS ──────────────────────────────────────────────────────────
+  function renderInterviews() {
+    const interviews = Store.get('careerInterviews') || [];
+    const upcoming = interviews.filter((i) => i.status === 'Upcoming');
+    const completed = interviews.filter((i) => i.status === 'Completed');
+
+    return `
+      <div class="interviews-layout">
+        ${
+          upcoming.length > 0
+            ? `
+          <h3 class="interviews-section-label">Upcoming (${upcoming.length})</h3>
+          <div class="interviews-list">
+            ${upcoming.map((i) => renderInterviewCard(i, true)).join('')}
+          </div>
+        `
+            : ''
+        }
+        ${
+          completed.length > 0
+            ? `
+          <h3 class="interviews-section-label" style="margin-top:var(--sp-6)">Completed (${completed.length})</h3>
+          <div class="interviews-list">
+            ${completed.map((i) => renderInterviewCard(i, false)).join('')}
+          </div>
+        `
+            : ''
+        }
+        ${interviews.length === 0 ? `<div class="hub-empty"><div class="hub-empty-icon">🎤</div><h3>No Interviews Yet</h3><p>Schedule your first interview to start tracking.</p></div>` : ''}
+      </div>
+    `;
+  }
+
+  function renderInterviewCard(interview, isUpcoming) {
+    const urgency = isUpcoming ? 'interview-upcoming' : 'interview-done';
+    return `
+      <div class="interview-card ${urgency}">
+        <div class="interview-card-left">
+          <div class="interview-company-logo">${interview.company[0]}</div>
+        </div>
+        <div class="interview-card-body">
+          <div class="interview-top-row">
+            <span class="interview-company">${interview.company}</span>
+            <span class="interview-type-badge">${interview.type}</span>
+          </div>
+          <div class="interview-role">${interview.role}</div>
+          <div class="interview-details-row">
+            <span class="interview-detail-item">📅 ${interview.date}</span>
+            <span class="interview-detail-item">⏰ ${interview.time}</span>
+            <span class="interview-detail-item">📹 ${interview.format}</span>
+          </div>
+          <div class="interview-detail-item">👤 ${interview.interviewer}</div>
+          ${interview.notes ? `<p class="interview-notes">${interview.notes}</p>` : ''}
+        </div>
+        <div class="interview-card-actions">
+          <button class="btn-interview-action" data-delete-interview="${interview.id}">Delete</button>
+          ${isUpcoming ? `<button class="btn-interview-action primary" data-complete-interview="${interview.id}">Mark Done</button>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  // ── SALARY ───────────────────────────────────────────────────────────────
+  function renderSalary() {
+    const benchmarks = Store.get('salaryBenchmarks') || [];
+    const maxComp = benchmarks.reduce((m, b) => Math.max(m, b.totalComp), 0) || 1;
+
+    return `
+      <div class="salary-layout">
+        <div class="salary-summary-row">
+          <div class="salary-stat-card">
+            <div class="salary-stat-label">Market Median</div>
+            <div class="salary-stat-value">${formatCurrency(calcMedian(benchmarks.map((b) => b.base)))}</div>
+            <div class="salary-stat-sub">Base Salary</div>
+          </div>
+          <div class="salary-stat-card">
+            <div class="salary-stat-label">Total Comp Median</div>
+            <div class="salary-stat-value">${formatCurrency(calcMedian(benchmarks.map((b) => b.totalComp)))}</div>
+            <div class="salary-stat-sub">Including Equity & Bonus</div>
+          </div>
+          <div class="salary-stat-card">
+            <div class="salary-stat-label">Tracked Offers</div>
+            <div class="salary-stat-value">${benchmarks.length}</div>
+            <div class="salary-stat-sub">Across ${[...new Set(benchmarks.map((b) => b.company))].length} companies</div>
+          </div>
+        </div>
+
+        <h3 class="salary-table-title">Compensation Breakdown</h3>
+        <div class="salary-table-wrap">
+          <table class="salary-table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Role</th>
+                <th>Level</th>
+                <th>Base</th>
+                <th>Equity</th>
+                <th>Bonus</th>
+                <th>Total Comp</th>
+                <th>Location</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${benchmarks
+                .map(
+                  (b) => `
+                <tr class="salary-row">
+                  <td class="salary-company">${b.company}</td>
+                  <td>${b.role}</td>
+                  <td><span class="salary-level-badge">${b.level}</span></td>
+                  <td>${formatCurrency(b.base)}</td>
+                  <td>${formatCurrency(b.equity)} / 4yr</td>
+                  <td>${formatCurrency(b.bonus)}</td>
+                  <td class="salary-total">${formatCurrency(b.totalComp)}</td>
+                  <td>${b.location}</td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Visual bars -->
+        <h3 class="salary-table-title" style="margin-top:var(--sp-6)">Total Comp Comparison</h3>
+        <div class="salary-bars">
+          ${benchmarks
+            .map(
+              (b) => `
+            <div class="salary-bar-row">
+              <div class="salary-bar-label">${b.company}</div>
+              <div class="salary-bar-track">
+                <div class="salary-bar-fill" style="width:${Math.round((b.totalComp / maxComp) * 100)}%"></div>
+              </div>
+              <div class="salary-bar-value">${formatCurrency(b.totalComp)}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // ── OFFERS ───────────────────────────────────────────────────────────────
+  function renderOffers() {
+    const jobs = (Store.get('jobApplications') || []).filter((j) => j.stage === 'offer');
+    const benchmarks = Store.get('salaryBenchmarks') || [];
+
+    if (jobs.length === 0) {
+      return `<div class="hub-empty"><div class="hub-empty-icon">🤝</div><h3>No Offers to Compare</h3><p>Mark job applications as "Offer" to compare them here.</p></div>`;
+    }
+
+    return `
+      <div class="offers-layout">
+        <div class="offers-grid">
+          ${jobs
+            .map((job) => {
+              const bm = benchmarks.find((b) => b.company === job.company);
+              return `
+              <div class="offer-card">
+                <div class="offer-card-header">
+                  <div class="offer-company-logo">${job.company[0]}</div>
+                  <div>
+                    <div class="offer-company">${job.company}</div>
+                    <div class="offer-role">${job.role}</div>
+                  </div>
+                  <div class="offer-match-score ${job.matchScore >= 90 ? 'score-high' : 'score-med'}">${job.matchScore}%</div>
+                </div>
+
+                <div class="offer-comp-row">
+                  <div class="offer-comp-item">
+                    <div class="offer-comp-label">Salary Range</div>
+                    <div class="offer-comp-val">${job.salary || '—'}</div>
+                  </div>
+                  ${
+                    bm
+                      ? `
+                    <div class="offer-comp-item">
+                      <div class="offer-comp-label">Total Comp (Data)</div>
+                      <div class="offer-comp-val">${formatCurrency(bm.totalComp)}</div>
+                    </div>
+                  `
+                      : ''
+                  }
+                </div>
+
+                <div class="offer-tags">
+                  ${(job.tags || []).map((t) => `<span class="offer-tag">${t}</span>`).join('')}
+                </div>
+
+                <div class="offer-notes">${job.notes || 'No notes yet.'}</div>
+
+                <div class="offer-actions">
+                  <button class="btn-offer-accept">🎉 Accept</button>
+                  <button class="btn-offer-decline">Decline</button>
+                </div>
+              </div>
+            `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // ── TIMELINE ─────────────────────────────────────────────────────────────
+  function renderTimeline() {
+    const jobs = Store.get('jobApplications') || [];
+    const interviews = Store.get('careerInterviews') || [];
+
+    const events = [
+      ...jobs.map((j) => ({
+        date: j.date,
+        type: 'application',
+        company: j.company,
+        title: `Applied to ${j.role}`,
+        subtitle: j.company,
+        icon: '📝',
+        color: 'violet',
+      })),
+      ...interviews.map((i) => ({
+        date: i.date,
+        type: 'interview',
+        company: i.company,
+        title: `${i.type} — ${i.company}`,
+        subtitle: i.role,
+        icon: '🎤',
+        color: 'electric',
+      })),
+    ].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    if (events.length === 0) {
+      return `<div class="hub-empty"><div class="hub-empty-icon">📅</div><h3>No Timeline Events</h3><p>Add applications and interviews to populate your career timeline.</p></div>`;
+    }
+
+    return `
+      <div class="timeline-layout">
+        ${events
+          .map(
+            (ev, i) => `
+          <div class="timeline-item" style="--delay:${i * 0.05}s">
+            <div class="timeline-dot timeline-dot-${ev.color}">${ev.icon}</div>
+            <div class="timeline-connector ${i === events.length - 1 ? 'hidden' : ''}"></div>
+            <div class="timeline-card">
+              <div class="timeline-date">${ev.date}</div>
+              <div class="timeline-title">${ev.title}</div>
+              <div class="timeline-sub">${ev.subtitle}</div>
+            </div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  // ── ADD MODAL ─────────────────────────────────────────────────────────────
+  function showAddModal(container) {
+    const backdrop = container.querySelector('#hub-modal-backdrop');
+    const title = container.querySelector('#hub-modal-title');
+    const body = container.querySelector('#hub-modal-body');
+    if (!backdrop) return;
+
+    title.textContent = `Add ${capitalizeFirst(_activeTab.slice(0, -1))}`;
+
+    switch (_activeTab) {
+      case 'contacts':
+        body.innerHTML = `
+          <div class="form-group"><label>Full Name</label><input id="fm-name" class="form-input" placeholder="Jane Smith"></div>
+          <div class="form-group"><label>Title</label><input id="fm-title" class="form-input" placeholder="Engineering Manager"></div>
+          <div class="form-group"><label>Company</label><input id="fm-company" class="form-input" placeholder="Acme Corp"></div>
+          <div class="form-group"><label>Email</label><input id="fm-email" type="email" class="form-input" placeholder="jane@acme.com"></div>
+          <div class="form-group"><label>LinkedIn URL</label><input id="fm-linkedin" class="form-input" placeholder="linkedin.com/in/jane"></div>
+          <div class="form-group"><label>Notes</label><textarea id="fm-notes" class="form-input" rows="3" placeholder="How we met, context..."></textarea></div>
+        `;
+        break;
+      case 'interviews':
+        body.innerHTML = `
+          <div class="form-group"><label>Company</label><input id="fm-company" class="form-input" placeholder="Acme Corp"></div>
+          <div class="form-group"><label>Role</label><input id="fm-role" class="form-input" placeholder="Senior Engineer"></div>
+          <div class="form-group"><label>Interview Type</label>
+            <select id="fm-type" class="form-input">
+              <option>Initial Screen</option><option>Technical Deep-Dive</option>
+              <option>System Design</option><option>Behavioral</option><option>Final Panel</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Date</label><input id="fm-date" type="date" class="form-input"></div>
+            <div class="form-group"><label>Time</label><input id="fm-time" type="time" class="form-input"></div>
+          </div>
+          <div class="form-group"><label>Interviewer(s)</label><input id="fm-interviewer" class="form-input" placeholder="John Doe + Team"></div>
+          <div class="form-group"><label>Format</label><input id="fm-format" class="form-input" placeholder="Video Call (Zoom)"></div>
+          <div class="form-group"><label>Prep Notes</label><textarea id="fm-notes" class="form-input" rows="3" placeholder="Topics to study..."></textarea></div>
+        `;
+        break;
+      default:
+        body.innerHTML =
+          '<p style="color:var(--k-t3);padding:var(--sp-4)">Add functionality for this section coming soon.</p>';
+    }
+
+    backdrop.classList.remove('hidden');
+  }
+
+  // ── HELPERS ───────────────────────────────────────────────────────────────
+  function getInitials(name) {
+    return (name || '?')
+      .split(' ')
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase();
+  }
+
+  function formatCurrency(val) {
+    if (!val) return '—';
+    return '$' + Number(val).toLocaleString('en-US');
+  }
+
+  function calcMedian(arr) {
+    if (!arr.length) return 0;
+    const sorted = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function capitalizeFirst(s) {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function bindEvents(container) {
+    // Tab switching
+    container.querySelectorAll('.career-hub-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        _activeTab = tab.dataset.tab;
+        render(container);
+      });
+    });
+
+    // Add button
+    const btnAdd = container.querySelector('#btn-hub-add');
+    if (btnAdd) btnAdd.addEventListener('click', () => showAddModal(container));
+
+    // Modal close
+    const btnClose = container.querySelector('#btn-hub-modal-close');
+    const btnCancel = container.querySelector('#btn-hub-modal-cancel');
+    const btnSave = container.querySelector('#btn-hub-modal-save');
+    const backdrop = container.querySelector('#hub-modal-backdrop');
+
+    if (btnClose) btnClose.addEventListener('click', () => backdrop?.classList.add('hidden'));
+    if (btnCancel) btnCancel.addEventListener('click', () => backdrop?.classList.add('hidden'));
+
+    if (btnSave) {
+      btnSave.addEventListener('click', () => {
+        saveModalData(container);
+        backdrop?.classList.add('hidden');
+        render(container);
+      });
+    }
+
+    // Delete contact
+    container.querySelectorAll('[data-delete-contact]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Store.deleteCareerContact(btn.dataset.deleteContact);
+        render(container);
+      });
+    });
+
+    // Delete interview
+    container.querySelectorAll('[data-delete-interview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Store.deleteInterview(btn.dataset.deleteInterview);
+        render(container);
+      });
+    });
+
+    // Complete interview
+    container.querySelectorAll('[data-complete-interview]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        Store.updateInterview(btn.dataset.completeInterview, { status: 'Completed' });
+        render(container);
+      });
+    });
+  }
+
+  function saveModalData(container) {
+    const v = (id) => (container.querySelector('#' + id)?.value || '').trim();
+    if (_activeTab === 'contacts') {
+      if (!v('fm-name')) return;
+      Store.addCareerContact({
+        name: v('fm-name'),
+        title: v('fm-title'),
+        company: v('fm-company'),
+        email: v('fm-email'),
+        linkedin: v('fm-linkedin'),
+        notes: v('fm-notes'),
+        tags: ['New Contact'],
+        lastContact: new Date().toISOString().split('T')[0],
+        status: 'Active',
+      });
+    } else if (_activeTab === 'interviews') {
+      if (!v('fm-company')) return;
+      Store.addInterview({
+        company: v('fm-company'),
+        role: v('fm-role'),
+        type: v('fm-type'),
+        date: v('fm-date'),
+        time: v('fm-time'),
+        interviewer: v('fm-interviewer'),
+        format: v('fm-format'),
+        notes: v('fm-notes'),
+        status: 'Upcoming',
+      });
+    }
+  }
+
+  return { render };
+})();

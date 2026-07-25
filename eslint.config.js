@@ -1,0 +1,174 @@
+const js = require('@eslint/js');
+const prettier = require('eslint-config-prettier');
+
+module.exports = [
+  js.configs.recommended,
+  prettier,
+  // Common rules (applied first, can be overridden)
+  {
+    rules: {
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      'no-console': 'off',
+      semi: ['error', 'always'],
+      quotes: ['error', 'single', { avoidEscape: true, allowTemplateLiterals: true }],
+      eqeqeq: ['error', 'always'],
+      'no-var': 'error',
+      'prefer-const': 'warn',
+    },
+  },
+  // Main process (Node.js)
+  {
+    files: ['src/main/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        __dirname: 'readonly',
+        __filename: 'readonly',
+        process: 'readonly',
+        console: 'readonly',
+        Buffer: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+      },
+    },
+  },
+  // Renderer (browser)
+  {
+    files: ['src/renderer/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'script',
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        navigator: 'readonly',
+        console: 'readonly',
+        localStorage: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        fetch: 'readonly',
+        btoa: 'readonly',
+        atob: 'readonly',
+        Uint8Array: 'readonly',
+        ArrayBuffer: 'readonly',
+        FileReader: 'readonly',
+        TextDecoder: 'readonly',
+        FormData: 'readonly',
+        AbortController: 'readonly',
+        crypto: 'readonly',
+        Blob: 'readonly',
+        URL: 'readonly',
+        module: 'readonly',
+        PDFWorker: 'readonly',
+        mammoth: 'readonly',
+        pdfjsLib: 'readonly',
+        Store: 'writable',
+        NIMClient: 'writable',
+        CVParser: 'writable',
+        LaTeXTemplates: 'writable',
+        Logger: 'writable',
+        // Engines
+        AIProviderEngine: 'writable',
+        RAGEngine: 'writable',
+        ThemeEngine: 'writable',
+        // Views (IIFE or window-assigned)
+        AgentsView: 'writable',
+        CareerHubView: 'writable',
+        CoverLetterView: 'writable',
+        PortfolioView: 'writable',
+        TasksView: 'writable',
+        FileManagerView: 'writable',
+        TeamView: 'writable',
+        ReportsView: 'writable',
+        DocumentStudioView: 'writable',
+        ProductivityView: 'writable',
+        KairosSettingsView: 'writable',
+        KairosMarketplaceView: 'writable',
+        KairosKnowledgeView: 'writable',
+        // Browser builtins used in views
+        confirm: 'readonly',
+        alert: 'readonly',
+        Event: 'readonly',
+        CustomEvent: 'readonly',
+        MutationObserver: 'readonly',
+        requestAnimationFrame: 'readonly',
+        cancelAnimationFrame: 'readonly',
+        performance: 'readonly',
+      },
+    },
+    rules: {
+      'no-redeclare': 'off',
+    },
+  },
+  // Renderer views
+  {
+    files: ['src/renderer/components/views/**/*.js'],
+    rules: {
+      'no-unused-vars': 'off',
+    },
+  },
+  // Renderer lib files (module declarations used across script tags)
+  {
+    files: ['src/renderer/lib/**/*.js'],
+    rules: {
+      'no-unused-vars': 'off',
+    },
+  },
+  // Tests
+  {
+    files: ['tests/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        console: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
+        fetch: 'readonly',
+        btoa: 'readonly',
+        atob: 'readonly',
+        Uint8Array: 'readonly',
+        ArrayBuffer: 'readonly',
+        localStorage: 'readonly',
+        crypto: 'readonly',
+        PDFWorker: 'readonly',
+        mammoth: 'readonly',
+        pdfjsLib: 'readonly',
+        Store: 'readonly',
+        NIMClient: 'readonly',
+        CVParser: 'readonly',
+        LaTeXTemplates: 'readonly',
+      },
+    },
+    rules: {
+      'no-unused-vars': 'off',
+    },
+  },
+  // Config files
+  {
+    files: ['eslint.config.js', 'vitest.config.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        __dirname: 'readonly',
+        module: 'readonly',
+        exports: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+  },
+  {
+    ignores: ['node_modules/', 'dist/', 'out/'],
+  },
+];

@@ -1,0 +1,264 @@
+// Kairos AI — Team View v3.0
+/* global Store */
+
+const TeamView = (() => {
+  const MOCK_MEMBERS = [
+    {
+      id: 'm-1',
+      name: 'You',
+      role: 'Owner',
+      avatar: '🧑‍💻',
+      status: 'online',
+      lastActive: 'Now',
+      contributions: 48,
+    },
+    {
+      id: 'm-2',
+      name: 'Alex Reyes',
+      role: 'Career Advisor',
+      avatar: '👩‍💼',
+      status: 'online',
+      lastActive: '5m ago',
+      contributions: 12,
+    },
+    {
+      id: 'm-3',
+      name: 'Jordan Kim',
+      role: 'Resume Reviewer',
+      avatar: '🧑‍🎓',
+      status: 'offline',
+      lastActive: '2h ago',
+      contributions: 7,
+    },
+    {
+      id: 'm-4',
+      name: 'Sam Patel',
+      role: 'Technical Mentor',
+      avatar: '👨‍💻',
+      status: 'away',
+      lastActive: '30m ago',
+      contributions: 22,
+    },
+  ];
+
+  const SHARED_DOCS = [
+    {
+      id: 'sd-1',
+      name: 'Senior Engineer Resume Template 2026.tex',
+      sharedBy: 'Alex Reyes',
+      date: '2026-07-22',
+      comments: 3,
+    },
+    {
+      id: 'sd-2',
+      name: 'Interview Prep Notes — System Design.md',
+      sharedBy: 'Sam Patel',
+      date: '2026-07-20',
+      comments: 7,
+    },
+    {
+      id: 'sd-3',
+      name: 'ATS Optimization Checklist.md',
+      sharedBy: 'You',
+      date: '2026-07-18',
+      comments: 1,
+    },
+  ];
+
+  function render(container) {
+    container.innerHTML = `
+      <div class="team-layout">
+        <!-- Header -->
+        <div class="team-header">
+          <div>
+            <h1 class="team-title">Team Workspace</h1>
+            <p class="team-subtitle">Collaborate with career advisors and mentors</p>
+          </div>
+          <button class="btn-team-invite" id="btn-team-invite">+ Invite Member</button>
+        </div>
+
+        <div class="team-body">
+          <!-- Left Column -->
+          <div class="team-left">
+            <!-- Members -->
+            <div class="team-section">
+              <div class="team-section-header">
+                <h3 class="team-section-title">Members <span class="team-member-count">${MOCK_MEMBERS.length}</span></h3>
+              </div>
+              <div class="team-members-list">
+                ${MOCK_MEMBERS.map(
+                  (m) => `
+                  <div class="team-member-card">
+                    <div class="team-member-avatar-wrap">
+                      <div class="team-member-avatar">${m.avatar}</div>
+                      <div class="team-status-dot team-status-${m.status}"></div>
+                    </div>
+                    <div class="team-member-info">
+                      <div class="team-member-name">${m.name} ${m.id === 'm-1' ? '<span class="team-you-badge">You</span>' : ''}</div>
+                      <div class="team-member-role">${m.role}</div>
+                      <div class="team-member-last">Last active: ${m.lastActive}</div>
+                    </div>
+                    <div class="team-member-contribs">
+                      <div class="team-contrib-count">${m.contributions}</div>
+                      <div class="team-contrib-label">actions</div>
+                    </div>
+                  </div>
+                `
+                ).join('')}
+              </div>
+            </div>
+
+            <!-- Shared Documents -->
+            <div class="team-section">
+              <div class="team-section-header">
+                <h3 class="team-section-title">Shared Documents</h3>
+                <button class="btn-team-share" id="btn-team-share-doc">Share</button>
+              </div>
+              <div class="team-shared-docs">
+                ${SHARED_DOCS.map(
+                  (doc) => `
+                  <div class="team-shared-doc">
+                    <div class="team-doc-icon">📄</div>
+                    <div class="team-doc-info">
+                      <div class="team-doc-name">${doc.name}</div>
+                      <div class="team-doc-meta">Shared by ${doc.sharedBy} · ${doc.date}</div>
+                    </div>
+                    <div class="team-doc-comments">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                      ${doc.comments}
+                    </div>
+                  </div>
+                `
+                ).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: Activity Feed -->
+          <div class="team-right">
+            <div class="team-section">
+              <h3 class="team-section-title">Activity Feed</h3>
+              <div class="team-activity-feed">
+                ${renderActivityFeed()}
+              </div>
+            </div>
+
+            <!-- Team Goals -->
+            <div class="team-section">
+              <h3 class="team-section-title">Shared Goals</h3>
+              <div class="team-goals">
+                ${renderGoals()}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+    bindEvents(container);
+  }
+
+  function renderActivityFeed() {
+    const activities = [
+      {
+        actor: 'Alex Reyes',
+        action: 'left a comment on',
+        target: 'Senior Engineer Resume',
+        time: '8m ago',
+        icon: '💬',
+      },
+      {
+        actor: 'Sam Patel',
+        action: 'shared',
+        target: 'System Design Notes',
+        time: '1h ago',
+        icon: '📄',
+      },
+      {
+        actor: 'You',
+        action: 'updated stage of',
+        target: 'Vercel Application',
+        time: '3h ago',
+        icon: '🏢',
+      },
+      {
+        actor: 'Jordan Kim',
+        action: 'reviewed',
+        target: 'Cover Letter Draft v2',
+        time: '5h ago',
+        icon: '✅',
+      },
+      {
+        actor: 'Alex Reyes',
+        action: 'suggested edits on',
+        target: 'Portfolio Case Study',
+        time: '1d ago',
+        icon: '✏️',
+      },
+    ];
+    return activities
+      .map(
+        (a) => `
+      <div class="team-activity-item">
+        <div class="team-activity-icon">${a.icon}</div>
+        <div class="team-activity-text">
+          <span class="team-activity-actor">${a.actor}</span>
+          <span class="team-activity-action"> ${a.action} </span>
+          <span class="team-activity-target">${a.target}</span>
+        </div>
+        <div class="team-activity-time">${a.time}</div>
+      </div>
+    `
+      )
+      .join('');
+  }
+
+  function renderGoals() {
+    const goals = [
+      { label: 'Submit 5 applications this week', progress: 60, current: 3, total: 5 },
+      { label: 'Complete interview prep checklist', progress: 80, current: 8, total: 10 },
+      { label: 'Finalize portfolio case studies', progress: 40, current: 2, total: 5 },
+    ];
+    return goals
+      .map(
+        (g) => `
+      <div class="team-goal">
+        <div class="team-goal-header">
+          <span class="team-goal-label">${g.label}</span>
+          <span class="team-goal-fraction">${g.current}/${g.total}</span>
+        </div>
+        <div class="team-goal-track">
+          <div class="team-goal-fill" style="width:${g.progress}%"></div>
+        </div>
+      </div>
+    `
+      )
+      .join('');
+  }
+
+  function bindEvents(container) {
+    const btnInvite = container.querySelector('#btn-team-invite');
+    if (btnInvite) {
+      btnInvite.addEventListener('click', () => {
+        showToast('Invite system coming in v3.1 (Cloud Sync)', 'info');
+      });
+    }
+    const btnShare = container.querySelector('#btn-team-share-doc');
+    if (btnShare) {
+      btnShare.addEventListener('click', () => {
+        showToast('Document sharing requires Cloud Sync (v3.1)', 'info');
+      });
+    }
+  }
+
+  function showToast(msg, type) {
+    const tc = document.querySelector('#toast-container');
+    if (!tc) return;
+    const t = document.createElement('div');
+    t.className = `toast toast-${type}`;
+    t.textContent = msg;
+    tc.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  return { render };
+})();

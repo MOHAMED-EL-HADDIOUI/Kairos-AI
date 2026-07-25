@@ -1,0 +1,73 @@
+/* global Store */
+
+const FileManagerView = (() => {
+  const _currentPath = '/';
+
+  function render(container) {
+    const documents = Store.get('documents') || [];
+
+    container.innerHTML = `
+      <div class="file-manager-layout" style="display: grid; grid-template-columns: 240px 1fr; height: 100%; gap: var(--sp-4); padding: var(--sp-4);">
+        <!-- Sidebar Tree -->
+        <aside class="file-tree-panel" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3);">
+          <h3 style="font-size: var(--text-sm); font-weight: var(--fw-semi); color: var(--k-t2); margin-bottom: var(--sp-3);">File Explorer</h3>
+          <div class="tree-node" style="padding: var(--sp-2); background: var(--k-s2); border-radius: var(--r-sm); cursor: pointer; color: var(--k-violet-light); font-weight: var(--fw-medium);">
+            📁 Workspace Root
+          </div>
+          <div style="padding-left: var(--sp-4); margin-top: var(--sp-2); display: flex; flex-direction: column; gap: 4px;">
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Resumes</div>
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Cover Letters</div>
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Portfolios</div>
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Exported PDFs</div>
+          </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="file-list-panel" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); display: flex; flex-direction: column;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-4);">
+            <div>
+              <h2 style="font-size: var(--text-lg); font-weight: var(--fw-bold);">File Manager</h2>
+              <p style="font-size: var(--text-xs); color: var(--k-t3);">Path: ${_currentPath}</p>
+            </div>
+            <button class="btn-hub-action" id="btn-upload-file">+ Add File</button>
+          </div>
+
+          <div class="file-table-wrap" style="flex: 1; overflow-y: auto;">
+            <table class="salary-table" style="width: 100%; border-collapse: collapse;">
+              <thead>
+                <tr style="text-align: left; border-bottom: 1px solid var(--k-border);">
+                  <th style="padding: var(--sp-2);">Name</th>
+                  <th style="padding: var(--sp-2);">Type</th>
+                  <th style="padding: var(--sp-2);">Size</th>
+                  <th style="padding: var(--sp-2);">Updated</th>
+                  <th style="padding: var(--sp-2);">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${documents
+                  .map(
+                    (doc) => `
+                  <tr style="border-bottom: 1px solid var(--k-border-subtle);">
+                    <td style="padding: var(--sp-2); display: flex; align-items: center; gap: 8px;">
+                      <span>📄</span> <strong>${doc.title}</strong>
+                    </td>
+                    <td style="padding: var(--sp-2); color: var(--k-t3);">${doc.type}</td>
+                    <td style="padding: var(--sp-2); color: var(--k-t3);">${doc.size}</td>
+                    <td style="padding: var(--sp-2); color: var(--k-t3);">${doc.updatedAt}</td>
+                    <td style="padding: var(--sp-2);">
+                      <button class="btn-contact-action" style="padding: 2px 8px;">Open</button>
+                    </td>
+                  </tr>
+                `
+                  )
+                  .join('')}
+              </tbody>
+            </table>
+          </div>
+        </main>
+      </div>
+    `;
+  }
+
+  return { render };
+})();

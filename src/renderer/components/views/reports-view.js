@@ -1,0 +1,288 @@
+// Kairos AI — Reports & Analytics View v3.0
+/* global Store */
+
+const ReportsView = (() => {
+  function render(container) {
+    const analytics = Store.get('analytics') || {};
+    const jobs = Store.get('jobApplications') || [];
+    const models = Store.get('models') || [];
+    const agents = Store.get('agents') || [];
+    const weekly = analytics.weeklyActivity || [];
+    const modelBreakdown = analytics.modelBreakdown || [];
+
+    const maxWeekly = weekly.reduce((m, d) => Math.max(m, d.count), 0) || 1;
+
+    const stageMap = {};
+    jobs.forEach((j) => {
+      stageMap[j.stage] = (stageMap[j.stage] || 0) + 1;
+    });
+
+    container.innerHTML = `
+      <div class="reports-layout">
+        <!-- Header -->
+        <div class="reports-header">
+          <div>
+            <h1 class="reports-title">Insights & Analytics</h1>
+            <p class="reports-subtitle">Your Kairos AI usage, career progress, and performance data</p>
+          </div>
+          <div class="reports-header-actions">
+            <button class="btn-report-action" id="btn-export-report">📥 Export Report</button>
+          </div>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="kpi-grid">
+          ${renderKPI('Total Generations', analytics.totalGenerations || 0, '🔁', 'All-time AI runs')}
+          ${renderKPI('Tokens Consumed', formatNum(analytics.tokensConsumed || 0), '🔤', 'All-time input + output')}
+          ${renderKPI('Est. Cost', '$' + (analytics.estimatedCost || 0).toFixed(4), '💸', 'API spend to date')}
+          ${renderKPI('Avg ATS Score', (analytics.atsMatchAvg || 0).toFixed(1) + '%', '🎯', 'Resume match quality')}
+          ${renderKPI('Applications', analytics.applicationsTracked || jobs.length, '📋', 'Jobs tracked')}
+          ${renderKPI('Offers Received', analytics.offersReceived || stageMap['offer'] || 0, '🤝', 'Active offers')}
+        </div>
+
+        <!-- Charts Row -->
+        <div class="charts-row">
+          <!-- Weekly Activity -->
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3 class="chart-title">Weekly AI Activity</h3>
+              <span class="chart-badge">Last 7 days</span>
+            </div>
+            <div class="bar-chart" id="chart-weekly">
+              ${weekly
+                .map(
+                  (d) => `
+                <div class="bar-col">
+                  <div class="bar-fill-wrap">
+                    <div class="bar-fill" style="height:${Math.round((d.count / maxWeekly) * 100)}%" title="${d.count} generations">
+                      <div class="bar-tooltip">${d.count}</div>
+                    </div>
+                  </div>
+                  <div class="bar-label">${d.day}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <!-- Model Usage -->
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3 class="chart-title">Model Usage Breakdown</h3>
+              <span class="chart-badge">${modelBreakdown.length} models</span>
+            </div>
+            <div class="donut-chart-wrap">
+              ${renderDonut(modelBreakdown)}
+              <div class="donut-legend">
+                ${modelBreakdown
+                  .map(
+                    (m, i) => `
+                  <div class="donut-legend-item">
+                    <div class="donut-legend-dot" style="background:${getChartColor(i)}"></div>
+                    <div class="donut-legend-text">
+                      <span class="donut-legend-name">${m.model}</span>
+                      <span class="donut-legend-pct">${m.pct}%</span>
+                    </div>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Application Pipeline -->
+        <div class="chart-card" style="margin-top:0">
+          <div class="chart-card-header">
+            <h3 class="chart-title">Application Pipeline</h3>
+            <span class="chart-badge">${jobs.length} total</span>
+          </div>
+          <div class="pipeline-stages">
+            ${['wishlist', 'applied', 'interview', 'offer', 'rejected']
+              .map((stage) => {
+                const count = stageMap[stage] || 0;
+                const pct = jobs.length ? Math.round((count / jobs.length) * 100) : 0;
+                const labels = {
+                  wishlist: 'Wishlist',
+                  applied: 'Applied',
+                  interview: 'Interview',
+                  offer: 'Offer',
+                  rejected: 'Rejected',
+                };
+                return `
+                <div class="pipeline-stage">
+                  <div class="pipeline-stage-top">
+                    <span class="pipeline-stage-label">${labels[stage]}</span>
+                    <span class="pipeline-stage-count">${count}</span>
+                  </div>
+                  <div class="pipeline-bar-track">
+                    <div class="pipeline-bar-fill pipeline-${stage}" style="width:${pct}%"></div>
+                  </div>
+                  <div class="pipeline-pct">${pct}%</div>
+                </div>
+              `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <!-- Model Perf Table -->
+        <div class="chart-card" style="margin-top:0">
+          <div class="chart-card-header">
+            <h3 class="chart-title">Model Performance</h3>
+          </div>
+          <table class="perf-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Provider</th>
+                <th>Latency</th>
+                <th>Context</th>
+                <th>Pricing</th>
+                <th>Best For</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${models
+                .slice(0, 6)
+                .map(
+                  (m) => `
+                <tr>
+                  <td class="perf-model-name">${m.name}</td>
+                  <td class="perf-provider">${m.provider}</td>
+                  <td><span class="perf-latency">${m.latency}</span></td>
+                  <td>${m.contextWindow}</td>
+                  <td>${m.pricing}</td>
+                  <td>${m.recommendedFor}</td>
+                  <td><span class="perf-status perf-${m.status?.toLowerCase()}">${m.status}</span></td>
+                </tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Agent Activity -->
+        <div class="chart-card" style="margin-top:0">
+          <div class="chart-card-header">
+            <h3 class="chart-title">Agent Roster</h3>
+            <span class="chart-badge">${agents.length} agents · ${agents.filter((a) => a.pinned).length} pinned</span>
+          </div>
+          <div class="agent-activity-grid">
+            ${agents
+              .slice(0, 8)
+              .map(
+                (a) => `
+              <div class="agent-activity-card">
+                <div class="agent-activity-avatar">${a.avatar}</div>
+                <div class="agent-activity-name">${a.name}</div>
+                <div class="agent-activity-cat">${a.category}</div>
+                <div class="agent-activity-msgs">${(a.history || []).length} msgs</div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      </div>
+    `;
+
+    bindEvents(container);
+  }
+
+  function renderKPI(label, value, icon, sub) {
+    return `
+      <div class="kpi-card">
+        <div class="kpi-icon">${icon}</div>
+        <div class="kpi-value">${value}</div>
+        <div class="kpi-label">${label}</div>
+        <div class="kpi-sub">${sub}</div>
+      </div>
+    `;
+  }
+
+  function renderDonut(data) {
+    if (!data.length) return '<div style="color:var(--k-t3);padding:var(--sp-4)">No data</div>';
+    const total = data.reduce((sum, d) => sum + d.pct, 0);
+    let cumulative = 0;
+    const r = 60;
+    const cx = 80;
+    const cy = 80;
+    const circumference = 2 * Math.PI * r;
+
+    const segments = data.map((d, i) => {
+      const offset = circumference - (d.pct / 100) * circumference;
+      const rotation = (cumulative / total) * 360;
+      cumulative += d.pct;
+      return `
+        <circle
+          cx="${cx}" cy="${cy}" r="${r}"
+          fill="none"
+          stroke="${getChartColor(i)}"
+          stroke-width="24"
+          stroke-dasharray="${circumference}"
+          stroke-dashoffset="${offset}"
+          stroke-linecap="butt"
+          transform="rotate(${rotation - 90} ${cx} ${cy})"
+          style="transition: stroke-dashoffset 0.6s ease"
+        />
+      `;
+    });
+
+    return `
+      <svg width="160" height="160" class="donut-svg" viewBox="0 0 160 160">
+        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--k-s2)" stroke-width="24" />
+        ${segments.join('')}
+        <circle cx="${cx}" cy="${cy}" r="${r - 12}" fill="var(--k-s1)" />
+        <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="var(--k-t1)" font-size="18" font-weight="600">${total}%</text>
+        <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="var(--k-t3)" font-size="10">Used</text>
+      </svg>
+    `;
+  }
+
+  function getChartColor(i) {
+    const palette = [
+      '#7C6EED',
+      '#12A3FE',
+      '#FFB520',
+      '#22C55E',
+      '#EF4444',
+      '#F97316',
+      '#EC4899',
+      '#06B6D4',
+    ];
+    return palette[i % palette.length];
+  }
+
+  function formatNum(n) {
+    if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
+    if (n >= 1_000) return (n / 1_000).toFixed(1) + 'k';
+    return String(n);
+  }
+
+  function bindEvents(container) {
+    const btnExport = container.querySelector('#btn-export-report');
+    if (btnExport) {
+      btnExport.addEventListener('click', () => {
+        const analytics = Store.get('analytics') || {};
+        const content =
+          `Kairos AI — Analytics Report\nGenerated: ${new Date().toISOString()}\n\n` +
+          `Total Generations: ${analytics.totalGenerations || 0}\n` +
+          `Tokens Consumed: ${analytics.tokensConsumed || 0}\n` +
+          `Estimated Cost: $${(analytics.estimatedCost || 0).toFixed(4)}\n` +
+          `Avg ATS Score: ${(analytics.atsMatchAvg || 0).toFixed(1)}%\n`;
+        const blob = new Blob([content], { type: 'text/plain' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `kairos_report_${Date.now()}.txt`;
+        a.click();
+      });
+    }
+  }
+
+  return { render };
+})();

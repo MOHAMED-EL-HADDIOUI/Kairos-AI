@@ -1,0 +1,239 @@
+// Kairos AI — Cover Letter View v3.0
+/* global Store, NIMClient */
+
+const CoverLetterView = (() => {
+  let _streaming = false;
+  let _output = '';
+
+  const TONES = ['Professional', 'Confident', 'Conversational', 'Enthusiastic', 'Concise'];
+  const LENGTHS = ['Short (150 words)', 'Standard (250 words)', 'Detailed (400 words)'];
+
+  function render(container) {
+    container.innerHTML = `
+      <div class="cl-layout">
+        <!-- Left: Form -->
+        <section class="cl-form-panel">
+          <div class="cl-form-header">
+            <div class="cl-form-icon">✉️</div>
+            <div>
+              <h2 class="cl-form-title">Cover Letter Builder</h2>
+              <p class="cl-form-sub">AI-crafted, personalized to every role</p>
+            </div>
+          </div>
+
+          <div class="cl-form-body">
+            <div class="form-group">
+              <label class="form-label">Target Job Title</label>
+              <input id="cl-job-title" class="form-input" placeholder="Staff Product Designer" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Company Name</label>
+              <input id="cl-company" class="form-input" placeholder="Linear" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Hiring Manager (optional)</label>
+              <input id="cl-manager" class="form-input" placeholder="Sarah Chen" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Job Description / Key Requirements</label>
+              <textarea id="cl-jd" class="form-input" rows="5" placeholder="Paste the job description or key bullet points here…"></textarea>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Your Key Achievements & Value Prop</label>
+              <textarea id="cl-achievements" class="form-input" rows="4" placeholder="E.g. Reduced load time by 60%, led team of 8 engineers, built product from 0 to $2M ARR…"></textarea>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label class="form-label">Tone</label>
+                <select id="cl-tone" class="form-input">
+                  ${TONES.map((t) => `<option value="${t}">${t}</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Length</label>
+                <select id="cl-length" class="form-input">
+                  ${LENGTHS.map((l) => `<option value="${l}">${l}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Why This Company?</label>
+              <textarea id="cl-why" class="form-input" rows="2" placeholder="What excites you about this company specifically?"></textarea>
+            </div>
+          </div>
+
+          <div class="cl-form-actions">
+            <button class="btn-cl-generate" id="btn-cl-generate">
+              <span id="cl-gen-icon">✨</span>
+              <span id="cl-gen-label">Generate Cover Letter</span>
+            </button>
+            <button class="btn-cl-secondary" id="btn-cl-clear">Clear</button>
+          </div>
+        </section>
+
+        <!-- Right: Preview -->
+        <section class="cl-preview-panel">
+          <div class="cl-preview-toolbar">
+            <span class="cl-preview-label">Preview</span>
+            <div class="cl-preview-actions">
+              <button class="btn-cl-tool" id="btn-cl-copy" title="Copy to clipboard">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                Copy
+              </button>
+              <button class="btn-cl-tool" id="btn-cl-download" title="Save as .txt">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Download
+              </button>
+            </div>
+          </div>
+
+          <div class="cl-preview-body" id="cl-preview-body">
+            ${
+              _output
+                ? `<pre class="cl-output-text">${escapeHtml(_output)}</pre>`
+                : `
+              <div class="cl-preview-placeholder">
+                <div class="cl-preview-placeholder-icon">✉️</div>
+                <h3>Your cover letter will appear here</h3>
+                <p>Fill in the form and click Generate to get a personalized, AI-crafted cover letter</p>
+              </div>
+            `
+            }
+          </div>
+        </section>
+      </div>
+    `;
+    bindEvents(container);
+  }
+
+  function bindEvents(container) {
+    const btnGenerate = container.querySelector('#btn-cl-generate');
+    const btnClear = container.querySelector('#btn-cl-clear');
+    const btnCopy = container.querySelector('#btn-cl-copy');
+    const btnDownload = container.querySelector('#btn-cl-download');
+
+    if (btnGenerate) btnGenerate.addEventListener('click', () => generate(container));
+    if (btnClear) {
+      btnClear.addEventListener('click', () => {
+        _output = '';
+        render(container);
+      });
+    }
+    if (btnCopy) {
+      btnCopy.addEventListener('click', () => {
+        if (_output) {
+          navigator.clipboard.writeText(_output);
+          showToast('Copied to clipboard!', 'success');
+        }
+      });
+    }
+    if (btnDownload) {
+      btnDownload.addEventListener('click', () => {
+        if (_output) {
+          const blob = new Blob([_output], { type: 'text/plain' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `cover_letter_${Date.now()}.txt`;
+          a.click();
+        }
+      });
+    }
+  }
+
+  async function generate(container) {
+    if (_streaming) return;
+    const get = (id) => (container.querySelector('#' + id)?.value || '').trim();
+
+    const jobTitle = get('cl-job-title');
+    const company = get('cl-company');
+    const jd = get('cl-jd');
+    const achievements = get('cl-achievements');
+
+    if (!jobTitle || !company) {
+      showToast('Please fill in Job Title and Company.', 'warning');
+      return;
+    }
+
+    const settings = Store.getSettings();
+    if (!settings.apiKey) {
+      showToast('API key required. Set it in Settings.', 'warning');
+      return;
+    }
+
+    const manager = get('cl-manager');
+    const tone = get('cl-tone') || 'Professional';
+    const length = get('cl-length') || 'Standard (250 words)';
+    const why = get('cl-why');
+
+    const prompt = `Write a ${tone.toLowerCase()} cover letter for the position of ${jobTitle} at ${company}.
+${manager ? `Addressed to: ${manager}` : ''}
+
+Job Requirements:
+${jd || 'Not specified.'}
+
+My Key Achievements:
+${achievements || 'Not specified.'}
+
+${why ? `Why I want to work at ${company}: ${why}` : ''}
+
+Instructions:
+- Target length: ${length}
+- Tone: ${tone}
+- Use a compelling opening hook
+- Include specific, quantified achievements
+- Show genuine enthusiasm for the company
+- End with a confident call to action
+- Do NOT include placeholder text like [Your Name] — write it as a polished draft
+- Format with proper paragraphs, no headers`;
+
+    const btnLabel = container.querySelector('#cl-gen-label');
+    const btnIcon = container.querySelector('#cl-gen-icon');
+    const preview = container.querySelector('#cl-preview-body');
+
+    if (btnLabel) btnLabel.textContent = 'Generating…';
+    if (btnIcon) btnIcon.textContent = '⏳';
+
+    preview.innerHTML = `<pre class="cl-output-text cl-streaming" id="cl-streaming-text"></pre>`;
+    const streamEl = preview.querySelector('#cl-streaming-text');
+
+    _output = '';
+    _streaming = true;
+
+    try {
+      await NIMClient.streamChat(
+        {
+          model: settings.model,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.6,
+          apiKey: settings.apiKey,
+        },
+        (token) => {
+          _output += token;
+          if (streamEl) streamEl.textContent = _output;
+        }
+      );
+    } catch (err) {
+      showToast(`Error: ${err.message}`, 'error');
+    } finally {
+      _streaming = false;
+      if (btnLabel) btnLabel.textContent = 'Generate Cover Letter';
+      if (btnIcon) btnIcon.textContent = '✨';
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function showToast(msg, type) {
+    const tc = document.querySelector('#toast-container');
+    if (!tc) return;
+    const t = document.createElement('div');
+    t.className = `toast toast-${type}`;
+    t.textContent = msg;
+    tc.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  return { render };
+})();

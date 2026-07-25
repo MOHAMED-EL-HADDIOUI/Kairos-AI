@@ -1,0 +1,709 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; script-src 'self' file: 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' file: data: blob:; connect-src https://integrate.api.nvidia.com http://localhost:11434; frame-src blob: data:;"
+    />
+    <title>Kairos AI — World-Class AI Desktop Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body>
+    <div id="app" role="application" aria-label="Kairos AI">
+      <!-- ═══ CUSTOM TITLE BAR ═══ -->
+      <header class="titlebar" role="banner">
+        <div class="titlebar-logo">
+          <img src="../../assets/kairos-logo.png" alt="Kairos AI" class="titlebar-logo-img" />
+          <span class="titlebar-logo-name">Kairos AI</span>
+        </div>
+
+        <div class="titlebar-center">
+          <span class="titlebar-doc-title" id="titlebar-doc-title"
+            >Kairos AI Enterprise Workspace</span
+          >
+        </div>
+
+        <div class="titlebar-actions">
+          <button
+            class="titlebar-btn-cmd"
+            id="btn-open-cmd"
+            title="Open command palette (Ctrl+K)"
+            aria-label="Command palette"
+          >
+            <svg
+              width="12"
+              height="12"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            Global Search
+            <span class="titlebar-kbd">⌘K</span>
+          </button>
+
+          <!-- Notifications & Profile Triggers -->
+          <button class="titlebar-btn-cmd" id="btn-open-notif" title="Notifications">
+            🔔 <span class="badge-dot" id="notif-badge-dot" style="margin-left: 2px"></span>
+          </button>
+
+          <button class="titlebar-btn-cmd" id="btn-open-profile" title="User Profile">
+            👤 Alex
+          </button>
+
+          <!-- Window controls -->
+          <div class="win-controls" role="group" aria-label="Window controls">
+            <button class="win-btn win-btn-close" id="titlebar-close" title="Close"></button>
+            <button class="win-btn win-btn-min" id="titlebar-min" title="Minimize"></button>
+            <button class="win-btn win-btn-max" id="titlebar-max" title="Maximize"></button>
+          </div>
+        </div>
+      </header>
+
+      <!-- ═══ SIDEBAR NAVIGATION (GROUPED ARCHITECTURE) ═══ -->
+      <nav class="sidebar" role="navigation" aria-label="Main navigation" id="sidebar-nav">
+        <!-- Home Dashboard -->
+        <button class="sidebar-nav-item active" data-tab="home" id="nav-item-home">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            <polyline points="9 22 9 12 15 12 15 22" />
+          </svg>
+          <span class="sidebar-tooltip">Home</span>
+        </button>
+
+        <div class="nav-divider"></div>
+
+        <!-- Group 1: AI Workspace -->
+        <div class="nav-group-label">AI</div>
+
+        <button class="sidebar-nav-item" data-tab="chat" id="nav-item-chat">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span class="sidebar-tooltip">AI Chat Workspace</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="agents" id="nav-item-agents">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <rect x="3" y="11" width="18" height="10" rx="2" />
+            <circle cx="12" cy="5" r="2" />
+            <path d="M12 7v4" />
+            <line x1="8" y1="16" x2="8" y2="16" />
+            <line x1="16" y1="16" x2="16" y2="16" />
+          </svg>
+          <span class="sidebar-tooltip">AI Agents Roster</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="prompts" id="nav-item-prompts">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+          <span class="sidebar-tooltip">Prompt Studio</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="models" id="nav-item-models">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <rect x="2" y="2" width="20" height="8" rx="2" />
+            <rect x="2" y="14" width="20" height="8" rx="2" />
+            <line x1="6" y1="6" x2="6.01" y2="6" />
+            <line x1="6" y1="18" x2="6.01" y2="18" />
+          </svg>
+          <span class="sidebar-tooltip">Model Hub</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="knowledge" id="nav-item-knowledge">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+          <span class="sidebar-tooltip">Knowledge Base (RAG)</span>
+        </button>
+
+        <div class="nav-divider"></div>
+
+        <!-- Group 2: Documents -->
+        <div class="nav-group-label">Docs</div>
+
+        <button class="sidebar-nav-item" data-tab="cv" id="tab-btn-cv">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span class="sidebar-tooltip">Resume Builder</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="cover-letter" id="nav-item-cover-letter">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path
+              d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"
+            ></path>
+            <polyline points="22,6 12,13 2,6"></polyline>
+          </svg>
+          <span class="sidebar-tooltip">Cover Letter Studio</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="portfolio" id="nav-item-portfolio">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+            <path d="M2 12h20" />
+          </svg>
+          <span class="sidebar-tooltip">Portfolio Builder</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="documents" id="nav-item-documents">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+          </svg>
+          <span class="sidebar-tooltip">Documents Library</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="doc-studio" id="nav-item-doc-studio">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+          </svg>
+          <span class="sidebar-tooltip">Document Studio Suite</span>
+        </button>
+
+        <div class="nav-divider"></div>
+
+        <!-- Group 3: Career Operations -->
+        <div class="nav-group-label">Career</div>
+
+        <button class="sidebar-nav-item" data-tab="job-tracker" id="nav-item-job-tracker">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <rect x="2" y="7" width="20" height="14" rx="2" />
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+          </svg>
+          <span class="sidebar-tooltip">Job Application Pipeline</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="career-hub" id="nav-item-career-hub">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          <span class="sidebar-tooltip">Career Hub (CRM)</span>
+        </button>
+
+        <div class="nav-divider"></div>
+
+        <!-- Group 4: Workspace -->
+        <div class="nav-group-label">Work</div>
+
+        <button class="sidebar-nav-item" data-tab="projects" id="nav-item-projects">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M3 9h18" />
+            <path d="M9 21V9" />
+          </svg>
+          <span class="sidebar-tooltip">Projects</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="tasks" id="nav-item-tasks">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M9 11l3 3L22 4" />
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+          </svg>
+          <span class="sidebar-tooltip">Tasks & Todos</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="file-manager" id="nav-item-file-manager">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+            <polyline points="13 2 13 9 20 9"></polyline>
+          </svg>
+          <span class="sidebar-tooltip">File Explorer</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="team" id="nav-item-team">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <line x1="19" y1="8" x2="19" y2="14" />
+            <line x1="22" y1="11" x2="16" y2="11" />
+          </svg>
+          <span class="sidebar-tooltip">Team Collaboration</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="productivity" id="nav-item-productivity">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <polyline points="12 6 12 12 16 14" />
+          </svg>
+          <span class="sidebar-tooltip">Productivity Suite (Focus, Kanban, Calendar)</span>
+        </button>
+
+        <div class="nav-divider"></div>
+
+        <!-- Group 5: Insights & Ecosystem -->
+        <div class="nav-group-label">Meta</div>
+
+        <button class="sidebar-nav-item" data-tab="reports" id="nav-item-reports">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <line x1="18" y1="20" x2="18" y2="10" />
+            <line x1="12" y1="20" x2="12" y2="4" />
+            <line x1="6" y1="20" x2="6" y2="14" />
+          </svg>
+          <span class="sidebar-tooltip">Insights & Reports</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="marketplace" id="nav-item-marketplace">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+            <line x1="3" y1="6" x2="21" y2="6" />
+            <path d="M16 10a4 4 0 0 1-8 0" />
+          </svg>
+          <span class="sidebar-tooltip">Extension Marketplace</span>
+        </button>
+
+        <div style="flex: 1"></div>
+
+        <!-- Footer Actions -->
+        <button class="sidebar-nav-item" data-tab="settings" id="nav-item-settings">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <circle cx="12" cy="12" r="3" />
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"
+            />
+          </svg>
+          <span class="sidebar-tooltip">Settings</span>
+        </button>
+
+        <button class="sidebar-nav-item" data-tab="help" id="nav-item-help">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+          </svg>
+          <span class="sidebar-tooltip">Help & Documentation</span>
+        </button>
+      </nav>
+
+      <!-- ═══ SECONDARY PANEL (Dynamic per tab) ═══ -->
+      <aside class="panel" id="secondary-panel" style="display: none">
+        <!-- Default: CV Builder Controls -->
+        <div id="panel-content-cv">
+          <div class="panel-header">
+            <h2 class="panel-title">Document Setup</h2>
+          </div>
+          <div class="panel-body">
+            <div class="onboarding-banner" id="onboarding-banner">
+              <div class="onboarding-content">
+                <strong>Welcome to Kairos AI!</strong> Set your NVIDIA NIM API key in Settings to
+                begin streaming generations.
+              </div>
+              <button class="onboarding-dismiss" id="btn-dismiss-onboarding">✕</button>
+            </div>
+
+            <div class="section-card">
+              <h3 class="section-title">Source Resume</h3>
+              <div class="upload-zone" id="cv-upload-zone">
+                <p>Drag & drop PDF, MD, JSON, or DOCX resume</p>
+                <span class="upload-sub">or click to browse</span>
+              </div>
+              <div class="file-status hidden" id="cv-status">
+                <span id="cv-filename"></span>
+                <button class="btn-text" id="btn-remove-cv">Remove</button>
+              </div>
+            </div>
+
+            <div class="section-card">
+              <h3 class="section-title">Target Job</h3>
+              <div class="form-group">
+                <label for="job-title">Job Title</label>
+                <input type="text" id="job-title" placeholder="e.g. Senior AI Engineer" />
+              </div>
+              <div class="form-group">
+                <label for="job-description">Job Description</label>
+                <textarea id="job-description" rows="5" placeholder="Paste target JD..."></textarea>
+              </div>
+            </div>
+
+            <div class="section-card">
+              <h3 class="section-title">Profile Photo</h3>
+              <div class="form-group">
+                <input
+                  type="file"
+                  id="photo-file-input"
+                  accept="image/jpeg,image/png"
+                  style="display: none"
+                />
+                <div style="display: flex; gap: var(--sp-2)">
+                  <button class="btn btn-secondary" id="btn-upload-photo" style="flex: 1">
+                    Choose Photo
+                  </button>
+                  <button class="btn btn-secondary hidden" id="btn-remove-photo">Remove</button>
+                </div>
+                <div
+                  class="file-status hidden"
+                  id="photo-status"
+                  style="margin-top: var(--sp-2)"
+                ></div>
+              </div>
+            </div>
+
+            <div class="section-card">
+              <h3 class="section-title">Generation Settings</h3>
+              <div class="form-group">
+                <label for="nim-model">AI Model</label>
+                <div style="display: flex; gap: var(--sp-2)">
+                  <select id="nim-model" style="flex: 1"></select>
+                  <button
+                    class="btn btn-secondary"
+                    id="btn-refresh-models"
+                    title="Refresh available models"
+                  >
+                    🔄
+                  </button>
+                </div>
+                <span class="form-hint" id="models-status">NVIDIA NIM models ready</span>
+              </div>
+              <div class="form-group">
+                <label for="latex-template">LaTeX Template</label>
+                <select id="latex-template">
+                  <option value="moderncv-banking">ModernCV — Banking (Gold/Violet)</option>
+                  <option value="moderncv-classic">ModernCV — Classic</option>
+                  <option value="moderncv-casual">ModernCV — Casual</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="cv-language">CV Language</label>
+                <select id="cv-language">
+                  <option value="en">English</option>
+                  <option value="fr">French</option>
+                  <option value="de">German</option>
+                  <option value="es">Spanish</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="temperature"
+                  >Creativity (Temp): <span id="temperature-value">0.3</span></label
+                >
+                <input type="range" id="temperature" min="0" max="1" step="0.1" value="0.3" />
+              </div>
+            </div>
+
+            <button class="btn btn-primary btn-generate" id="btn-generate">
+              ✨ Tailor CV with AI
+            </button>
+
+            <div class="progress-bar hidden" id="gen-progress">
+              <div class="progress-fill"></div>
+              <span class="progress-text" id="gen-progress-text">Generating...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Generic placeholder for other tabs -->
+        <div id="panel-content-generic" class="hidden">
+          <div class="panel-header">
+            <h2 class="panel-title" id="generic-panel-title">Navigation</h2>
+          </div>
+          <div class="panel-body" id="generic-panel-body">
+            <p style="color: var(--k-t3); font-size: var(--text-xs)">
+              Active workspace context loaded.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ═══ MAIN WORKSPACE VIEWPORT ═══ -->
+      <main class="workspace" role="main" id="kairos-main-viewport">
+        <!-- Rendered dynamically by app.js router -->
+      </main>
+
+      <!-- ═══ STATUS BAR ═══ -->
+      <footer class="statusbar" role="contentinfo">
+        <div class="statusbar-left">
+          <span class="status-indicator online"></span>
+          <span id="status-message">Kairos AI System Ready</span>
+        </div>
+        <div class="statusbar-right">
+          <span id="status-tokens">0 tokens</span>
+          <span class="statusbar-divider">•</span>
+          <span id="status-cost">$0.0000</span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- ═══ GLOBAL COMMAND PALETTE / SEARCH OVERLAY (Ctrl+K) ═══ -->
+    <div
+      class="cmd-overlay hidden"
+      id="cmd-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Command Palette"
+    >
+      <div class="cmd-dialog">
+        <div class="cmd-input-wrap">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            type="text"
+            id="cmd-input"
+            placeholder="Type a command or search workspace... (Ctrl+K)"
+            autocomplete="off"
+          />
+          <span class="cmd-esc-hint">ESC</span>
+        </div>
+        <div class="cmd-results" id="cmd-results">
+          <div class="cmd-group-label">Quick Actions</div>
+          <div class="cmd-item" data-action="home">
+            <span class="cmd-item-label">🏠 Go to Home Dashboard</span
+            ><span class="cmd-item-kbd">Nav</span>
+          </div>
+          <div class="cmd-item" data-action="chat">
+            <span class="cmd-item-label">💬 Open AI Chat Workspace</span
+            ><span class="cmd-item-kbd">Nav</span>
+          </div>
+          <div class="cmd-item" data-action="agents">
+            <span class="cmd-item-label">🤖 Open AI Agents Roster</span
+            ><span class="cmd-item-kbd">Nav</span>
+          </div>
+          <div class="cmd-item" data-action="career-hub">
+            <span class="cmd-item-label">👤 Open Career Hub (CRM)</span
+            ><span class="cmd-item-kbd">Nav</span>
+          </div>
+          <div class="cmd-item" data-action="job-tracker">
+            <span class="cmd-item-label">💼 Open Job Application Pipeline</span
+            ><span class="cmd-item-kbd">Nav</span>
+          </div>
+          <div class="cmd-item" data-action="reports">
+            <span class="cmd-item-label">📊 Open Analytics & Reports</span
+            ><span class="cmd-item-kbd">Nav</span>
+          </div>
+          <div class="cmd-item" data-action="settings">
+            <span class="cmd-item-label">⚙️ Open Settings & Themes</span
+            ><span class="cmd-item-kbd">Nav</span>
+          </div>
+        </div>
+        <div class="cmd-footer">
+          <div class="cmd-footer-hint"><span class="cmd-item-kbd">↑↓</span> navigate</div>
+          <div class="cmd-footer-hint"><span class="cmd-item-kbd">↵</span> select</div>
+          <div class="cmd-footer-hint"><span class="cmd-item-kbd">Esc</span> close</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ TOAST NOTIFICATION CONTAINER ═══ -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- ═══ SCRIPTS ═══ -->
+    <script src="../../node_modules/pdfjs-dist/build/pdf.min.js"></script>
+    <script src="../../node_modules/mammoth/mammoth.browser.min.js"></script>
+    <script src="lib/initial-state.js"></script>
+    <script src="lib/store.js"></script>
+    <script src="lib/logger.js"></script>
+    <script src="lib/nim-client.js"></script>
+    <script src="lib/cv-parser.js"></script>
+    <script src="lib/latex-templates.js"></script>
+    <script src="lib/ai-provider-engine.js"></script>
+    <script src="lib/rag-engine.js"></script>
+    <script src="lib/theme-engine.js"></script>
+
+    <!-- View Controllers -->
+    <script src="components/views/home-view.js"></script>
+    <script src="components/views/chat-view.js"></script>
+    <script src="components/views/agents-view.js"></script>
+    <script src="components/views/career-hub-view.js"></script>
+    <script src="components/views/cv-builder-view.js"></script>
+    <script src="components/views/cover-letter-view.js"></script>
+    <script src="components/views/portfolio-view.js"></script>
+    <script src="components/views/job-tracker-view.js"></script>
+    <script src="components/views/projects-view.js"></script>
+    <script src="components/views/documents-view.js"></script>
+    <script src="components/views/document-studio-view.js"></script>
+    <script src="components/views/productivity-view.js"></script>
+    <script src="components/views/tasks-view.js"></script>
+    <script src="components/views/file-manager-view.js"></script>
+    <script src="components/views/team-view.js"></script>
+    <script src="components/views/models-view.js"></script>
+    <script src="components/views/prompt-library-view.js"></script>
+    <script src="components/views/knowledge-view.js"></script>
+    <script src="components/views/analytics-view.js"></script>
+    <script src="components/views/reports-view.js"></script>
+    <script src="components/views/marketplace-view.js"></script>
+    <script src="components/views/settings-view.js"></script>
+    <script src="components/views/help-about-view.js"></script>
+    <script src="components/notifications-profile.js"></script>
+
+    <!-- Master Controller -->
+    <script src="components/app.js"></script>
+  </body>
+</html>
