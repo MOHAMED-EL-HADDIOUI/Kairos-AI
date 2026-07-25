@@ -4,6 +4,7 @@ const LaTeXTemplates = {
     const color = this._getColorScheme(style);
     const langMap = { en: 'english', fr: 'french', es: 'spanish', de: 'ngerman' };
     const babelLang = langMap[lang] || 'english';
+    const cvStyle = style.replace('moderncv-', '');
 
     return `\\documentclass[11pt,a4paper,sans]{moderncv}
 \\usepackage{lmodern}
@@ -25,7 +26,7 @@ const LaTeXTemplates = {
 \\definecolor{textcolor}{HTML}{${color.text}}
 
 % ─── Style ─────────────────────────────────────────
-\\moderncvstyle{${style.replace('moderncv-', '')}}
+\\moderncvstyle{${cvStyle}}
 \\moderncvcolor{blue}
 \\renewcommand*{\\namefont}{\\fontsize{24}{28}\\mdseries\\upshape}
 \\renewcommand*{\\titlefont}{\\fontsize{14}{18}\\mdseries\\itshape}
@@ -65,6 +66,9 @@ const LaTeXTemplates = {
 
 \\begin{document}
 
+% Fix font expansion error with lmodern + moderncv + fontawesome6
+\\microtypesetup{expansion=false}
+
 ${personalData}
 
 \\makecvtitle
@@ -103,17 +107,65 @@ ${body}
   fixCommonIssues(latex, options = {}) {
     let result = latex.replace(/\r\n/g, '\n');
 
-    // Remove duplicate \usepackage{fontawesome5} if moderncv is used (moderncv already loads fontawesome5/6)
+    // ── 1. Fix old-style \linkedin{} → \social[linkedin]{} ─────────────
+    // moderncv v2.6+ removed \linkedin, \github, \homepage standalone commands.
+    result = result.replace(
+      /\\linkedin\s*\{([^}]*)\}/g,
+      '\\social[linkedin]{$1}'
+    );
+    result = result.replace(
+      /\\github\s*\{([^}]*)\}/g,
+      '\\social[github]{$1}'
+    );
+    result = result.replace(
+      /\\homepage\s*\{([^}]*)\}/g,
+      '\\social[url]{$1}'
+    );
+
+    // ── 2. Remove duplicate \social entries if AI regenerated them ──────
+    // Keep only first occurrence of each social type
+    const socialTypes = ['linkedin', 'github', 'url', 'twitter'];
+    socialTypes.forEach((type) => {
+      const pattern = new RegExp(
+        `(\\\\social\\[${type}\\]\\{[^}]*\\})([\\s\\S]*?)\\\\social\\[${type}\\]\\{[^}]*\\}`,
+        'g'
+      );
+      result = result.replace(pattern, '$1$2');
+    });
+
+    // ── 3. Remove duplicate \usepackage{fontawesome*} ─────────────────
+    // moderncv v2.6 already bundles fontawesome6 internally
     if (result.includes('moderncv')) {
-      result = result.replace(/\\usepackage(\[[^\]]*\])?\{fontawesome5?\}/g, '');
+      result = result.replace(/\\usepackage(\[[^\]]*\])?\{fontawesome[56]?\}/g, '');
+      result = result.replace(/\\usepackage(\[[^\]]*\])?\{fontspec\}/g, '');
     }
 
-    // Ensure lmodern is present for scalable fonts with microtype/moderncv
-    if (!result.includes('lmodern') && result.includes('\\documentclass')) {
-      result = result.replace(/(\\documentclass[^\n]*\n)/, '$1\\usepackage{lmodern}\n');
+    // ── 4. Fix font expansion error ────────────────────────────────────
+    // microtype with lmodern needs explicit fix for scalable fonts
+    // Ensure lmodern is ALWAYS loaded right after \documentclass
+    if (!result.includes('\\usepackage{lmodern}') && result.includes('\\documentclass')) {
+      result = result.replace(
+        /(\\documentclass[^\n]*\n)/,
+        '$1\\usepackage{lmodern}\n'
+      );
+    }
+    // If microtype is present without fixltx2e, suppress font expansion warnings
+    if (result.includes('microtype') && !result.includes('expansion=false')) {
+      result = result.replace(
+        /\\usepackage(\[[^\]]*\])?\{microtype\}/g,
+        '\\usepackage[expansion=false]{microtype}'
+      );
+    }
+    // If microtype is NOT present but moderncv is, disable it (moderncv loads it internally)
+    // by injecting \microtypesetup after the preamble packages
+    if (result.includes('moderncv') && !result.includes('microtypesetup')) {
+      result = result.replace(
+        /(\\begin\{document\})/,
+        '\\microtypesetup{expansion=false}\n$1'
+      );
     }
 
-    // Photo handling
+    // ── 5. Photo handling ───────────────────────────────────────────────
     if (options.hasPhoto) {
       if (!result.includes('\\photo')) {
         if (result.includes('\\name')) {
@@ -132,22 +184,25 @@ ${body}
       result = result.replace(/\\photo(\[[^\]]*\])*\{[^}]*\}/g, '');
     }
 
+    // ── 6. Ensure \end{document} is present ────────────────────────────
     if (!result.includes('\\end{document}')) {
       result += '\n\\end{document}';
     }
 
+    // ── 7. Strip \documentclass if double-prefixed by AI ───────────────
     const dcIdx = result.indexOf('\\documentclass');
     if (dcIdx > 0) {
       result = result.substring(dcIdx);
     }
 
+    // ── 8. Strip markdown code fences (if AI wrapped in ```latex) ──────
     result = result.replace(/^```(?:latex|tex)?\s*\n?/gm, '');
     result = result.replace(/\n?```\s*$/gm, '');
 
+    // ── 9. Ensure only one \end{document} at end ───────────────────────
     const parts = result.split('\\end{document}');
     const beforeLast = parts.slice(0, -1).join('\\end{document}');
     result = beforeLast + '\n\\end{document}';
-
     result = result.replace(/(\\end\{document\})[\s\S]*$/, '$1\n');
 
     return result.trim();
