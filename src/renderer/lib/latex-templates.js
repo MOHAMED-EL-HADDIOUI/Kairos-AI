@@ -28,6 +28,14 @@ const LaTeXTemplates = {
 % ─── Style ─────────────────────────────────────────
 \\moderncvstyle{${cvStyle}}
 \\moderncvcolor{blue}
+
+% Force lmodern fonts — prevents 'ec-qplr not found' MiKTeX error caused by
+% moderncv-banking/classic loading tgpagella (TeX Gyre Pagella) which requires
+% EC bitmap fonts not always present in MiKTeX installations.
+\\renewcommand{\\rmdefault}{lmr}
+\\renewcommand{\\sfdefault}{lmss}
+\\renewcommand{\\ttdefault}{lmtt}
+
 \\renewcommand*{\\namefont}{\\fontsize{24}{28}\\mdseries\\upshape}
 \\renewcommand*{\\titlefont}{\\fontsize{14}{18}\\mdseries\\itshape}
 \\renewcommand*{\\addressfont}{\\fontsize{10}{12}\\mdseries\\itshape}
@@ -121,6 +129,24 @@ ${body}
       /\\homepage\s*\{([^}]*)\}/g,
       '\\social[url]{$1}'
     );
+
+    // ── 1b. Fix 'ec-qplr not found' — moderncv-banking/classic load tgpagella ─
+    // tgpagella switches the rm font to TeX Gyre Pagella (ec-qplr) which MiKTeX
+    // may not have as a Type1/OTF font. Override all font families back to lmodern.
+    if (result.includes('moderncv') && !result.includes('\\renewcommand{\\rmdefault}{lmr}')) {
+      // Inject after \moderncvcolor if present, else after \moderncvstyle
+      const colorMatch = result.match(/\\moderncvcolor\{[^}]*\}/);
+      const styleMatch = result.match(/\\moderncvstyle\{[^}]*\}/);
+      const insertAfter = colorMatch ? colorMatch[0] : styleMatch ? styleMatch[0] : null;
+      if (insertAfter) {
+        const fontOverride =
+          '\n% lmodern font override (prevents ec-qplr/tgpagella MiKTeX error)\n' +
+          '\\renewcommand{\\rmdefault}{lmr}\n' +
+          '\\renewcommand{\\sfdefault}{lmss}\n' +
+          '\\renewcommand{\\ttdefault}{lmtt}';
+        result = result.replace(insertAfter, insertAfter + fontOverride);
+      }
+    }
 
     // ── 2. Remove duplicate \social entries if AI regenerated them ──────
     // Keep only first occurrence of each social type
