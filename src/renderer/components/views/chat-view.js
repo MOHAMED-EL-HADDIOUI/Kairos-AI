@@ -2,8 +2,14 @@
 window.KairosChatView = {
   activeChatId: null,
   _isStreaming: false,
+  _onNavigate: null,   // stored on first render
+  _container: null,    // stored on first render
 
   render(container, state, onNavigate) {
+    // Always keep references fresh
+    this._onNavigate = onNavigate;
+    this._container  = container;
+
     // ── If layout already exists, skip full rebuild and only refresh state ──
     if (container.querySelector('.chat-view-layout')) {
       this._refreshSidebar(container, state);
@@ -92,6 +98,7 @@ window.KairosChatView = {
     if (!list) return;
     const chats = state.chatConversations || [];
     list.innerHTML = this._renderThreadList(chats);
+    // Re-bind after innerHTML update — use stored _onNavigate
     this._bindThreadItems(container, state);
   },
 
@@ -190,7 +197,7 @@ window.KairosChatView = {
   // ── Event binding ────────────────────────────────────────────────────────
 
   _bindEvents(container, state, onNavigate) {
-    // Thread switching
+    // Thread switching — uses stored references
     this._bindThreadItems(container, state);
 
     // New chat
@@ -249,10 +256,9 @@ window.KairosChatView = {
   _bindThreadItems(container, state) {
     container.querySelectorAll('.chat-thread-item').forEach((el) => {
       el.addEventListener('click', (e) => {
-        // Ignore click on delete button
         if (e.target.closest('.chat-thread-delete')) return;
         const id = el.dataset.id;
-        if (id === this.activeChatId) return; // already active, do nothing
+        if (id === this.activeChatId) return;
         this.activeChatId = id;
         this._switchToChat(container, Store._state);
       });
@@ -266,7 +272,6 @@ window.KairosChatView = {
         const s = Store._state;
         s.chatConversations = (s.chatConversations || []).filter((c) => c.id !== id);
         Store.save();
-        // If deleted the active chat, switch to first available
         if (id === this.activeChatId) {
           this.activeChatId = s.chatConversations[0]?.id || null;
         }
