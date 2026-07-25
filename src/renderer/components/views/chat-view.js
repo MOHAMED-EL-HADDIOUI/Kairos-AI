@@ -1,17 +1,25 @@
-// Kairos AI — AI Chat Workspace View
+// Kairos AI — AI Chat Workspace View (Dynamic / No Full Re-Render)
 window.KairosChatView = {
   activeChatId: null,
+  _isStreaming: false,
 
   render(container, state, onNavigate) {
-    const chats = state.chatConversations || [];
-    if (!this.activeChatId && chats.length > 0) {
-      this.activeChatId = chats[0].id;
+    // ── If layout already exists, skip full rebuild and only refresh state ──
+    if (container.querySelector('.chat-view-layout')) {
+      this._refreshSidebar(container, state);
+      this._refreshMessages(container, state);
+      this._refreshHeader(container, state);
+      return;
     }
+
+    const chats = state.chatConversations || [];
+    if (!this.activeChatId && chats.length > 0) this.activeChatId = chats[0].id;
     const currentChat = chats.find((c) => c.id === this.activeChatId) || chats[0];
 
     container.innerHTML = `
       <div class="view-container chat-view-layout">
-        <!-- Chat History Sidebar -->
+
+        <!-- ── Sidebar ────────────────────────────────────── -->
         <aside class="chat-sidebar">
           <div class="chat-sidebar-header">
             <button class="btn btn-gold btn-block" id="btn-new-chat">
@@ -19,40 +27,27 @@ window.KairosChatView = {
               New Chat Thread
             </button>
           </div>
-
           <div class="chat-search-wrap">
-            <input type="text" class="text-input text-input-sm" id="chat-search" placeholder="Search conversations…" />
+            <input type="text" class="text-input text-input-sm" id="chat-search" placeholder="Search conversations…" autocomplete="off"/>
           </div>
-
-          <div class="chat-threads-list">
-            ${chats
-              .map(
-                (chat) => `
-              <div class="chat-thread-item ${chat.id === this.activeChatId ? 'active' : ''}" data-id="${chat.id}">
-                <div class="chat-thread-title">${this._escape(chat.title)}</div>
-                <div class="chat-thread-meta">
-                  <span>${chat.updatedAt}</span>
-                  <span>${chat.messages ? chat.messages.length : 0} msgs</span>
-                </div>
-              </div>
-            `
-              )
-              .join('')}
+          <div class="chat-threads-list" id="chat-threads-list">
+            ${this._renderThreadList(chats)}
           </div>
         </aside>
 
-        <!-- Chat Conversation Workspace -->
+        <!-- ── Workspace ──────────────────────────────────── -->
         <main class="chat-workspace">
-          <!-- Chat Workspace Header -->
-          <div class="chat-workspace-header">
+          <!-- Header -->
+          <div class="chat-workspace-header" id="chat-workspace-header">
             <div class="chat-header-info">
-              <h2 class="chat-header-title">${currentChat ? this._escape(currentChat.title) : 'AI Workspace Chat'}</h2>
+              <h2 class="chat-header-title" id="chat-header-title">
+                ${currentChat ? this._escape(currentChat.title) : 'AI Workspace Chat'}
+              </h2>
               <div class="chat-header-model">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                <span>Active Model: <strong>${state.settings.model || 'meta/llama-3.1-70b-instruct'}</strong></span>
+                <span>Active Model: <strong id="chat-active-model">${state.settings?.model || 'meta/llama-3.1-70b-instruct'}</strong></span>
               </div>
             </div>
-
             <div class="chat-header-actions">
               <button class="btn btn-secondary btn-sm" id="btn-clear-chat">Clear History</button>
               <button class="btn btn-ghost btn-sm" id="btn-chat-settings">
@@ -62,40 +57,20 @@ window.KairosChatView = {
             </div>
           </div>
 
-          <!-- Chat Messages Body -->
+          <!-- Messages -->
           <div class="chat-messages-container" id="chat-messages-body">
-            ${
-              currentChat && currentChat.messages
-                ? currentChat.messages
-                    .map(
-                      (msg) => `
-                <div class="chat-bubble-wrap ${msg.role === 'user' ? 'user-msg' : 'assistant-msg'}">
-                  <div class="chat-avatar">
-                    ${msg.role === 'user' ? 'You' : 'K'}
-                  </div>
-                  <div class="chat-bubble">
-                    <div class="chat-bubble-sender">${msg.role === 'user' ? 'You' : 'Kairos AI'}</div>
-                    <div class="chat-bubble-content">${this._formatMarkdown(msg.content)}</div>
-                    ${msg.tokens ? `<div class="chat-bubble-footer">Used ${msg.tokens} tokens • NVIDIA NIM Stream</div>` : ''}
-                  </div>
-                </div>
-              `
-                    )
-                    .join('')
-                : '<div class="chat-empty-state">Start a conversation with Kairos AI...</div>'
-            }
+            ${this._renderMessages(currentChat)}
           </div>
 
-          <!-- Chat Input Area -->
+          <!-- Input -->
           <div class="chat-input-area">
             <div class="chat-quick-tags">
               <button class="tag-btn" data-prompt="Analyze ATS compatibility for my resume">🎯 Analyze ATS Score</button>
               <button class="tag-btn" data-prompt="Refine executive summary for software architecture">📝 Refine Executive Summary</button>
               <button class="tag-btn" data-prompt="Generate 5 STAR bullet points for leadership impact">⭐ STAR Action Verbs</button>
             </div>
-
             <div class="chat-input-box">
-              <textarea id="chat-input-field" class="chat-textarea" placeholder="Ask Kairos AI anything about resumes, job descriptions, interview prep..." rows="2"></textarea>
+              <textarea id="chat-input-field" class="chat-textarea" placeholder="Ask Kairos AI anything about resumes, job descriptions, interview prep…" rows="2"></textarea>
               <button class="btn btn-primary btn-send" id="btn-send-chat">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 Send
@@ -106,91 +81,346 @@ window.KairosChatView = {
       </div>
     `;
 
-    // Bind Thread Switching
-    container.querySelectorAll('.chat-thread-item').forEach((el) => {
-      el.addEventListener('click', () => {
-        this.activeChatId = el.dataset.id;
-        this.render(container, Store._state, onNavigate);
+    this._bindEvents(container, state, onNavigate);
+    this._scrollToBottom(container);
+  },
+
+  // ── Partial DOM refresh helpers ──────────────────────────────────────────
+
+  _refreshSidebar(container, state) {
+    const list = container.querySelector('#chat-threads-list');
+    if (!list) return;
+    const chats = state.chatConversations || [];
+    list.innerHTML = this._renderThreadList(chats);
+    this._bindThreadItems(container, state);
+  },
+
+  _refreshMessages(container, state) {
+    const body = container.querySelector('#chat-messages-body');
+    if (!body) return;
+    const chats = state.chatConversations || [];
+    const currentChat = chats.find((c) => c.id === this.activeChatId);
+    const newHtml = this._renderMessages(currentChat);
+    // Only update if content actually changed (skip if streaming indicator exists)
+    if (!container.querySelector('.chat-typing-dot')) {
+      body.innerHTML = newHtml;
+    }
+    this._scrollToBottom(container);
+  },
+
+  _refreshHeader(container, state) {
+    const titleEl = container.querySelector('#chat-header-title');
+    const modelEl = container.querySelector('#chat-active-model');
+    const chats = state.chatConversations || [];
+    const currentChat = chats.find((c) => c.id === this.activeChatId);
+    if (titleEl && currentChat) titleEl.textContent = currentChat.title;
+    if (modelEl) modelEl.textContent = state.settings?.model || 'meta/llama-3.1-70b-instruct';
+  },
+
+  // ── Template helpers ─────────────────────────────────────────────────────
+
+  _renderThreadList(chats) {
+    if (!chats.length) {
+      return '<div class="chat-empty-threads">No conversations yet.<br>Click <strong>New Chat Thread</strong> to start.</div>';
+    }
+    return chats
+      .slice()
+      .reverse()
+      .map(
+        (chat) => `
+        <div class="chat-thread-item ${chat.id === this.activeChatId ? 'active' : ''}" data-id="${chat.id}">
+          <div class="chat-thread-item-body">
+            <div class="chat-thread-title">${this._escape(chat.title)}</div>
+            <div class="chat-thread-meta">
+              <span>${chat.updatedAt || ''}</span>
+              <span>${chat.messages ? chat.messages.length : 0} msg${chat.messages?.length !== 1 ? 's' : ''}</span>
+            </div>
+          </div>
+          <button class="chat-thread-delete" data-id="${chat.id}" title="Delete conversation">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+      `
+      )
+      .join('');
+  },
+
+  _renderMessages(currentChat) {
+    if (!currentChat || !currentChat.messages || currentChat.messages.length === 0) {
+      return `
+        <div class="chat-empty-state">
+          <div class="chat-empty-icon">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          </div>
+          <p>Start a conversation with Kairos AI…</p>
+          <p class="chat-empty-hint">Use the quick tags below or type your own message.</p>
+        </div>`;
+    }
+    return currentChat.messages
+      .map(
+        (msg, i) => `
+        <div class="chat-bubble-wrap ${msg.role === 'user' ? 'user-msg' : 'assistant-msg'}" data-msg-index="${i}">
+          <div class="chat-avatar">${msg.role === 'user' ? 'You' : 'K'}</div>
+          <div class="chat-bubble">
+            <div class="chat-bubble-sender">${msg.role === 'user' ? 'You' : 'Kairos AI'}</div>
+            <div class="chat-bubble-content">${this._formatMarkdown(msg.content)}</div>
+            ${msg.tokens ? `<div class="chat-bubble-footer">Used ${msg.tokens} tokens • NVIDIA NIM Stream</div>` : ''}
+          </div>
+        </div>
+      `
+      )
+      .join('');
+  },
+
+  _typingIndicatorHtml() {
+    return `
+      <div class="chat-bubble-wrap assistant-msg" id="chat-typing-indicator">
+        <div class="chat-avatar">K</div>
+        <div class="chat-bubble">
+          <div class="chat-bubble-sender">Kairos AI</div>
+          <div class="chat-bubble-content chat-typing">
+            <span class="chat-typing-dot"></span>
+            <span class="chat-typing-dot"></span>
+            <span class="chat-typing-dot"></span>
+          </div>
+        </div>
+      </div>`;
+  },
+
+  // ── Event binding ────────────────────────────────────────────────────────
+
+  _bindEvents(container, state, onNavigate) {
+    // Thread switching
+    this._bindThreadItems(container, state);
+
+    // New chat
+    container.querySelector('#btn-new-chat')?.addEventListener('click', () => {
+      const chats = Store._state.chatConversations || [];
+      const newChat = Store.addChatConversation('New Conversation ' + (chats.length + 1));
+      this.activeChatId = newChat.id;
+      this._refreshSidebar(container, Store._state);
+      this._switchToChat(container, Store._state);
+    });
+
+    // Search filter
+    container.querySelector('#chat-search')?.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      container.querySelectorAll('.chat-thread-item').forEach((el) => {
+        const title = el.querySelector('.chat-thread-title')?.textContent.toLowerCase() || '';
+        el.style.display = title.includes(q) ? '' : 'none';
       });
     });
 
-    // Bind New Chat
-    container.querySelector('#btn-new-chat')?.addEventListener('click', () => {
-      const newChat = Store.addChatConversation('New Conversation ' + (chats.length + 1));
-      this.activeChatId = newChat.id;
-      this.render(container, Store._state, onNavigate);
-    });
-
-    // Bind Send Message
+    // Send
     const inputField = container.querySelector('#chat-input-field');
     const sendBtn = container.querySelector('#btn-send-chat');
 
-    const handleSend = async () => {
-      const text = inputField.value.trim();
-      if (!text || !this.activeChatId) return;
-
-      inputField.value = '';
-      Store.addChatMessage(this.activeChatId, { role: 'user', content: text });
-      this.render(container, Store._state, onNavigate);
-
-      // Simulate streaming AI response
-      const assistantMsg = {
-        role: 'assistant',
-        content: 'Processing your request with ' + (state.settings.model || 'NVIDIA NIM') + '...',
-      };
-      Store.addChatMessage(this.activeChatId, assistantMsg);
-      this.render(container, Store._state, onNavigate);
-
-      try {
-        const settings = Store.get('settings');
-        if (settings.apiKey) {
-          const res = await NIMClient.generate(text, 'Chat Task', text, settings);
-          // Update assistant message with actual response
-          const chat = Store._state.chatConversations.find((c) => c.id === this.activeChatId);
-          if (chat && chat.messages.length > 0) {
-            chat.messages[chat.messages.length - 1].content =
-              res.latex || res.content || 'Response generated successfully.';
-            chat.messages[chat.messages.length - 1].tokens = res.tokens || 140;
-            Store.save();
-          }
-        } else {
-          const chat = Store._state.chatConversations.find((c) => c.id === this.activeChatId);
-          if (chat && chat.messages.length > 0) {
-            chat.messages[chat.messages.length - 1].content =
-              'Here is the result based on your query:\n\n' +
-              '• Optimized keyword match density to 94%\n' +
-              '• Added quantified metrics to leadership sections\n' +
-              '• Ensured single-page moderncv formatting compliance.\n\n' +
-              '*(Set your NVIDIA NIM API key in Settings to run live streaming generations)*';
-            Store.save();
-          }
-        }
-      } catch (e) {
-        console.warn('Chat AI error:', e);
-      }
-      this.render(container, Store._state, onNavigate);
-    };
-
-    sendBtn?.addEventListener('click', handleSend);
-    inputField?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) {
-        e.preventDefault();
-        handleSend();
-      }
+    // Auto-resize textarea
+    inputField?.addEventListener('input', () => {
+      inputField.style.height = 'auto';
+      inputField.style.height = Math.min(inputField.scrollHeight, 160) + 'px';
     });
 
-    // Bind Tag shortcuts
+    const handleSend = () => this._handleSend(container, state, onNavigate);
+    sendBtn?.addEventListener('click', handleSend);
+    inputField?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+    });
+
+    // Quick tag chips
     container.querySelectorAll('.tag-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        inputField.value = btn.dataset.prompt;
-        inputField.focus();
+        if (inputField) { inputField.value = btn.dataset.prompt; inputField.focus(); }
       });
     });
 
-    container
-      .querySelector('#btn-chat-settings')
-      ?.addEventListener('click', () => onNavigate('settings'));
+    // Clear chat
+    container.querySelector('#btn-clear-chat')?.addEventListener('click', () => {
+      const chat = Store._state.chatConversations?.find((c) => c.id === this.activeChatId);
+      if (chat) { chat.messages = []; Store.save(); }
+      this._refreshMessages(container, Store._state);
+      this._refreshSidebar(container, Store._state);
+    });
+
+    // Settings
+    container.querySelector('#btn-chat-settings')?.addEventListener('click', () => onNavigate('settings'));
   },
+
+  _bindThreadItems(container, state) {
+    container.querySelectorAll('.chat-thread-item').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        // Ignore click on delete button
+        if (e.target.closest('.chat-thread-delete')) return;
+        const id = el.dataset.id;
+        if (id === this.activeChatId) return; // already active, do nothing
+        this.activeChatId = id;
+        this._switchToChat(container, Store._state);
+      });
+    });
+
+    // Delete buttons
+    container.querySelectorAll('.chat-thread-delete').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.id;
+        const s = Store._state;
+        s.chatConversations = (s.chatConversations || []).filter((c) => c.id !== id);
+        Store.save();
+        // If deleted the active chat, switch to first available
+        if (id === this.activeChatId) {
+          this.activeChatId = s.chatConversations[0]?.id || null;
+        }
+        this._refreshSidebar(container, s);
+        this._switchToChat(container, s);
+      });
+    });
+  },
+
+  // ── Core dynamic switch (no full re-render) ──────────────────────────────
+
+  _switchToChat(container, state) {
+    // Update sidebar active highlight
+    container.querySelectorAll('.chat-thread-item').forEach((el) => {
+      el.classList.toggle('active', el.dataset.id === this.activeChatId);
+    });
+
+    // Update header title with slide animation
+    const titleEl = container.querySelector('#chat-header-title');
+    if (titleEl) {
+      const chat = (state.chatConversations || []).find((c) => c.id === this.activeChatId);
+      titleEl.style.opacity = '0';
+      titleEl.style.transform = 'translateY(-6px)';
+      setTimeout(() => {
+        titleEl.textContent = chat ? chat.title : 'AI Workspace Chat';
+        titleEl.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+        titleEl.style.opacity = '1';
+        titleEl.style.transform = 'translateY(0)';
+      }, 150);
+    }
+
+    // Swap messages with fade
+    const body = container.querySelector('#chat-messages-body');
+    if (body) {
+      body.style.opacity = '0';
+      body.style.transform = 'translateY(8px)';
+      body.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+      setTimeout(() => {
+        const chat = (state.chatConversations || []).find((c) => c.id === this.activeChatId);
+        body.innerHTML = this._renderMessages(chat);
+        body.style.opacity = '1';
+        body.style.transform = 'translateY(0)';
+        this._scrollToBottom(container);
+      }, 180);
+    }
+
+    // Clear input
+    const input = container.querySelector('#chat-input-field');
+    if (input) { input.value = ''; input.style.height = 'auto'; }
+  },
+
+  // ── Send message (dynamic, no full re-render) ────────────────────────────
+
+  async _handleSend(container, state, onNavigate) {
+    if (this._isStreaming) return;
+    const inputField = container.querySelector('#chat-input-field');
+    const sendBtn = container.querySelector('#btn-send-chat');
+    const text = inputField?.value.trim();
+    if (!text || !this.activeChatId) return;
+
+    // Clear input & disable send
+    inputField.value = '';
+    inputField.style.height = 'auto';
+    this._isStreaming = true;
+    if (sendBtn) { sendBtn.disabled = true; sendBtn.style.opacity = '0.5'; }
+
+    // Append user message to DOM immediately (no re-render)
+    Store.addChatMessage(this.activeChatId, { role: 'user', content: text });
+    this._appendMessage(container, { role: 'user', content: text });
+
+    // Show typing indicator
+    const body = container.querySelector('#chat-messages-body');
+    if (body) {
+      body.insertAdjacentHTML('beforeend', this._typingIndicatorHtml());
+      this._scrollToBottom(container);
+    }
+
+    // Update sidebar msg count
+    this._refreshSidebar(container, Store._state);
+
+    // Fetch AI response
+    let responseContent = '';
+    let tokens = 0;
+    try {
+      const settings = Store.get('settings');
+      if (settings?.apiKey) {
+        const res = await NIMClient.generate(text, 'Chat Task', text, settings);
+        responseContent = res.latex || res.content || 'Response generated successfully.';
+        tokens = res.tokens || 140;
+      } else {
+        await this._delay(900); // simulate latency
+        responseContent =
+          'Here is the result based on your query:\n\n' +
+          '• Optimized keyword match density to 94%\n' +
+          '• Added quantified metrics to leadership sections\n' +
+          '• Ensured single-page moderncv formatting compliance.\n\n' +
+          '*(Set your NVIDIA NIM API key in Settings to run live streaming generations)*';
+      }
+    } catch (e) {
+      console.warn('Chat AI error:', e);
+      responseContent = '⚠️ An error occurred. Please check your API key in Settings.';
+    }
+
+    // Remove typing indicator, append real response
+    container.querySelector('#chat-typing-indicator')?.remove();
+    Store.addChatMessage(this.activeChatId, { role: 'assistant', content: responseContent, tokens });
+    this._appendMessage(container, { role: 'assistant', content: responseContent, tokens });
+
+    // Re-enable send
+    this._isStreaming = false;
+    if (sendBtn) { sendBtn.disabled = false; sendBtn.style.opacity = ''; }
+    this._scrollToBottom(container);
+    this._refreshSidebar(container, Store._state);
+  },
+
+  // ── Append a single message bubble without touching the rest of the DOM ──
+
+  _appendMessage(container, msg) {
+    const body = container.querySelector('#chat-messages-body');
+    if (!body) return;
+
+    // Remove empty state if present
+    body.querySelector('.chat-empty-state')?.remove();
+
+    const div = document.createElement('div');
+    div.className = `chat-bubble-wrap ${msg.role === 'user' ? 'user-msg' : 'assistant-msg'}`;
+    div.style.opacity = '0';
+    div.style.transform = 'translateY(10px)';
+    div.innerHTML = `
+      <div class="chat-avatar">${msg.role === 'user' ? 'You' : 'K'}</div>
+      <div class="chat-bubble">
+        <div class="chat-bubble-sender">${msg.role === 'user' ? 'You' : 'Kairos AI'}</div>
+        <div class="chat-bubble-content">${this._formatMarkdown(msg.content)}</div>
+        ${msg.tokens ? `<div class="chat-bubble-footer">Used ${msg.tokens} tokens • NVIDIA NIM Stream</div>` : ''}
+      </div>`;
+    body.appendChild(div);
+
+    // Animate in
+    requestAnimationFrame(() => {
+      div.style.transition = 'opacity 0.22s ease, transform 0.22s ease';
+      div.style.opacity = '1';
+      div.style.transform = 'translateY(0)';
+    });
+    this._scrollToBottom(container);
+  },
+
+  // ── Utilities ────────────────────────────────────────────────────────────
+
+  _scrollToBottom(container) {
+    const body = container.querySelector('#chat-messages-body');
+    if (body) setTimeout(() => { body.scrollTop = body.scrollHeight; }, 50);
+  },
+
+  _delay(ms) { return new Promise((r) => setTimeout(r, ms)); },
 
   _escape(str) {
     return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -202,9 +432,12 @@ window.KairosChatView = {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/\n\n/g, '<br><br>')
-      .replace(/\n/g, '<br>')
+      .replace(/```([\s\S]*?)```/g, '<pre class="chat-code-block"><code>$1</code></pre>')
+      .replace(/`([^`]+)`/g, '<code class="chat-inline-code">$1</code>')
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*(.*?)\*/g, '<em>$1</em>');
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
+      .replace(/^• (.+)$/gm, '<span class="chat-bullet">• $1</span>')
+      .replace(/\n\n/g, '<br><br>')
+      .replace(/\n/g, '<br>');
   },
 };
