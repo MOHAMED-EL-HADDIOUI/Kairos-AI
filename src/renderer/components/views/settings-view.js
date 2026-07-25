@@ -1,6 +1,6 @@
-// Kairos AI — Settings View v3.0 (Modernized)
-// Multi-provider key vault, 10-theme picker, keyboard shortcuts, accessibility & generation defaults.
-/* global Store, ThemeEngine, AIProviderEngine */
+// Kairos AI — Settings View v4.0 (Enterprise Edition)
+// Multi-provider key vault, 12-theme picker, language switcher, keyboard shortcuts, accessibility & generation defaults.
+/* global Store, ThemeEngine, AIProviderEngine, KairosI18nEngine */
 
 const KairosSettingsView = (() => {
   let _activeSection = 'api-keys';
@@ -9,6 +9,7 @@ const KairosSettingsView = (() => {
     { id: 'api-keys', label: 'API Key Vault', icon: '🔑' },
     { id: 'providers', label: 'Provider Hub', icon: '🌐' },
     { id: 'appearance', label: 'Appearance & Themes', icon: '🎨' },
+    { id: 'language', label: 'Language', icon: '🌍' },
     { id: 'generation', label: 'Generation Defaults', icon: '⚙️' },
     { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: '⌨️' },
     { id: 'accessibility', label: 'Accessibility', icon: '♿' },
@@ -78,6 +79,8 @@ const KairosSettingsView = (() => {
         return renderAccessibility();
       case 'data':
         return renderData();
+      case 'language':
+        return renderLanguage(s);
       default:
         return '';
     }
@@ -203,6 +206,90 @@ const KairosSettingsView = (() => {
               Save & Encrypt All Keys
             </button>
             <span id="keys-save-status" class="save-status success"></span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderLanguage(s) {
+    const langs = [
+      {
+        code: 'en',
+        name: 'English',
+        native: 'English',
+        flag: '🇬🇧',
+        dir: 'ltr',
+        description: 'Default — full UI support across all views and AI interactions.',
+      },
+      {
+        code: 'fr',
+        name: 'French',
+        native: 'Français',
+        flag: '🇫🇷',
+        dir: 'ltr',
+        description: 'Interface complète en français — navigation, titres et messages.',
+      },
+      {
+        code: 'ar',
+        name: 'Arabic',
+        native: 'العربية',
+        flag: '🇲🇦',
+        dir: 'rtl',
+        description: 'واجهة كاملة بالعربية مع دعم الكتابة من اليمين إلى اليسار (RTL).',
+      },
+    ];
+
+    const currentLang = s.language || 'en';
+
+    return `
+      <div class="settings-section">
+        <header class="section-header">
+          <div class="section-header-content">
+            <div class="section-icon" style="background: rgba(34,197,94,0.15); color: #22c55e;">🌍</div>
+            <div>
+              <h2 class="section-title">Language & Region</h2>
+              <p class="section-description">Choose the application display language. Arabic enables full RTL (right-to-left) layout automatically.</p>
+            </div>
+          </div>
+        </header>
+
+        <div class="settings-form">
+          <div class="lang-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-4);">
+            ${langs.map((lang) => `
+              <button
+                class="lang-settings-card elevated-card interactive-item ${currentLang === lang.code ? 'lang-card-active' : ''}"
+                data-lang-select="${lang.code}"
+                aria-pressed="${currentLang === lang.code}"
+                style="text-align: ${lang.dir === 'rtl' ? 'right' : 'left'}; direction: ${lang.dir}; cursor: pointer; border: 2px solid ${currentLang === lang.code ? 'var(--k-violet)' : 'var(--k-border)'}; border-radius: var(--radius-xl); padding: var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-3); background: ${currentLang === lang.code ? 'rgba(124,58,237,0.08)' : 'transparent'}; transition: all var(--dur-fast) var(--ease-out);"
+              >
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);">
+                  <div style="display: flex; align-items: center; gap: var(--sp-3);">
+                    <span style="font-size: 2rem; line-height: 1;">${lang.flag}</span>
+                    <div>
+                      <div style="font-weight: var(--fw-semibold); font-size: var(--text-md); color: var(--k-t1);">${lang.native}</div>
+                      <div style="font-size: var(--text-sm); color: var(--k-t3);">${lang.name}</div>
+                    </div>
+                  </div>
+                  <div style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid ${currentLang === lang.code ? 'var(--k-violet)' : 'var(--k-border)'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: ${currentLang === lang.code ? 'var(--k-violet)' : 'transparent'}; color: white; font-size: 12px;">
+                    ${currentLang === lang.code ? '✓' : ''}
+                  </div>
+                </div>
+                <p style="font-size: var(--text-xs); color: var(--k-t3); margin: 0; line-height: 1.5;">${lang.description}</p>
+                <div style="display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-2xs); color: var(--k-t3);">
+                  <span style="padding: 2px 8px; background: var(--k-s3); border-radius: var(--radius-full); font-family: var(--font-mono);">dir: ${lang.dir.toUpperCase()}</span>
+                  ${lang.dir === 'rtl' ? '<span style="padding: 2px 8px; background: rgba(245,158,11,0.15); color: var(--k-gold); border-radius: var(--radius-full);">RTL Layout</span>' : ''}
+                </div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div style="margin-top: var(--sp-6); padding: var(--sp-4); background: var(--k-s2); border-radius: var(--radius-lg); border: 1px solid var(--k-border); display: flex; align-items: flex-start; gap: var(--sp-3);">
+            <span style="font-size: 1.25rem;">💡</span>
+            <div>
+              <p style="font-size: var(--text-sm); color: var(--k-t2); margin: 0 0 4px; font-weight: var(--fw-medium);">Language Tip</p>
+              <p style="font-size: var(--text-xs); color: var(--k-t3); margin: 0; line-height: 1.5;">Switching language updates the sidebar navigation labels, titlebar, and all UI elements instantly. AI responses will remain in the model's default language unless you add language instructions to your prompts.</p>
+            </div>
           </div>
         </div>
       </div>
@@ -551,6 +638,32 @@ const KairosSettingsView = (() => {
           e.preventDefault();
           activate();
         }
+      });
+    });
+
+    // Language Settings Cards
+    container.querySelectorAll('[data-lang-select]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const lang = card.dataset.langSelect;
+        if (!window.KairosI18nEngine) return;
+
+        // Apply language
+        window.KairosI18nEngine.setLanguage(lang);
+        Store.updateSettings({ language: lang });
+
+        // Dispatch global event so app.js picks it up and re-renders sidebar/titlebar
+        window.dispatchEvent(new CustomEvent('kairos:setLanguage', { detail: { lang } }));
+
+        // Re-render settings with updated active card
+        _activeSection = 'language';
+        render(container, Store.getSettings());
+
+        showToast(
+          lang === 'fr' ? 'Langue changée : Français 🇫🇷' :
+          lang === 'ar' ? 'تم تغيير اللغة إلى العربية 🇲🇦' :
+          'Language changed: English 🇬🇧',
+          'success'
+        );
       });
     });
 

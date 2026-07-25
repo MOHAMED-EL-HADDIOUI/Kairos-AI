@@ -54,6 +54,37 @@
             🔔 <span class="badge-dot" id="notif-badge-dot" style="margin-left: 2px"></span>
           </button>
 
+          <!-- Language Switcher -->
+          <div class="lang-switcher" id="lang-switcher" role="navigation" aria-label="Language selector">
+            <button class="lang-switcher-btn titlebar-btn-cmd" id="btn-lang-toggle" aria-haspopup="true" aria-expanded="false" title="Switch Language">
+              <span class="lang-flag" id="lang-flag">🇬🇧</span>
+              <span class="lang-code" id="lang-code">EN</span>
+              <svg class="lang-chevron" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <polyline points="6 9 12 15 18 9"/>
+              </svg>
+            </button>
+            <div class="lang-dropdown" id="lang-dropdown" role="menu" aria-label="Language options">
+              <button class="lang-option active" data-lang="en" role="menuitem">
+                <span class="lang-opt-flag">🇬🇧</span>
+                <span class="lang-opt-name">English</span>
+                <span class="lang-opt-native">English</span>
+                <span class="lang-opt-check">✓</span>
+              </button>
+              <button class="lang-option" data-lang="fr" role="menuitem">
+                <span class="lang-opt-flag">🇫🇷</span>
+                <span class="lang-opt-name">French</span>
+                <span class="lang-opt-native">Français</span>
+                <span class="lang-opt-check">✓</span>
+              </button>
+              <button class="lang-option" data-lang="ar" role="menuitem">
+                <span class="lang-opt-flag">🇲🇦</span>
+                <span class="lang-opt-name">Arabic</span>
+                <span class="lang-opt-native">العربية</span>
+                <span class="lang-opt-check">✓</span>
+              </button>
+            </div>
+          </div>
+
           <button class="titlebar-btn-cmd" id="btn-open-profile" title="User Profile">
             👤 Alex
           </button>
@@ -664,6 +695,12 @@
     <!-- ═══ TOAST NOTIFICATION CONTAINER ═══ -->
     <div id="toast-container" class="toast-container"></div>
 
+    <!-- ═══ i18n TRANSLATIONS (EN / FR / AR) ═══ -->
+    <script src="../i18n/en.js"></script>
+    <script src="../i18n/fr.js"></script>
+    <script src="../i18n/ar.js"></script>
+    <script src="../i18n/i18n-engine.js"></script>
+
     <!-- ═══ DESIGN SYSTEM & TOKENS ═══ -->
     <script src="../design/colors.js"></script>
     <script src="../design/typography.js"></script>
@@ -671,6 +708,7 @@
     <script src="../design/radius.js"></script>
     <script src="../design/themes.js"></script>
     <script src="../design/design-system.js"></script>
+
 
     <!-- ═══ DATABASE & REPOSITORIES ═══ -->
     <script src="../database/database.js"></script>

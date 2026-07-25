@@ -77,7 +77,92 @@
     cmdResults: $('#cmd-results'),
     titlebarDocTitle: $('#titlebar-doc-title'),
     mainViewport: $('#kairos-main-viewport'),
+    btnLangToggle: $('#btn-lang-toggle'),
+    langDropdown: $('#lang-dropdown'),
+    langFlag: $('#lang-flag'),
+    langCode: $('#lang-code'),
   };
+
+  // ─── i18n Helpers ────────────────────────────────────
+  const LANG_META = {
+    en: { flag: '🇬🇧', code: 'EN' },
+    fr: { flag: '🇫🇷', code: 'FR' },
+    ar: { flag: '🇲🇦', code: 'AR' },
+  };
+
+  // Map view name → i18n key
+  const VIEW_I18N_KEY = {
+    home: 'nav.home', chat: 'nav.chat', agents: 'nav.agents',
+    'career-hub': 'nav.careerHub', cv: 'nav.cv', 'cover-letter': 'nav.coverLetter',
+    portfolio: 'nav.portfolio', 'doc-studio': 'nav.docStudio',
+    productivity: 'nav.productivity', 'job-tracker': 'nav.jobTracker',
+    projects: 'nav.projects', documents: 'nav.documents',
+    tasks: 'nav.tasks', 'file-manager': 'nav.fileManager',
+    team: 'nav.team', prompts: 'nav.prompts', knowledge: 'nav.knowledge',
+    models: 'nav.models', analytics: 'nav.analytics', reports: 'nav.reports',
+    marketplace: 'nav.marketplace', settings: 'nav.settings', help: 'nav.help',
+  };
+
+  function applyI18n() {
+    if (!window.KairosI18nEngine) return;
+    const t = (k) => window.KairosI18nEngine.t(k);
+
+    // Update sidebar tooltips
+    $$('.sidebar-nav-item[data-tab]').forEach((item) => {
+      const key = VIEW_I18N_KEY[item.dataset.tab];
+      if (!key) return;
+      const tooltip = item.querySelector('.sidebar-tooltip');
+      if (tooltip) tooltip.textContent = t(key);
+      item.title = t(key);
+    });
+
+    // Update titlebar doc title for current view
+    if (dom.titlebarDocTitle) {
+      const currentKey = VIEW_I18N_KEY[state.activeView];
+      dom.titlebarDocTitle.textContent = currentKey ? t(currentKey) : t('app.workspace');
+    }
+
+    // Update nav group labels
+    const groupLabels = $$('.nav-group-label');
+    const lang = window.KairosI18nEngine.getLanguage();
+    const groupMap = {
+      en: ['AI', 'Career', 'Work', 'System'],
+      fr: ['IA', 'Carrière', 'Travail', 'Système'],
+      ar: ['الذكاء الاصطناعي', 'المهنة', 'العمل', 'النظام'],
+    };
+    const labels = groupMap[lang] || groupMap.en;
+    groupLabels.forEach((el, i) => {
+      if (labels[i]) el.textContent = labels[i];
+    });
+  }
+
+  function setLanguage(lang) {
+    if (!window.KairosI18nEngine) return;
+    window.KairosI18nEngine.setLanguage(lang);
+    Store.updateSettings({ language: lang });
+
+    // Update titlebar switcher UI
+    const meta = LANG_META[lang] || LANG_META.en;
+    if (dom.langFlag) dom.langFlag.textContent = meta.flag;
+    if (dom.langCode) dom.langCode.textContent = meta.code;
+
+    // Update active class on dropdown options
+    $$('.lang-option').forEach((opt) => {
+      opt.classList.toggle('active', opt.dataset.lang === lang);
+    });
+
+    applyI18n();
+
+    // Re-render current view so all dynamic text updates
+    switchTab(state.activeView || 'home');
+
+    showToast(
+      lang === 'fr' ? 'Langue changée : Français' :
+      lang === 'ar' ? 'تم تغيير اللغة إلى العربية' :
+      'Language changed: English',
+      'success'
+    );
+  }
 
   // ─── Init ─────────────────────────────────────────
   async function init() {
@@ -85,11 +170,25 @@
     if (window.ThemeEngine) {
       window.ThemeEngine.applyTheme(state.settings.theme || 'kairos-dark');
     }
+
+    // Init i18n engine from stored preference
+    if (window.KairosI18nEngine) {
+      const savedLang = state.settings.language || 'en';
+      window.KairosI18nEngine.init(savedLang);
+      const meta = LANG_META[savedLang] || LANG_META.en;
+      if (dom.langFlag) dom.langFlag.textContent = meta.flag;
+      if (dom.langCode) dom.langCode.textContent = meta.code;
+      $$('.lang-option').forEach((opt) => {
+        opt.classList.toggle('active', opt.dataset.lang === savedLang);
+      });
+    }
+
     bindEvents();
     if (window.KairosNotificationsProfile) {
       window.KairosNotificationsProfile.renderDrawers(document.body, state);
     }
     switchTab(state.activeView || 'home');
+    applyI18n();
     updateStatusBar();
   }
 
@@ -303,6 +402,53 @@
     // Sidebar items
     $$('.sidebar-nav-item').forEach((item) => {
       item.addEventListener('click', () => switchTab(item.dataset.tab));
+    });
+
+    // Language Switcher Dropdown
+    if (dom.btnLangToggle && dom.langDropdown) {
+      dom.btnLangToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = dom.langDropdown.classList.toggle('open');
+        dom.btnLangToggle.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      dom.langDropdown.querySelectorAll('.lang-option').forEach((opt) => {
+        opt.addEventListener('click', () => {
+          setLanguage(opt.dataset.lang);
+          dom.langDropdown.classList.remove('open');
+          dom.btnLangToggle.setAttribute('aria-expanded', 'false');
+        });
+      });
+
+      // Close on outside click
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#lang-switcher')) {
+          dom.langDropdown.classList.remove('open');
+          dom.btnLangToggle.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      // Keyboard: Escape closes
+      dom.langDropdown.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          dom.langDropdown.classList.remove('open');
+          dom.btnLangToggle.setAttribute('aria-expanded', 'false');
+          dom.btnLangToggle.focus();
+        }
+      });
+    }
+
+    // Listen for language changes dispatched by settings panel
+    window.addEventListener('kairos:setLanguage', (e) => {
+      const lang = e.detail && e.detail.lang;
+      if (!lang) return;
+      const meta = LANG_META[lang] || LANG_META.en;
+      if (dom.langFlag) dom.langFlag.textContent = meta.flag;
+      if (dom.langCode) dom.langCode.textContent = meta.code;
+      $$('.lang-option').forEach((opt) => {
+        opt.classList.toggle('active', opt.dataset.lang === lang);
+      });
+      applyI18n();
     });
 
     // Window controls

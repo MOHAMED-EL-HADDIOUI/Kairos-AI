@@ -44,6 +44,7 @@ module.exports = [
       'src/database/**/*.js',
       'src/repositories/**/*.js',
       'src/services/**/*.js',
+      'src/i18n/**/*.js',
     ],
     languageOptions: {
       ecmaVersion: 2022,
@@ -97,6 +98,29 @@ module.exports = [
         KairosSettingsView: 'writable',
         KairosMarketplaceView: 'writable',
         KairosKnowledgeView: 'writable',
+        // i18n Engine
+        KairosI18nEngine: 'writable',
+        KairosI18nEN: 'writable',
+        KairosI18nFR: 'writable',
+        KairosI18nAR: 'writable',
+        // Design System
+        KairosDesignSystem: 'writable',
+        KairosColorTokens: 'writable',
+        KairosTypographyTokens: 'writable',
+        KairosSpacingTokens: 'writable',
+        KairosRadiusTokens: 'writable',
+        KairosElevationTokens: 'writable',
+        KairosMotionTokens: 'writable',
+        KairosThemes: 'writable',
+        // Database & Repositories
+        KairosDatabase: 'writable',
+        KairosMigrations: 'writable',
+        KairosBaseRepository: 'writable',
+        KairosSettingsRepository: 'writable',
+        KairosChatRepository: 'writable',
+        KairosJobRepository: 'writable',
+        KairosMigrationService: 'writable',
+        KairosLoggerService: 'writable',
         // Browser builtins used in views
         confirm: 'readonly',
         alert: 'readonly',
@@ -110,6 +134,13 @@ module.exports = [
     },
     rules: {
       'no-redeclare': 'off',
+    },
+  },
+  // i18n files — turn off no-unused-vars for dictionary exports
+  {
+    files: ['src/i18n/**/*.js'],
+    rules: {
+      'no-unused-vars': 'off',
     },
   },
   // Renderer views
