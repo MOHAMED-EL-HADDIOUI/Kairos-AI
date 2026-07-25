@@ -439,16 +439,21 @@
 
   // ─── Compile LaTeX to PDF ────────────────────────────
   async function handleCompile() {
-    let latexCode = Store.get('latexCode');
-    if (!latexCode) {
-      const editor = dom.mainViewport?.querySelector('#builder-latex-editor');
-      if (editor) latexCode = editor.value;
-    }
+    const editor = dom.mainViewport?.querySelector('#builder-latex-editor');
+    let latexCode = Store.get('latexCode') || (editor ? editor.value : '');
 
     if (!latexCode) {
       showToast('No LaTeX source code to compile.', 'error');
       return;
     }
+
+    // Always sanitize before compiling — fixes \linkedin/\github (deprecated moderncv v1 API),
+    // duplicate fontawesome packages, and the pdfTeX font-expansion fatal error.
+    latexCode = LaTeXTemplates.fixCommonIssues(latexCode, { hasPhoto: !!photoBase64 });
+
+    // Sync sanitized code back so the user sees the corrected version
+    if (editor && editor.value !== latexCode) editor.value = latexCode;
+    Store.set('latexCode', latexCode);
 
     showToast('Compiling LaTeX to PDF…', 'info');
     setStatus('Compiling LaTeX PDF…');
