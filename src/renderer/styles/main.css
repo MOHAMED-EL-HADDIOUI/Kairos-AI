@@ -2518,10 +2518,69 @@ a:hover,
   gap: var(--sp-3);
   transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.stat-card-mini:hover {
-  border-color: var(--k-border-2);
-  transform: translateY(-1px);
+.stat-card-mini[data-filter] { cursor: pointer; }
+.stat-card-mini.active-filter {
+  border-color: var(--k-gold);
+  background: var(--k-gold-dim);
+  box-shadow: 0 0 16px var(--k-gold-dim);
 }
+
+.btn-col-add {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  color: var(--k-t3);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--dur-fast);
+}
+.btn-col-add:hover {
+  background: var(--k-glass-strong);
+  color: var(--k-t1);
+}
+
+/* Modal Stage Picker Cards */
+.stage-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--sp-2);
+  margin-top: 4px;
+}
+.stage-picker-card {
+  padding: var(--sp-2) var(--sp-1);
+  background: var(--k-s1);
+  border: 1px solid var(--k-border);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  transition: all var(--dur-fast) var(--ease-out);
+  user-select: none;
+}
+.stage-picker-card:hover {
+  border-color: var(--k-border-2);
+  background: var(--k-s3);
+}
+.stage-picker-card.selected {
+  border-color: var(--k-gold);
+  background: var(--k-gold-dim);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.2);
+}
+.stage-picker-icon { font-size: 14px; }
+.stage-picker-title { font-size: 10px; font-weight: var(--fw-semibold); color: var(--k-t2); white-space: nowrap; }
+.stage-picker-card.selected .stage-picker-title { color: var(--k-gold-light); }
+
+.table-row-interactive { cursor: pointer; }
+.table-row-interactive:hover { background: var(--k-glass-strong); }
+
 .stat-icon-wrap {
   width: 36px;
   height: 36px;

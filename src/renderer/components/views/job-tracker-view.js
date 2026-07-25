@@ -1,12 +1,12 @@
-// Kairos AI — Job Application Pipeline View (Pro Overhaul v4.0)
-// Executive Kanban Board + Interactive Table List View + DnD + Advanced Metrics
+// Kairos AI — Job Application Pipeline View (Pro Overhaul v4.5)
+// Senior-grade: Interactive Stats Filtering, Stage Quick-Add, Interactive Stage Pills Modal, Kanban & Table Views, DnD
 window.KairosJobTrackerView = {
   _stages: [
-    { id: 'wishlist',  title: 'Wishlist / Saved',   color: '#8b5cf6', icon: '🔖', bgDim: 'rgba(139, 92, 246, 0.08)' },
-    { id: 'applied',   title: 'Applied',            color: '#3b82f6', icon: '📬', bgDim: 'rgba(59, 130, 246, 0.08)' },
-    { id: 'interview', title: 'Interviewing',       color: '#f59e0b', icon: '🎤', bgDim: 'rgba(245, 158, 11, 0.08)' },
-    { id: 'offer',     title: 'Offer Received',     color: '#22c55e', icon: '🎉', bgDim: 'rgba(34, 197, 94, 0.08)' },
-    { id: 'rejected',  title: 'Archived / Closed',  color: '#64748b', icon: '📁', bgDim: 'rgba(100, 116, 139, 0.08)' },
+    { id: 'wishlist',  title: 'Wishlist / Saved',   color: '#a78bfa', icon: '🔖', bgDim: 'rgba(167, 139, 250, 0.1)' },
+    { id: 'applied',   title: 'Applied',            color: '#3b82f6', icon: '📬', bgDim: 'rgba(59, 130, 246, 0.1)' },
+    { id: 'interview', title: 'Interviewing',       color: '#f59e0b', icon: '🎤', bgDim: 'rgba(245, 158, 11, 0.1)' },
+    { id: 'offer',     title: 'Offer Received',     color: '#22c55e', icon: '🎉', bgDim: 'rgba(34, 197, 94, 0.1)' },
+    { id: 'rejected',  title: 'Archived / Closed',  color: '#64748b', icon: '📁', bgDim: 'rgba(100, 116, 139, 0.1)' },
   ],
 
   _editingId: null,
@@ -14,7 +14,7 @@ window.KairosJobTrackerView = {
   _onNavigate: null,
   _viewMode: 'kanban', // 'kanban' | 'table'
   _searchQuery: '',
-  _stageFilter: 'all',
+  _activeStageFilter: 'all', // 'all' | stageId
 
   render(container, state, onNavigate) {
     this._container = container;
@@ -85,7 +85,7 @@ window.KairosJobTrackerView = {
           </div>
         </div>
 
-        <!-- ── Metrics Overview Strip ────────────────────────────── -->
+        <!-- ── Interactive Metrics Overview Strip ────────────────── -->
         <div class="tracker-metrics-grid" id="tracker-stats">
           ${this._renderStats(jobs)}
         </div>
@@ -135,22 +135,29 @@ window.KairosJobTrackerView = {
                 </div>
               </div>
 
-              <div class="form-row form-row-2">
-                <div>
-                  <label class="input-label" for="job-stage">Pipeline Stage</label>
-                  <select id="job-stage" class="text-input input-enhanced">
-                    ${this._stages.map((s) => `<option value="${s.id}">${s.icon} ${s.title}</option>`).join('')}
-                  </select>
+              <!-- Interactive Stage Radio Card Picker -->
+              <div class="form-row">
+                <label class="input-label">Pipeline Stage</label>
+                <div class="stage-picker-grid" id="stage-picker-grid">
+                  ${this._stages.map((s) => `
+                    <label class="stage-picker-card" data-stage="${s.id}">
+                      <input type="radio" name="job-stage-radio" value="${s.id}" class="hidden" />
+                      <span class="stage-picker-icon">${s.icon}</span>
+                      <span class="stage-picker-title">${s.title}</span>
+                    </label>
+                  `).join('')}
                 </div>
+              </div>
+
+              <div class="form-row form-row-2">
                 <div>
                   <label class="input-label" for="job-match">ATS Match Score (%)</label>
                   <input type="number" id="job-match" class="text-input input-enhanced" min="0" max="100" value="85"/>
                 </div>
-              </div>
-
-              <div class="form-row">
-                <label class="input-label" for="job-tags">Tags <span class="hint-text">(comma-separated)</span></label>
-                <input type="text" id="job-tags" class="text-input input-enhanced" placeholder="AI/LLM, Remote, Staff, React, Python"/>
+                <div>
+                  <label class="input-label" for="job-tags">Tags <span class="hint-text">(comma-separated)</span></label>
+                  <input type="text" id="job-tags" class="text-input input-enhanced" placeholder="AI/LLM, Remote, Staff, React"/>
+                </div>
               </div>
 
               <div class="form-row">
@@ -184,17 +191,17 @@ window.KairosJobTrackerView = {
       : 0;
 
     return `
-      <div class="stat-card-mini glass-card">
+      <div class="stat-card-mini glass-card ${this._activeStageFilter === 'all' ? 'active-filter' : ''}" data-filter="all" title="Click to view all applications">
         <div class="stat-icon-wrap violet">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
         </div>
         <div class="stat-info">
           <div class="stat-val-num">${total}</div>
-          <div class="stat-val-label">Applications</div>
+          <div class="stat-val-label">Total Applications</div>
         </div>
       </div>
 
-      <div class="stat-card-mini glass-card">
+      <div class="stat-card-mini glass-card ${this._activeStageFilter === 'interview' ? 'active-filter' : ''}" data-filter="interview" title="Click to filter Interviewing applications">
         <div class="stat-icon-wrap gold">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
         </div>
@@ -204,13 +211,13 @@ window.KairosJobTrackerView = {
         </div>
       </div>
 
-      <div class="stat-card-mini glass-card">
+      <div class="stat-card-mini glass-card ${this._activeStageFilter === 'offer' ? 'active-filter' : ''}" data-filter="offer" title="Click to filter Offers">
         <div class="stat-icon-wrap green">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         </div>
         <div class="stat-info">
           <div class="stat-val-num">${offers}</div>
-          <div class="stat-val-label">Offers</div>
+          <div class="stat-val-label">Offers Received</div>
         </div>
       </div>
 
@@ -220,7 +227,7 @@ window.KairosJobTrackerView = {
         </div>
         <div class="stat-info">
           <div class="stat-val-num">${avgMatch}%</div>
-          <div class="stat-val-label">Avg Match Score</div>
+          <div class="stat-val-label">Avg Candidate Match</div>
         </div>
       </div>
     `;
@@ -231,6 +238,7 @@ window.KairosJobTrackerView = {
   _renderKanbanBoard(jobs) {
     const q = this._searchQuery.toLowerCase();
     const filteredJobs = jobs.filter((j) => {
+      if (this._activeStageFilter !== 'all' && j.stage !== this._activeStageFilter) return false;
       if (!q) return true;
       return (
         j.company.toLowerCase().includes(q) ||
@@ -253,14 +261,17 @@ window.KairosJobTrackerView = {
                     <span class="stage-name">${stage.title}</span>
                     <span class="column-count-pill">${stageJobs.length}</span>
                   </div>
+                  <button class="btn-col-add" data-stage="${stage.id}" title="Add application to ${stage.title}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  </button>
                 </div>
 
                 <div class="kanban-column-body" data-stage="${stage.id}">
                   ${
                     stageJobs.length === 0
-                      ? `<div class="kanban-empty-drop">
+                      ? `<div class="kanban-empty-drop" data-stage="${stage.id}">
                           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4"><path d="M12 5v14M5 12h14"/></svg>
-                          <span>Drop job card here</span>
+                          <span>Drop card here or click +</span>
                          </div>`
                       : stageJobs.map((job) => this._renderKanbanCard(job, stage)).join('')
                   }
@@ -284,7 +295,7 @@ window.KairosJobTrackerView = {
 
         <div class="card-top-row">
           <div class="company-brand">
-            <span class="company-avatar">${initial}</span>
+            <span class="company-avatar" style="background: linear-gradient(135deg, ${stage.color} 0%, var(--k-violet) 100%);">${initial}</span>
             <span class="company-name">${this._escape(job.company)}</span>
           </div>
           <span class="match-score-badge ${scoreClass}">${score}% Match</span>
@@ -340,6 +351,7 @@ window.KairosJobTrackerView = {
   _renderTableView(jobs) {
     const q = this._searchQuery.toLowerCase();
     const filteredJobs = jobs.filter((j) => {
+      if (this._activeStageFilter !== 'all' && j.stage !== this._activeStageFilter) return false;
       if (!q) return true;
       return (
         j.company.toLowerCase().includes(q) ||
@@ -354,7 +366,7 @@ window.KairosJobTrackerView = {
           <thead>
             <tr>
               <th>Company</th>
-              <th>Role</th>
+              <th>Role Title</th>
               <th>Stage</th>
               <th>Location</th>
               <th>Compensation</th>
@@ -366,21 +378,21 @@ window.KairosJobTrackerView = {
           <tbody>
             ${
               filteredJobs.length === 0
-                ? `<tr><td colspan="8" class="table-empty">No job applications found matching your search.</td></tr>`
+                ? `<tr><td colspan="8" class="table-empty">No job applications found matching your criteria.</td></tr>`
                 : filteredJobs
                     .map((job) => {
                       const stageObj = this._stages.find((s) => s.id === job.stage) || this._stages[1];
                       const score = Number(job.matchScore) || 0;
                       const scoreClass = score >= 85 ? 'score-high' : score >= 70 ? 'score-mid' : 'score-low';
                       return `
-                        <tr>
+                        <tr class="table-row-interactive btn-edit-job" data-id="${job.id}">
                           <td class="td-company">
-                            <span class="company-avatar">${(job.company || 'C').charAt(0)}</span>
+                            <span class="company-avatar" style="background: linear-gradient(135deg, ${stageObj.color} 0%, var(--k-violet) 100%);">${(job.company || 'C').charAt(0)}</span>
                             <strong>${this._escape(job.company)}</strong>
                           </td>
                           <td class="td-role">${this._escape(job.role)}</td>
                           <td>
-                            <span class="stage-badge" style="background:${stageObj.bgDim};color:${stageObj.color};">
+                            <span class="stage-badge" style="background:${stageObj.bgDim};color:${stageObj.color};border:1px solid ${stageObj.color}33;">
                               ${stageObj.icon} ${stageObj.title}
                             </span>
                           </td>
@@ -388,7 +400,7 @@ window.KairosJobTrackerView = {
                           <td>${this._escape(job.salary || 'Competitive')}</td>
                           <td><span class="match-score-badge ${scoreClass}">${score}%</span></td>
                           <td class="td-date">${job.date || 'Recent'}</td>
-                          <td style="text-align:right;">
+                          <td style="text-align:right;" onclick="event.stopPropagation()">
                             <button class="btn btn-ghost btn-xs btn-edit-job" data-id="${job.id}">Edit</button>
                             <button class="btn btn-ghost btn-xs btn-delete-job" data-id="${job.id}" style="color:#ef4444;">Delete</button>
                           </td>
@@ -415,6 +427,25 @@ window.KairosJobTrackerView = {
     container.querySelector('#btn-view-table')?.addEventListener('click', () => {
       this._viewMode = 'table';
       this.render(container, Store._state, onNavigate);
+    });
+
+    // Stat card filter clicks
+    container.querySelectorAll('.stat-card-mini[data-filter]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const filter = card.dataset.filter;
+        this._activeStageFilter = this._activeStageFilter === filter ? 'all' : filter;
+        this.render(container, Store._state, onNavigate);
+      });
+    });
+
+    // Column header '+' button
+    container.querySelectorAll('.btn-col-add').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const stage = btn.dataset.stage;
+        this._editingId = null;
+        this._openModal(null, stage);
+      });
     });
 
     // Open add modal
@@ -463,7 +494,20 @@ window.KairosJobTrackerView = {
   },
 
   _bindCardActions(container) {
-    // Edit action
+    // Click card to edit
+    container.querySelectorAll('.kanban-card').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.btn-card-action')) return;
+        const id = card.dataset.id;
+        const job = (Store._state.jobApplications || []).find((j) => j.id === id);
+        if (job) {
+          this._editingId = id;
+          this._openModal(job);
+        }
+      });
+    });
+
+    // Edit action button
     container.querySelectorAll('.btn-edit-job').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -476,7 +520,7 @@ window.KairosJobTrackerView = {
       });
     });
 
-    // Delete action
+    // Delete action button
     container.querySelectorAll('.btn-delete-job').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -486,17 +530,6 @@ window.KairosJobTrackerView = {
         s.jobApplications = (s.jobApplications || []).filter((j) => j.id !== id);
         Store.save();
         this.render(container, s, this._onNavigate);
-      });
-    });
-
-    // Keyboard support for cards
-    container.querySelectorAll('.kanban-card').forEach((card) => {
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          const editBtn = card.querySelector('.btn-edit-job');
-          if (editBtn) editBtn.click();
-        }
       });
     });
   },
@@ -559,7 +592,7 @@ window.KairosJobTrackerView = {
 
   // ── Modal Operations ──────────────────────────────────────────────────────
 
-  _openModal(job) {
+  _openModal(job, defaultStage = 'applied') {
     const modal = this._container.querySelector('#job-modal');
     const title = this._container.querySelector('#job-modal-title');
     if (!modal) return;
@@ -570,10 +603,28 @@ window.KairosJobTrackerView = {
     this._container.querySelector('#job-role').value = job?.role || '';
     this._container.querySelector('#job-location').value = job?.location || '';
     this._container.querySelector('#job-salary').value = job?.salary || '';
-    this._container.querySelector('#job-stage').value = job?.stage || 'applied';
     this._container.querySelector('#job-match').value = job?.matchScore ?? 85;
     this._container.querySelector('#job-tags').value = (job?.tags || []).join(', ');
     this._container.querySelector('#job-notes').value = job?.notes || '';
+
+    // Bind Stage Radio Cards
+    const targetStage = job?.stage || defaultStage;
+    const stageCards = this._container.querySelectorAll('.stage-picker-card');
+    stageCards.forEach((card) => {
+      const radio = card.querySelector('input[type="radio"]');
+      const isSelected = radio.value === targetStage;
+      radio.checked = isSelected;
+      card.classList.toggle('selected', isSelected);
+
+      card.onclick = () => {
+        stageCards.forEach((c) => {
+          c.classList.remove('selected');
+          c.querySelector('input[type="radio"]').checked = false;
+        });
+        card.classList.add('selected');
+        radio.checked = true;
+      };
+    });
 
     modal.hidden = false;
     setTimeout(() => this._container.querySelector('#job-company')?.focus(), 50);
@@ -595,7 +646,8 @@ window.KairosJobTrackerView = {
 
     const location = container.querySelector('#job-location')?.value.trim() || 'Remote';
     const salary = container.querySelector('#job-salary')?.value.trim() || 'Competitive';
-    const stage = container.querySelector('#job-stage')?.value || 'applied';
+    const selectedRadio = container.querySelector('input[name="job-stage-radio"]:checked');
+    const stage = selectedRadio ? selectedRadio.value : 'applied';
     const matchScore = Math.min(100, Math.max(0, Number(container.querySelector('#job-match')?.value) || 85));
     const tagsRaw = container.querySelector('#job-tags')?.value || '';
     const tags = tagsRaw.split(',').map((t) => t.trim()).filter(Boolean);
