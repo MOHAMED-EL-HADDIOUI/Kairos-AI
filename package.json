@@ -2,6 +2,7 @@
   "name": "kairos-ai",
   "version": "1.0.0",
   "description": "Kairos AI — Universal AI Desktop Operating System. Multi-provider LLMs, Enterprise RAG, Document Studio, Career Hub CRM, Productivity Suite, 10 Premium Themes.",
+  "author": "Mohamed El Haddioui <mohamedelhaddioui99@gmail.com>",
   "main": "src/main/main.js",
   "scripts": {
     "dev": "electron .",
@@ -19,17 +20,26 @@
   "build": {
     "appId": "com.kairosai.app",
     "productName": "Kairos AI",
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist"
+    },
     "files": [
       "src/**/*",
-      "assets/**/*",
-      "node_modules/**/*"
+      "assets/**/*"
     ],
     "extraResources": [
       {
         "from": "assets/",
         "to": "assets/"
       }
-    ]
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    }
   },
   "dependencies": {
     "electron-store": "^8.1.0",

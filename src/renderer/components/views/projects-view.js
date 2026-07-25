@@ -6,46 +6,62 @@ window.KairosProjectsView = {
     container.innerHTML = `
       <div class="view-container projects-view">
         <div class="view-header">
-          <div>
-            <h2>Projects & Workspaces</h2>
-            <p>Manage multi-document resume projects, portfolio sprints, and career application campaigns.</p>
+          <div class="view-header-left">
+            <div>
+              <h2 class="view-title">Projects</h2>
+              <p class="view-subtitle">Manage multi-document resume projects, portfolio sprints, and career campaigns.</p>
+            </div>
           </div>
-          <button class="btn btn-primary" id="btn-new-project">+ New Project Workspace</button>
+          <div class="view-header-right">
+            <button class="btn btn-primary" id="btn-new-project">+ New Project</button>
+          </div>
         </div>
 
-        <div class="projects-grid">
-          ${projects
-            .map(
-              (p) => `
-            <div class="project-card">
-              <div class="project-card-header">
-                <span class="project-category">${this._escape(p.category)}</span>
-                <span class="badge ${p.status === 'In Progress' ? 'badge-purple' : 'badge-green'}">${p.status}</span>
-              </div>
-              <h3 class="project-title">${this._escape(p.title)}</h3>
-              
-              <div class="project-progress-wrap">
-                <div class="progress-bar-bg">
-                  <div class="progress-bar-fill" style="width: ${p.progress}%"></div>
-                </div>
-                <div class="progress-label">${p.progress}% Complete • ${p.itemsCount} Files</div>
-              </div>
+        <div class="view-body">
+          ${projects.length > 0 ? `
+            <div class="card-grid card-grid-3">
+              ${projects.map((p) => `
+                <div class="card card-interactive">
+                  <div class="card-header">
+                    <span class="badge badge-neutral">${this._escape(p.category)}</span>
+                    <span class="badge ${p.status === 'In Progress' ? 'badge-violet' : 'badge-green'}">${p.status}</span>
+                  </div>
+                  <div class="card-title">${this._escape(p.title)}</div>
+                  
+                  <div style="margin-top: var(--sp-3);">
+                    <div class="progress">
+                      <div class="progress-fill" style="width: ${p.progress}%"></div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; margin-top: var(--sp-2);">
+                      <span class="card-body" style="font-size: var(--text-xs);">${p.progress}% Complete</span>
+                      <span class="card-body" style="font-size: var(--text-xs);">${p.itemsCount} Files</span>
+                    </div>
+                  </div>
 
-              <div class="project-footer">
-                <div class="project-members">
-                  ${(p.members || []).map((m) => `<span class="avatar-pill">${m.substring(0, 2).toUpperCase()}</span>`).join('')}
+                  <div class="card-footer">
+                    <div style="display: flex; gap: var(--sp-1);">
+                      ${(p.members || []).slice(0, 3).map((m) => `<div class="avatar avatar-sm avatar-violet" style="margin-left: -8px; border: 2px solid var(--k-s2);">${m.substring(0, 2).toUpperCase()}</div>`).join('')}
+                    </div>
+                    <span style="font-size: var(--text-xs); color: var(--k-t3);">${p.updatedAt}</span>
+                  </div>
                 </div>
-                <span class="project-time">${p.updatedAt}</span>
-              </div>
+              `).join('')}
             </div>
-          `
-            )
-            .join('')}
+          ` : `
+            <div class="empty-state">
+              <div class="empty-state-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
+              </div>
+              <div class="empty-state-title">No projects yet</div>
+              <div class="empty-state-description">Create your first project workspace to organize your documents and applications.</div>
+              <button class="btn btn-primary empty-state-action" id="btn-new-project-empty">+ Create Project</button>
+            </div>
+          `}
         </div>
       </div>
     `;
 
-    container.querySelector('#btn-new-project')?.addEventListener('click', () => {
+    const createProject = () => {
       const name = window.prompt('Enter Project Workspace Name:', 'Q4 Resume Rebrand');
       if (name) {
         state.projects.unshift({
@@ -61,7 +77,10 @@ window.KairosProjectsView = {
         Store.save();
         this.render(container, state, onNavigate);
       }
-    });
+    };
+
+    container.querySelector('#btn-new-project')?.addEventListener('click', createProject);
+    container.querySelector('#btn-new-project-empty')?.addEventListener('click', createProject);
   },
 
   _escape(str) {

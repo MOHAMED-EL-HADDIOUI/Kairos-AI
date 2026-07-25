@@ -6,53 +6,65 @@ window.KairosPromptLibraryView = {
     container.innerHTML = `
       <div class="view-container prompts-view">
         <div class="view-header">
-          <div>
-            <h2>Prompt Library & System Templates</h2>
-            <p>Curated prompts for resume tailoring, STAR bullet generation, technical cover letters, and interview coaching.</p>
-          </div>
-          <button class="btn btn-primary" id="btn-create-prompt">+ Create Custom Prompt</button>
-        </div>
-
-        <div class="prompts-toolbar">
-          <input type="text" class="text-input" id="prompt-search" placeholder="Search prompts by keyword or tag..." />
-          <div class="category-chips">
-            <button class="chip active">All Prompts</button>
-            <button class="chip">Resume</button>
-            <button class="chip">Writing</button>
-            <button class="chip">Coding</button>
-            <button class="chip">Business</button>
-          </div>
-        </div>
-
-        <div class="prompts-grid">
-          ${prompts
-            .map(
-              (p) => `
-            <div class="prompt-card">
-              <div class="prompt-header">
-                <span class="prompt-category">${this._escape(p.category)}</span>
-                <span class="prompt-id">#${p.id}</span>
-              </div>
-
-              <h3 class="prompt-title">${this._escape(p.title)}</h3>
-              <p class="prompt-desc">${this._escape(p.description)}</p>
-
-              <div class="prompt-template-box">
-                <code>${this._escape(p.template)}</code>
-              </div>
-
-              <div class="prompt-footer">
-                <div class="prompt-tags">
-                  ${(p.tags || []).map((t) => `<span class="job-tag">${t}</span>`).join(' ')}
-                </div>
-                <button class="btn btn-secondary btn-sm btn-use-prompt" data-template="${this._escape(p.template)}">
-                  Use Prompt
-                </button>
-              </div>
+          <div class="view-header-left">
+            <div>
+              <h2 class="view-title">Prompt Library</h2>
+              <p class="view-subtitle">Curated prompts for resume tailoring, STAR bullets, cover letters, and interview coaching.</p>
             </div>
-          `
-            )
-            .join('')}
+          </div>
+          <div class="view-header-right">
+            <button class="btn btn-primary" id="btn-create-prompt">+ Create Prompt</button>
+          </div>
+        </div>
+
+        <div class="view-body">
+          <div class="search-input-wrap" style="margin-bottom: var(--sp-4);">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" class="search-input" id="prompt-search" placeholder="Search prompts by keyword or tag..." />
+          </div>
+
+          <div class="tabs" style="margin-bottom: var(--sp-4);">
+            <button class="tab active">All</button>
+            <button class="tab">Resume</button>
+            <button class="tab">Writing</button>
+            <button class="tab">Coding</button>
+            <button class="tab">Business</button>
+          </div>
+
+          ${prompts.length > 0 ? `
+            <div class="card-grid card-grid-2">
+              ${prompts.map((p) => `
+                <div class="card card-interactive">
+                  <div class="card-header">
+                    <span class="badge badge-violet">${this._escape(p.category)}</span>
+                    <span style="font-size: var(--text-xs); color: var(--k-t4);">#${p.id}</span>
+                  </div>
+                  <div class="card-title">${this._escape(p.title)}</div>
+                  <div class="card-body" style="margin-top: var(--sp-2);">${this._escape(p.description)}</div>
+                  
+                  <div style="margin-top: var(--sp-3); padding: var(--sp-3); background: var(--k-s3); border-radius: var(--r-md); border: 1px solid var(--k-border);">
+                    <code style="font-size: var(--text-xs); color: var(--k-t2); font-family: var(--font-mono);">${this._escape(p.template).substring(0, 100)}${p.template.length > 100 ? '...' : ''}</code>
+                  </div>
+
+                  <div class="card-footer">
+                    <div style="display: flex; gap: var(--sp-1); flex-wrap: wrap;">
+                      ${(p.tags || []).map((t) => `<span class="badge badge-neutral">${t}</span>`).join('')}
+                    </div>
+                    <button class="btn btn-primary btn-sm btn-use-prompt" data-template="${this._escape(p.template)}">Use</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="empty-state">
+              <div class="empty-state-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </div>
+              <div class="empty-state-title">No prompts yet</div>
+              <div class="empty-state-description">Create your first custom prompt to build your library.</div>
+              <button class="btn btn-primary empty-state-action" id="btn-create-prompt-empty">+ Create Prompt</button>
+            </div>
+          `}
         </div>
       </div>
     `;
@@ -63,7 +75,7 @@ window.KairosPromptLibraryView = {
       });
     });
 
-    container.querySelector('#btn-create-prompt')?.addEventListener('click', () => {
+    const createPrompt = () => {
       const title = window.prompt('Prompt Title:');
       const template = window.prompt('Prompt Template:');
       if (title && template) {
@@ -75,7 +87,10 @@ window.KairosPromptLibraryView = {
         });
         this.render(container, Store._state, onNavigate);
       }
-    });
+    };
+
+    container.querySelector('#btn-create-prompt')?.addEventListener('click', createPrompt);
+    container.querySelector('#btn-create-prompt-empty')?.addEventListener('click', createPrompt);
   },
 
   _escape(str) {

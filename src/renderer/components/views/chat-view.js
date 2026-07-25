@@ -1,25 +1,29 @@
-// Kairos AI — AI Chat Workspace View (Dynamic / No Full Re-Render)
+// Kairos AI — AI Chat Workspace View (Modernized v3.0)
 window.KairosChatView = {
   activeChatId: null,
   _isStreaming: false,
-  _onNavigate: null,   // stored on first render
-  _container: null,    // stored on first render
+  _onNavigate: null,
+  _container: null,
 
   render(container, state, onNavigate) {
-    // Always keep references fresh
     this._onNavigate = onNavigate;
-    this._container  = container;
+    this._container = container;
 
-    // ── If layout already exists, skip full rebuild and only refresh state ──
+    // Layout already exists → only refresh partial UI (never full rebuild)
     if (container.querySelector('.chat-view-layout')) {
       this._refreshSidebar(container, state);
-      this._refreshMessages(container, state);
       this._refreshHeader(container, state);
+      // Messages only refresh when not actively streaming
+      if (!this._isStreaming) {
+        this._refreshMessages(container, state);
+      }
       return;
     }
 
     const chats = state.chatConversations || [];
-    if (!this.activeChatId && chats.length > 0) this.activeChatId = chats[0].id;
+    if (!this.activeChatId && chats.length > 0) {
+      this.activeChatId = chats[0].id;
+    }
     const currentChat = chats.find((c) => c.id === this.activeChatId) || chats[0];
 
     container.innerHTML = `
@@ -43,7 +47,6 @@ window.KairosChatView = {
 
         <!-- ── Workspace ──────────────────────────────────── -->
         <main class="chat-workspace">
-          <!-- Header -->
           <div class="chat-workspace-header" id="chat-workspace-header">
             <div class="chat-header-info">
               <h2 class="chat-header-title" id="chat-header-title">
@@ -63,12 +66,10 @@ window.KairosChatView = {
             </div>
           </div>
 
-          <!-- Messages -->
           <div class="chat-messages-container" id="chat-messages-body">
             ${this._renderMessages(currentChat)}
           </div>
 
-          <!-- Input -->
           <div class="chat-input-area">
             <div class="chat-quick-tags">
               <button class="tag-btn" data-prompt="Analyze ATS compatibility for my resume">🎯 Analyze ATS Score</button>
@@ -98,20 +99,18 @@ window.KairosChatView = {
     if (!list) return;
     const chats = state.chatConversations || [];
     list.innerHTML = this._renderThreadList(chats);
-    // Re-bind after innerHTML update — use stored _onNavigate
     this._bindThreadItems(container, state);
   },
 
   _refreshMessages(container, state) {
     const body = container.querySelector('#chat-messages-body');
     if (!body) return;
+    // Never overwrite while a typing indicator is visible (streaming)
+    if (body.querySelector('.chat-typing-dot')) return;
+
     const chats = state.chatConversations || [];
     const currentChat = chats.find((c) => c.id === this.activeChatId);
-    const newHtml = this._renderMessages(currentChat);
-    // Only update if content actually changed (skip if streaming indicator exists)
-    if (!container.querySelector('.chat-typing-dot')) {
-      body.innerHTML = newHtml;
-    }
+    body.innerHTML = this._renderMessages(currentChat);
     this._scrollToBottom(container);
   },
 
@@ -194,13 +193,11 @@ window.KairosChatView = {
       </div>`;
   },
 
-  // ── Event binding ────────────────────────────────────────────────────────
+  // ── Event binding (only on first render) ─────────────────────────────────
 
   _bindEvents(container, state, onNavigate) {
-    // Thread switching — uses stored references
     this._bindThreadItems(container, state);
 
-    // New chat
     container.querySelector('#btn-new-chat')?.addEventListener('click', () => {
       const chats = Store._state.chatConversations || [];
       const newChat = Store.addChatConversation('New Conversation ' + (chats.length + 1));
@@ -209,7 +206,6 @@ window.KairosChatView = {
       this._switchToChat(container, Store._state);
     });
 
-    // Search filter
     container.querySelector('#chat-search')?.addEventListener('input', (e) => {
       const q = e.target.value.toLowerCase();
       container.querySelectorAll('.chat-thread-item').forEach((el) => {
@@ -218,11 +214,9 @@ window.KairosChatView = {
       });
     });
 
-    // Send
     const inputField = container.querySelector('#chat-input-field');
     const sendBtn = container.querySelector('#btn-send-chat');
 
-    // Auto-resize textarea
     inputField?.addEventListener('input', () => {
       inputField.style.height = 'auto';
       inputField.style.height = Math.min(inputField.scrollHeight, 160) + 'px';
@@ -231,29 +225,36 @@ window.KairosChatView = {
     const handleSend = () => this._handleSend(container, state, onNavigate);
     sendBtn?.addEventListener('click', handleSend);
     inputField?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
     });
 
-    // Quick tag chips
     container.querySelectorAll('.tag-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        if (inputField) { inputField.value = btn.dataset.prompt; inputField.focus(); }
+        if (inputField) {
+          inputField.value = btn.dataset.prompt;
+          inputField.focus();
+        }
       });
     });
 
-    // Clear chat
     container.querySelector('#btn-clear-chat')?.addEventListener('click', () => {
       const chat = Store._state.chatConversations?.find((c) => c.id === this.activeChatId);
-      if (chat) { chat.messages = []; Store.save(); }
+      if (chat) {
+        chat.messages = [];
+        Store.save();
+      }
       this._refreshMessages(container, Store._state);
       this._refreshSidebar(container, Store._state);
     });
 
-    // Settings
     container.querySelector('#btn-chat-settings')?.addEventListener('click', () => onNavigate('settings'));
   },
 
   _bindThreadItems(container, state) {
+    // Thread click → dynamic switch (no full re-render)
     container.querySelectorAll('.chat-thread-item').forEach((el) => {
       el.addEventListener('click', (e) => {
         if (e.target.closest('.chat-thread-delete')) return;
@@ -264,7 +265,7 @@ window.KairosChatView = {
       });
     });
 
-    // Delete buttons
+    // Delete
     container.querySelectorAll('.chat-thread-delete').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -284,46 +285,52 @@ window.KairosChatView = {
   // ── Core dynamic switch (no full re-render) ──────────────────────────────
 
   _switchToChat(container, state) {
-    // Update sidebar active highlight
+    // 1. Sidebar active highlight only
     container.querySelectorAll('.chat-thread-item').forEach((el) => {
       el.classList.toggle('active', el.dataset.id === this.activeChatId);
     });
 
-    // Update header title with slide animation
+    // 2. Header title with short slide/fade
     const titleEl = container.querySelector('#chat-header-title');
     if (titleEl) {
       const chat = (state.chatConversations || []).find((c) => c.id === this.activeChatId);
+      titleEl.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
       titleEl.style.opacity = '0';
       titleEl.style.transform = 'translateY(-6px)';
       setTimeout(() => {
         titleEl.textContent = chat ? chat.title : 'AI Workspace Chat';
-        titleEl.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
         titleEl.style.opacity = '1';
         titleEl.style.transform = 'translateY(0)';
-      }, 150);
+      }, 160);
     }
 
-    // Swap messages with fade
+    // 3. Message pane – fade out → replace content → fade in
     const body = container.querySelector('#chat-messages-body');
     if (body) {
+      body.style.transition = 'opacity 0.16s ease, transform 0.16s ease';
       body.style.opacity = '0';
-      body.style.transform = 'translateY(8px)';
-      body.style.transition = 'opacity 0.18s ease, transform 0.18s ease';
+      body.style.transform = 'translateY(6px)';
+
       setTimeout(() => {
         const chat = (state.chatConversations || []).find((c) => c.id === this.activeChatId);
         body.innerHTML = this._renderMessages(chat);
+        // force reflow so the incoming transition plays
+        void body.offsetWidth;
         body.style.opacity = '1';
         body.style.transform = 'translateY(0)';
         this._scrollToBottom(container);
-      }, 180);
+      }, 160);
     }
 
-    // Clear input
+    // 4. Clear input (does not touch the rest of the layout)
     const input = container.querySelector('#chat-input-field');
-    if (input) { input.value = ''; input.style.height = 'auto'; }
+    if (input) {
+      input.value = '';
+      input.style.height = 'auto';
+    }
   },
 
-  // ── Send message (dynamic, no full re-render) ────────────────────────────
+  // ── Send message (append only – never full re-render) ────────────────────
 
   async _handleSend(container, state, onNavigate) {
     if (this._isStreaming) return;
@@ -332,28 +339,28 @@ window.KairosChatView = {
     const text = inputField?.value.trim();
     if (!text || !this.activeChatId) return;
 
-    // Clear input & disable send
     inputField.value = '';
     inputField.style.height = 'auto';
     this._isStreaming = true;
-    if (sendBtn) { sendBtn.disabled = true; sendBtn.style.opacity = '0.5'; }
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.style.opacity = '0.5';
+    }
 
-    // Append user message to DOM immediately (no re-render)
+    // Persist + append user bubble immediately
     Store.addChatMessage(this.activeChatId, { role: 'user', content: text });
     this._appendMessage(container, { role: 'user', content: text });
 
-    // Show typing indicator
+    // Typing indicator
     const body = container.querySelector('#chat-messages-body');
     if (body) {
       body.insertAdjacentHTML('beforeend', this._typingIndicatorHtml());
       this._scrollToBottom(container);
     }
 
-    // Update sidebar msg count
     this._refreshSidebar(container, Store._state);
 
-    // Fetch AI response
-    let responseContent = '';
+    let responseContent;
     let tokens = 0;
     try {
       const settings = Store.get('settings');
@@ -362,7 +369,7 @@ window.KairosChatView = {
         responseContent = res.latex || res.content || 'Response generated successfully.';
         tokens = res.tokens || 140;
       } else {
-        await this._delay(900); // simulate latency
+        await this._delay(900);
         responseContent =
           'Here is the result based on your query:\n\n' +
           '• Optimized keyword match density to 94%\n' +
@@ -375,25 +382,34 @@ window.KairosChatView = {
       responseContent = '⚠️ An error occurred. Please check your API key in Settings.';
     }
 
-    // Remove typing indicator, append real response
+    // Remove typing indicator, append real answer
     container.querySelector('#chat-typing-indicator')?.remove();
-    Store.addChatMessage(this.activeChatId, { role: 'assistant', content: responseContent, tokens });
-    this._appendMessage(container, { role: 'assistant', content: responseContent, tokens });
+    Store.addChatMessage(this.activeChatId, {
+      role: 'assistant',
+      content: responseContent,
+      tokens,
+    });
+    this._appendMessage(container, {
+      role: 'assistant',
+      content: responseContent,
+      tokens,
+    });
 
-    // Re-enable send
     this._isStreaming = false;
-    if (sendBtn) { sendBtn.disabled = false; sendBtn.style.opacity = ''; }
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.style.opacity = '';
+    }
     this._scrollToBottom(container);
     this._refreshSidebar(container, Store._state);
   },
 
-  // ── Append a single message bubble without touching the rest of the DOM ──
+  // ── Append a single bubble without touching the rest of the DOM ──────────
 
   _appendMessage(container, msg) {
     const body = container.querySelector('#chat-messages-body');
     if (!body) return;
 
-    // Remove empty state if present
     body.querySelector('.chat-empty-state')?.remove();
 
     const div = document.createElement('div');
@@ -409,7 +425,6 @@ window.KairosChatView = {
       </div>`;
     body.appendChild(div);
 
-    // Animate in
     requestAnimationFrame(() => {
       div.style.transition = 'opacity 0.22s ease, transform 0.22s ease';
       div.style.opacity = '1';
@@ -425,10 +440,15 @@ window.KairosChatView = {
     if (body) setTimeout(() => { body.scrollTop = body.scrollHeight; }, 50);
   },
 
-  _delay(ms) { return new Promise((r) => setTimeout(r, ms)); },
+  _delay(ms) {
+    return new Promise((r) => setTimeout(r, ms));
+  },
 
   _escape(str) {
-    return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return (str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
   },
 
   _formatMarkdown(text) {
