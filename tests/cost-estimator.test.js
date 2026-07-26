@@ -2,7 +2,7 @@
  * Tests for CostEstimator Service
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import os from 'os';
@@ -355,14 +355,16 @@ describe('CostEstimator', () => {
     });
 
     it('should handle recording errors gracefully', async () => {
-      // Close database to cause error
-      await db.close();
+      // Mock database run to throw error
+      vi.spyOn(db, 'run').mockRejectedValueOnce(new Error('Database error'));
 
       const estimate = costEstimator.estimate('chat');
       const result = await costEstimator.recordCost(1, 'chat', estimate);
 
       expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
+
+      vi.restoreAllMocks();
     });
   });
 });

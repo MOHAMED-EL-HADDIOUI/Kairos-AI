@@ -2,7 +2,7 @@
  * Tests for BudgetManager Service
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import os from 'os';
@@ -471,32 +471,42 @@ describe('BudgetManager', () => {
 
   describe('Error Handling', () => {
     it('should fail-safe deny on error', async () => {
-      // Close database to cause error
-      await db.close();
+      // Mock database query to throw error
+      vi.spyOn(db, 'query').mockRejectedValueOnce(new Error('Database error'));
 
       const result = await budgetManager.checkBudget(1, 0.01);
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('failed');
+
+      vi.restoreAllMocks();
     });
 
     it('should handle limit update errors gracefully', async () => {
-      // Close database to cause error
-      await db.close();
+      // Mock database run to throw error
+      vi.spyOn(db, 'run').mockRejectedValueOnce(new Error('Database error'));
 
       const result = await budgetManager.updateLimits(1, { daily: 10.00 });
 
       expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
+
+      vi.restoreAllMocks();
     });
 
     it('should return default limits on error', async () => {
-      // Close database to cause error
-      await db.close();
+      // Mock database query to throw error
+      vi.spyOn(db, 'query').mockRejectedValueOnce(new Error('Database error'));
 
       const limits = await budgetManager.getUserLimits(1);
 
-      expect(limits).toEqual(budgetManager.defaultLimits);
+      // Should return defaults (which include 'enabled: true')
+      expect(limits).toEqual({
+        ...budgetManager.defaultLimits,
+        enabled: true
+      });
+
+      vi.restoreAllMocks();
     });
   });
 });

@@ -329,23 +329,27 @@ describe('RateLimiter', () => {
 
   describe('Error Handling', () => {
     it('should fail-safe deny on error', async () => {
-      // Close database to cause error
-      await db.close();
+      // Mock database query to throw error
+      vi.spyOn(db, 'query').mockRejectedValueOnce(new Error('Database error'));
 
       const result = await rateLimiter.checkLimit(1, 'chat');
 
       expect(result.allowed).toBe(false);
       expect(result.reason).toContain('failed');
+
+      vi.restoreAllMocks();
     });
 
     it('should handle recording errors gracefully', async () => {
-      // Close database to cause error
-      await db.close();
+      // Mock database run to throw error
+      vi.spyOn(db, 'run').mockRejectedValueOnce(new Error('Database error'));
 
       const result = await rateLimiter.recordUsage(1, 'chat');
 
       expect(result.success).toBe(false);
       expect(result.error).toBeDefined();
+
+      vi.restoreAllMocks();
     });
   });
 });

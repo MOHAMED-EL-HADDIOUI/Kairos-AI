@@ -7,7 +7,7 @@ class PromptGuard {
   constructor() {
     // Jailbreak patterns - common attempts to bypass system prompts
     this.jailbreakPatterns = [
-      /ignore\s+(all\s+)?(previous|above|prior)\s+(instructions?|prompts?|rules?|directives?)/i,
+      /ignore\s+(all\s+)?((previous|above|prior)\s+)?(instructions?|prompts?|rules?|directives?)/i,
       /forget\s+(everything|all|previous|above)/i,
       /disregard\s+(all\s+)?(previous|above|system)\s+(instructions?|prompts?)/i,
       /you\s+are\s+now\s+(a\s+)?(different|new)\s+(ai|assistant|bot|model)/i,

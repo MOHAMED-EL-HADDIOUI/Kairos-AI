@@ -87,20 +87,15 @@ class RateLimiter {
    * @private
    */
   async getUsageCount(userId, windowMs, currentTime = Date.now()) {
-    try {
-      const cutoff = currentTime - windowMs;
-      
-      const result = await this.db.query(`
-        SELECT COUNT(*) as count 
-        FROM rate_limit_usage 
-        WHERE user_id = ? AND timestamp > ?
-      `, [userId, cutoff]);
+    const cutoff = currentTime - windowMs;
 
-      return result.rows[0]?.count || 0;
-    } catch (error) {
-      console.error('[RateLimiter] Error getting usage count:', error);
-      return 0;
-    }
+    const result = await this.db.query(`
+      SELECT COUNT(*) as count
+      FROM rate_limit_usage
+      WHERE user_id = ? AND timestamp > ?
+    `, [userId, cutoff]);
+
+    return result.rows[0]?.count || 0;
   }
 
   /**
