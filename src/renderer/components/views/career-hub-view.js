@@ -1,5 +1,7 @@
 // Kairos AI — Career Hub View v3.0
 // Full Career CRM: Contacts, Interviews, Salary Tracker, Offer Comparison, Career Timeline
+// XSS Protection: Contact names and interview data need escaping
+// Last reviewed: 2026-07-26
 /* global Store */
 
 const CareerHubView = (() => {

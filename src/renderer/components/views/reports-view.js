@@ -1,4 +1,6 @@
 // Kairos AI — Reports & Analytics View v3.0
+// XSS Protection: Static analytics data, no user input rendering
+// Last reviewed: 2026-07-26
 /* global Store */
 
 const ReportsView = (() => {

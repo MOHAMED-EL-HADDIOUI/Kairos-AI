@@ -1,4 +1,5 @@
 // Kairos AI — AI Chat Workspace View (Modernized v3.0)
+/* global Store, HTMLSanitizer */
 window.KairosChatView = {
   activeChatId: null,
   _isStreaming: false,
@@ -152,6 +153,7 @@ window.KairosChatView = {
   },
 
   _renderMessages(currentChat) {
+    // XSS Protection: All user content sanitized before display
     if (!currentChat || !currentChat.messages || currentChat.messages.length === 0) {
       return `
         <div class="chat-empty-state">
@@ -162,20 +164,47 @@ window.KairosChatView = {
           <p class="chat-empty-hint">Use the quick tags below or type your own message.</p>
         </div>`;
     }
-    return currentChat.messages
-      .map(
-        (msg, i) => `
-        <div class="chat-bubble-wrap ${msg.role === 'user' ? 'user-msg' : 'assistant-msg'}" data-msg-index="${i}">
-          <div class="chat-avatar">${msg.role === 'user' ? 'You' : 'K'}</div>
-          <div class="chat-bubble">
-            <div class="chat-bubble-sender">${msg.role === 'user' ? 'You' : 'Kairos AI'}</div>
-            <div class="chat-bubble-content">${this._formatMarkdown(msg.content)}</div>
-            ${msg.tokens ? `<div class="chat-bubble-footer">Used ${msg.tokens} tokens • NVIDIA NIM Stream</div>` : ''}
-          </div>
-        </div>
-      `
-      )
-      .join('');
+
+    // Build messages safely using DOM manipulation
+    const container = document.createElement('div');
+
+    currentChat.messages.forEach((msg, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = `chat-bubble-wrap ${msg.role === 'user' ? 'user-msg' : 'assistant-msg'}`;
+      wrap.dataset.msgIndex = i;
+
+      const avatar = document.createElement('div');
+      avatar.className = 'chat-avatar';
+      avatar.textContent = msg.role === 'user' ? 'You' : 'K';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'chat-bubble';
+
+      const sender = document.createElement('div');
+      sender.className = 'chat-bubble-sender';
+      sender.textContent = msg.role === 'user' ? 'You' : 'Kairos AI';
+
+      const content = document.createElement('div');
+      content.className = 'chat-bubble-content';
+      // SAFE: Sanitize markdown content
+      HTMLSanitizer.setHTML(content, this._formatMarkdown(msg.content));
+
+      bubble.appendChild(sender);
+      bubble.appendChild(content);
+
+      if (msg.tokens) {
+        const footer = document.createElement('div');
+        footer.className = 'chat-bubble-footer';
+        footer.textContent = `Used ${msg.tokens} tokens • NVIDIA NIM Stream`;
+        bubble.appendChild(footer);
+      }
+
+      wrap.appendChild(avatar);
+      wrap.appendChild(bubble);
+      container.appendChild(wrap);
+    });
+
+    return container.innerHTML;
   },
 
   _typingIndicatorHtml() {
@@ -362,12 +391,15 @@ window.KairosChatView = {
 
     let responseContent;
     let tokens = 0;
+    let actualCost = 0;
     try {
       const settings = Store.get('settings');
       if (settings?.apiKey) {
-        const res = await NIMClient.generate(text, 'Chat Task', text, settings);
+        // Use NIMClientWrapper for rate limiting and cost control
+        const res = await NIMClientWrapper.generate(text, 'Chat Task', text, settings);
         responseContent = res.latex || res.content || 'Response generated successfully.';
-        tokens = res.tokens || 140;
+        tokens = res.costInfo?.tokens || res.tokens || 140;
+        actualCost = res.costInfo?.actual || res.cost || 0.0001;
       } else {
         await this._delay(900);
         responseContent =
@@ -379,7 +411,23 @@ window.KairosChatView = {
       }
     } catch (e) {
       console.warn('Chat AI error:', e);
-      responseContent = '⚠️ An error occurred. Please check your API key in Settings.';
+      
+      // Handle user cancellation
+      if (e.message === 'Operation cancelled by user') {
+        responseContent = '✋ Operation cancelled.';
+      } 
+      // Handle rate limit errors
+      else if (e.message.includes('Rate limit')) {
+        responseContent = '⏱️ Rate limit reached. Please wait a few minutes and try again.';
+      }
+      // Handle budget errors
+      else if (e.message.includes('Budget')) {
+        responseContent = '💰 Budget limit reached. Please adjust your budget limits in Settings.';
+      }
+      // Other errors
+      else {
+        responseContent = '⚠️ An error occurred. Please check your API key in Settings.';
+      }
     }
 
     // Remove typing indicator, append real answer
@@ -395,6 +443,11 @@ window.KairosChatView = {
       tokens,
     });
 
+    // Track cost if available
+    if (actualCost > 0) {
+      Store.addUsage(tokens, actualCost);
+    }
+
     this._isStreaming = false;
     if (sendBtn) {
       sendBtn.disabled = false;
@@ -405,6 +458,7 @@ window.KairosChatView = {
   },
 
   // ── Append a single bubble without touching the rest of the DOM ──────────
+  // XSS Protection: User content sanitized via HTMLSanitizer
 
   _appendMessage(container, msg) {
     const body = container.querySelector('#chat-messages-body');
@@ -412,17 +466,47 @@ window.KairosChatView = {
 
     body.querySelector('.chat-empty-state')?.remove();
 
+    // Create wrapper
     const div = document.createElement('div');
     div.className = `chat-bubble-wrap ${msg.role === 'user' ? 'user-msg' : 'assistant-msg'}`;
     div.style.opacity = '0';
     div.style.transform = 'translateY(10px)';
-    div.innerHTML = `
-      <div class="chat-avatar">${msg.role === 'user' ? 'You' : 'K'}</div>
-      <div class="chat-bubble">
-        <div class="chat-bubble-sender">${msg.role === 'user' ? 'You' : 'Kairos AI'}</div>
-        <div class="chat-bubble-content">${this._formatMarkdown(msg.content)}</div>
-        ${msg.tokens ? `<div class="chat-bubble-footer">Used ${msg.tokens} tokens • NVIDIA NIM Stream</div>` : ''}
-      </div>`;
+
+    // Create avatar
+    const avatar = document.createElement('div');
+    avatar.className = 'chat-avatar';
+    avatar.textContent = msg.role === 'user' ? 'You' : 'K';
+
+    // Create bubble container
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-bubble';
+
+    // Create sender label
+    const sender = document.createElement('div');
+    sender.className = 'chat-bubble-sender';
+    sender.textContent = msg.role === 'user' ? 'You' : 'Kairos AI';
+
+    // Create content (SAFE - using HTMLSanitizer for markdown)
+    const content = document.createElement('div');
+    content.className = 'chat-bubble-content';
+    const formattedContent = this._formatMarkdown(msg.content);
+    HTMLSanitizer.setHTML(content, formattedContent);
+
+    // Assemble bubble
+    bubble.appendChild(sender);
+    bubble.appendChild(content);
+
+    // Add footer if tokens present
+    if (msg.tokens) {
+      const footer = document.createElement('div');
+      footer.className = 'chat-bubble-footer';
+      footer.textContent = `Used ${msg.tokens} tokens • NVIDIA NIM Stream`;
+      bubble.appendChild(footer);
+    }
+
+    // Assemble wrapper
+    div.appendChild(avatar);
+    div.appendChild(bubble);
     body.appendChild(div);
 
     requestAnimationFrame(() => {

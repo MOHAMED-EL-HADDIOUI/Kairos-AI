@@ -1,4 +1,6 @@
 // Kairos AI — Help & About View
+// XSS Protection: Static content only, no user input
+// Last reviewed: 2026-07-26
 window.KairosHelpAboutView = {
   render(container) {
     container.innerHTML = `

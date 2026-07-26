@@ -1,5 +1,7 @@
 // Kairos AI — Knowledge Base & Enterprise RAG View v1.0
 // Multi-collection document indexer with in-browser vector search, chunk visualization, and vector DB adapters.
+// XSS Protection: Search queries and document titles need escaping
+// Last reviewed: 2026-07-26
 /* global Store, RAGEngine */
 
 const KairosKnowledgeView = (() => {

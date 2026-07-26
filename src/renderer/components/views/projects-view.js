@@ -1,4 +1,6 @@
 // Kairos AI — Projects & Workspaces Manager View
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 window.KairosProjectsView = {
   render(container, state, onNavigate) {
     const projects = state.projects || [];

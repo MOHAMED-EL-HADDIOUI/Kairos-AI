@@ -1,4 +1,6 @@
 // Kairos AI — Model Hub View (Live NVIDIA NIM + Multi-Provider)
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 window.KairosModelsView = {
   _nimModels: null,      // cached live fetch results
   _fetchState: 'idle',   // idle | loading | done | error

@@ -1,5 +1,7 @@
 // Kairos AI — Productivity Suite View v1.0
 // Comprehensive productivity hub: Calendar & Planner, Kanban Board, Focus Mode / Pomodoro Timer, and Whiteboard & Mind Map.
+// XSS Protection: Static productivity tools, timer controls only
+// Last reviewed: 2026-07-26
 /* global Store, setInterval, clearInterval */
 
 const ProductivityView = (() => {

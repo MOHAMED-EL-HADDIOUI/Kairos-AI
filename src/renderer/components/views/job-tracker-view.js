@@ -1,5 +1,7 @@
 // Kairos AI — Job Application Pipeline View (Pro Overhaul v4.5)
 // Senior-grade: Interactive Stats Filtering, Stage Quick-Add, Interactive Stage Pills Modal, Kanban & Table Views, DnD
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 window.KairosJobTrackerView = {
   _stages: [
     { id: 'wishlist',  title: 'Wishlist / Saved',   color: '#a78bfa', icon: '🔖', bgDim: 'rgba(167, 139, 250, 0.1)' },

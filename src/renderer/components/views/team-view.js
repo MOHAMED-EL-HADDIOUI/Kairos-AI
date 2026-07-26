@@ -1,4 +1,6 @@
 // Kairos AI — Team View v3.0
+// XSS Protection: Team member names and roles are mock data (static)
+// Last reviewed: 2026-07-26
 /* global Store */
 
 const TeamView = (() => {

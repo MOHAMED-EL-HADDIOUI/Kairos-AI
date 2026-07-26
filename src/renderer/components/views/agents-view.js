@@ -1,5 +1,7 @@
 // Kairos AI — AI Agents View v3.0
 // Renders the full AI Agents ecosystem: 15 built-in agents, capability cards, detail panel, agent chat.
+// XSS Protection: Chat messages escaped via escapeHtml(), agent metadata needs escaping
+// Last reviewed: 2026-07-26
 /* global Store, NIMClient, Logger */
 
 const AgentsView = (() => {
@@ -61,8 +63,8 @@ const AgentsView = (() => {
       <div class="agent-list-item ${agent.id === _activeAgentId ? 'active' : ''}" data-agent-id="${agent.id}">
         <div class="agent-list-avatar">${agent.avatar}</div>
         <div class="agent-list-info">
-          <div class="agent-list-name">${agent.name}</div>
-          <div class="agent-list-cat">${agent.category}</div>
+          <div class="agent-list-name">${escapeHtml(agent.name)}</div>
+          <div class="agent-list-cat">${escapeHtml(agent.category)}</div>
         </div>
         ${agent.pinned ? '<div class="agent-pin-dot" title="Pinned"></div>' : ''}
       </div>
@@ -91,10 +93,10 @@ const AgentsView = (() => {
             <div class="agent-detail-avatar">${agent.avatar}</div>
             <div class="agent-detail-meta">
               <div class="agent-detail-name-row">
-                <h2 class="agent-detail-name">${agent.name}</h2>
-                <span class="agent-detail-cat-badge">${agent.category}</span>
+                <h2 class="agent-detail-name">${escapeHtml(agent.name)}</h2>
+                <span class="agent-detail-cat-badge">${escapeHtml(agent.category)}</span>
               </div>
-              <p class="agent-detail-desc">${agent.description}</p>
+              <p class="agent-detail-desc">${escapeHtml(agent.description)}</p>
               <div class="agent-detail-model-row">
                 <span class="agent-model-chip"><span class="agent-model-dot"></span>${agent.defaultModel.split('/').pop()}</span>
                 <span class="agent-temp-chip">🌡 ${agent.temperature}</span>
@@ -134,7 +136,7 @@ const AgentsView = (() => {
             <div class="agent-chat-welcome">
               <div class="agent-chat-welcome-avatar">${agent.avatar}</div>
               <div class="agent-chat-welcome-text">
-                <strong>${agent.name}</strong> is ready to help.
+                <strong>${escapeHtml(agent.name)}</strong> is ready to help.
                 <br>Start a conversation below.
               </div>
             </div>
@@ -149,7 +151,7 @@ const AgentsView = (() => {
             <textarea
               class="agent-chat-input"
               id="agent-chat-input"
-              placeholder="Message ${agent.name}…"
+              placeholder="Message ${escapeHtml(agent.name)}…"
               rows="1"
             ></textarea>
             <button class="agent-send-btn" id="btn-agent-send" data-agent-id="${agent.id}">
@@ -261,6 +263,72 @@ const AgentsView = (() => {
       return;
     }
 
+    // Build messages array
+    const messages = [
+      { role: 'system', content: agent.systemPrompt },
+      ...(agent.history || []).slice(-10),
+      { role: 'user', content: text },
+    ];
+
+    const promptSize = messages.map((m) => m.content).join(' ').length;
+
+    // ── RATE LIMITING & BUDGET CHECK ──────────────────────────────────────
+    try {
+      const userId = Store.getCurrentUserId();
+
+      // Check rate limits
+      const rateLimitCheck = await window.cvgenie.rateLimit.check(userId, 'agentChat');
+      if (!rateLimitCheck.allowed) {
+        const retryMinutes = Math.ceil(rateLimitCheck.retryAfter / 60);
+        showToast(
+          `Rate limit exceeded. ${rateLimitCheck.reason}. Try again in ${retryMinutes} minute${retryMinutes > 1 ? 's' : ''}.`,
+          'error'
+        );
+        return;
+      }
+
+      // Estimate cost
+      const estimate = await window.cvgenie.cost.estimate('agentChat', {
+        inputSize: promptSize,
+        provider: 'nvidia-nim',
+        model: agent.defaultModel,
+      });
+
+      // Check budget
+      const budgetCheck = await window.cvgenie.budget.check(userId, estimate.estimatedCost);
+      if (!budgetCheck.allowed) {
+        showToast(
+          `Budget limit reached. ${budgetCheck.reason}. Current: $${budgetCheck.current}, Limit: $${budgetCheck.limit}`,
+          'error'
+        );
+        return;
+      }
+
+      // Show budget alerts if any
+      if (budgetCheck.alerts && budgetCheck.alerts.length > 0) {
+        for (const alert of budgetCheck.alerts) {
+          showToast(alert.message, alert.level === 'high' ? 'warning' : 'info');
+        }
+      }
+
+      // Show confirmation if needed (only for high-cost operations)
+      if (estimate.estimatedCost >= 0.08) {
+        const budgetSummary = await window.cvgenie.budget.getSummary(userId);
+        const confirmed = await window.CostConfirmation.show(estimate, budgetSummary);
+        if (!confirmed) {
+          showToast('Agent chat cancelled', 'info');
+          return;
+        }
+      }
+
+      // Record rate limit usage
+      await window.cvgenie.rateLimit.record(userId, 'agentChat');
+    } catch (e) {
+      showToast(`Error: ${e.message}`, 'error');
+      return;
+    }
+    // ────────────────────────────────────────────────────────────────────────
+
     input.value = '';
     input.style.height = 'auto';
 
@@ -285,14 +353,9 @@ const AgentsView = (() => {
 
     let accumulated = '';
     const aiBubble = container.querySelector(`#${aiBubbleId} .agent-msg-content`);
+    const startTime = Date.now();
 
     try {
-      const messages = [
-        { role: 'system', content: agent.systemPrompt },
-        ...(agent.history || []).slice(-10),
-        userMsg,
-      ];
-
       await NIMClient.streamChat(
         {
           model: agent.defaultModel,
@@ -307,6 +370,31 @@ const AgentsView = (() => {
         },
         _abortController.signal
       );
+
+      // Calculate actual cost
+      const duration = Date.now() - startTime;
+      const userId = Store.getCurrentUserId();
+      const inputTokens = Math.floor(promptSize / 4);
+      const outputTokens = Math.floor(accumulated.length / 4);
+      const totalTokens = inputTokens + outputTokens;
+
+      const costDetails = await window.cvgenie.cost.calculateActual(inputTokens, outputTokens, {
+        provider: 'nvidia-nim',
+        model: agent.defaultModel,
+      });
+
+      // Record cost
+      await window.cvgenie.cost.record(
+        userId,
+        'agentChat',
+        { estimatedCost: costDetails.totalCost },
+        costDetails
+      );
+
+      // Track in Store
+      Store.addUsage(totalTokens, costDetails.totalCost);
+
+      console.log('[Agent Chat] Generated in', duration, 'ms. Cost:', costDetails.totalCost);
     } catch (err) {
       if (err.name !== 'AbortError') {
         if (aiBubble) aiBubble.textContent = `Error: ${err.message}`;

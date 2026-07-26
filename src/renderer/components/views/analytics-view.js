@@ -1,5 +1,7 @@
 // Kairos AI — Analytics & Enterprise Insights Dashboard View v3.0
 // Features SVG Area Charts, Donut Charts, Conversion Funnels, and Accessible Visual Data Metrics.
+// XSS Protection: Static analytics data only, no user input rendering
+// Last reviewed: 2026-07-26
 /* global Store */
 
 window.KairosAnalyticsView = {

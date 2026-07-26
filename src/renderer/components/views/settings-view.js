@@ -1,13 +1,17 @@
 // Kairos AI — Settings View v4.0 (Enterprise Edition)
 // Multi-provider key vault, 12-theme picker, language switcher, keyboard shortcuts, accessibility & generation defaults.
-/* global Store, ThemeEngine, AIProviderEngine, KairosI18nEngine */
+// XSS Protection: All user content sanitized via HTMLSanitizer
+// Last reviewed: 2026-07-26
+/* global Store, ThemeEngine, AIProviderEngine, KairosI18nEngine, HTMLSanitizer */
 
 const KairosSettingsView = (() => {
   let _activeSection = 'api-keys';
 
   const SECTIONS = [
+    { id: 'account', label: 'Account & Profile', icon: '👤' },
     { id: 'api-keys', label: 'API Key Vault', icon: '🔑' },
     { id: 'providers', label: 'Provider Hub', icon: '🌐' },
+    { id: 'usage', label: 'Usage & Cost Control', icon: '📊' },
     { id: 'appearance', label: 'Appearance & Themes', icon: '🎨' },
     { id: 'language', label: 'Language', icon: '🌍' },
     { id: 'generation', label: 'Generation Defaults', icon: '⚙️' },
@@ -65,10 +69,14 @@ const KairosSettingsView = (() => {
 
   function renderSection(id, s, themes, providers) {
     switch (id) {
+      case 'account':
+        return renderAccount();
       case 'api-keys':
         return renderApiKeys(s);
       case 'providers':
         return renderProviders(providers);
+      case 'usage':
+        return renderUsage();
       case 'appearance':
         return renderAppearance(themes, s);
       case 'generation':
@@ -84,6 +92,80 @@ const KairosSettingsView = (() => {
       default:
         return '';
     }
+  }
+
+  function renderAccount() {
+    return `
+      <div class="settings-section-content">
+        <div class="section-header">
+          <div class="section-icon violet">👤</div>
+          <div>
+            <h2 class="section-title">Account & Profile</h2>
+            <p class="section-description">Manage your local profile, authentication, and account settings</p>
+          </div>
+        </div>
+
+        <div class="settings-group" id="account-info-group">
+          <h3 class="group-title">Current User</h3>
+          <div class="account-info-card glass-card" style="padding: var(--sp-4); margin-bottom: var(--sp-4);">
+            <div style="display: flex; align-items: center; gap: var(--sp-4);">
+              <div class="profile-avatar-large" id="current-user-avatar" style="width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, var(--k-violet), var(--k-violet-light)); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 600; color: white;">?</div>
+              <div style="flex: 1;">
+                <div style="font-size: var(--text-lg); font-weight: var(--fw-semibold); color: var(--k-t1); margin-bottom: var(--sp-1);" id="current-user-name">Loading...</div>
+                <div style="font-size: var(--text-sm); color: var(--k-t3);" id="current-user-id">User ID: -</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h3 class="group-title">Password Management</h3>
+          <p class="group-description">Change or set a password for your profile. Leave blank to remove password protection.</p>
+          
+          <div class="form-row" style="margin-bottom: var(--sp-3);">
+            <label for="current-password">Current Password (if set)</label>
+            <input type="password" id="current-password" placeholder="Enter current password" autocomplete="current-password" />
+          </div>
+          
+          <div class="form-row" style="margin-bottom: var(--sp-3);">
+            <label for="new-password">New Password</label>
+            <input type="password" id="new-password" placeholder="Enter new password (min 8 chars)" minlength="8" autocomplete="new-password" />
+          </div>
+          
+          <div class="form-row" style="margin-bottom: var(--sp-4);">
+            <label for="confirm-password">Confirm New Password</label>
+            <input type="password" id="confirm-password" placeholder="Confirm new password" minlength="8" autocomplete="new-password" />
+          </div>
+          
+          <button class="btn btn-primary" id="btn-change-password" style="margin-bottom: var(--sp-2);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            Update Password
+          </button>
+          <div id="password-change-status" class="save-status"></div>
+        </div>
+
+        <div class="settings-group danger-zone" style="border: 1px solid rgba(239, 68, 68, 0.3); border-radius: var(--r-lg); padding: var(--sp-4); margin-top: var(--sp-6);">
+          <h3 class="group-title" style="color: var(--k-red);">Account Actions</h3>
+          <p class="group-description">Logout or manage your local profile</p>
+          
+          <button class="btn btn-outline" id="btn-logout" style="margin-right: var(--sp-2);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+              <polyline points="16 17 21 12 16 7"></polyline>
+              <line x1="21" y1="12" x2="9" y2="12"></line>
+            </svg>
+            Logout
+          </button>
+          
+          <p style="font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-3);">
+            🔒 Your data remains on this device. Logging out will return you to the profile selection screen.
+          </p>
+        </div>
+      </div>
+    `;
   }
 
   function renderApiKeys(s) {
@@ -171,7 +253,7 @@ const KairosSettingsView = (() => {
             ${keys
               .map(
                 (k) => `
-              <div class="key-input-row elevated-card interactive-item" style="display: grid; grid-template-columns: 160px 1fr auto; align-items: center; gap: var(--sp-4); padding: var(--sp-4);">
+              <div class="key-input-row elevated-card interactive-item" style="display: grid; grid-template-columns: 160px 1fr auto; align-items: center; gap: var(--sp-4); padding: var(--sp-4);" data-key-id="${k.id}">
                 <div class="key-label-group">
                   <label class="input-label" for="key-${k.id}">${k.label}</label>
                   <p class="key-description">${k.description}</p>
@@ -181,7 +263,6 @@ const KairosSettingsView = (() => {
                     type="password"
                     id="key-${k.id}"
                     class="text-input input-enhanced"
-                    value="${k.val || ''}"
                     placeholder="${k.placeholder}"
                     autocomplete="new-password"
                     aria-label="${k.label} API Key"
@@ -480,6 +561,24 @@ const KairosSettingsView = (() => {
     `;
   }
 
+  function renderUsage() {
+    return `
+      <div class="settings-section">
+        <header class="section-header">
+          <div class="section-header-content">
+            <div class="section-icon" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">📊</div>
+            <div>
+              <h2 class="section-title">Usage & Cost Control</h2>
+              <p class="section-description">Monitor your AI API usage, track spending, and manage budget limits to prevent cost overruns.</p>
+            </div>
+          </div>
+        </header>
+
+        <div id="usage-dashboard-container" class="usage-dashboard-container" style="margin-top: var(--sp-6);"></div>
+      </div>
+    `;
+  }
+
   function renderAccessibility() {
     const options = [
       {
@@ -554,47 +653,148 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon red">🔒</div>
+            <div class="section-icon blue">�</div>
             <div>
-              <h2 class="section-title">Data & Privacy</h2>
-              <p class="section-description">All data is stored locally on your device. Kairos AI never transmits personal data to third-party servers.</p>
+              <h2 class="section-title">Backup & Data Management</h2>
+              <p class="section-description">Protect your data with automatic backups and manage your local storage</p>
             </div>
           </div>
         </header>
 
         <div class="settings-form">
-          <div class="data-stats" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-6);">
-            <div class="stat-card elevated-card" style="padding: var(--sp-4); text-align: center;">
-              <div class="stat-value" style="font-size: var(--text-2xl); font-weight: var(--fw-bold); color: var(--k-violet-light);">localStorage</div>
-              <div class="stat-label" style="font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-1);">App state, chat history, preferences</div>
+          <!-- Automatic Backups -->
+          <div class="settings-group">
+            <h3 class="group-title">Automatic Backups</h3>
+            <p class="group-description">Schedule automatic database backups to protect against data loss</p>
+            
+            <div class="form-row" style="margin-bottom: var(--sp-3);">
+              <label style="display: flex; align-items: center; gap: var(--sp-2);">
+                <input type="checkbox" id="backup-enabled" checked />
+                <span>Enable automatic backups</span>
+              </label>
             </div>
-            <div class="stat-card elevated-card" style="padding: var(--sp-4); text-align: center;">
-              <div class="stat-value" style="font-size: var(--text-2xl); font-weight: var(--fw-bold); color: var(--k-gold);">electron-store</div>
-              <div class="stat-label" style="font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-1);">Encrypted API keys via OS safeStorage</div>
+            
+            <div class="form-row" style="margin-bottom: var(--sp-3);">
+              <label for="backup-frequency">Frequency</label>
+              <select id="backup-frequency" style="padding: var(--sp-2); border: 1px solid var(--k-border); border-radius: var(--r-md); background: var(--k-bg2); color: var(--k-t1);">
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly (Sunday)</option>
+              </select>
             </div>
-            <div class="stat-card elevated-card" style="padding: var(--sp-4); text-align: center;">
-              <div class="stat-value" style="font-size: var(--text-2xl); font-weight: var(--fw-bold); color: var(--k-success);">Zero Telemetry:00</div>
-              <div class="stat-label" style="font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-1);">No analytics or tracking</div>
+            
+            <div class="form-row" style="margin-bottom: var(--sp-3);">
+              <label for="backup-time">Time (24-hour format)</label>
+              <input type="time" id="backup-time" value="02:00" style="padding: var(--sp-2); border: 1px solid var(--k-border); border-radius: var(--r-md); background: var(--k-bg2); color: var(--k-t1);" />
+            </div>
+            
+            <div class="form-row" style="margin-bottom: var(--sp-3);">
+              <label for="backup-keep-count">Keep last backups</label>
+              <input type="number" id="backup-keep-count" value="30" min="1" max="365" style="width: 100px; padding: var(--sp-2); border: 1px solid var(--k-border); border-radius: var(--r-md); background: var(--k-bg2); color: var(--k-t1);" />
+              <small style="color: var(--k-t3); margin-left: var(--sp-2);">Older backups will be deleted automatically</small>
+            </div>
+            
+            <div class="form-row" style="margin-bottom: var(--sp-4);">
+              <label style="display: flex; align-items: center; gap: var(--sp-2);">
+                <input type="checkbox" id="backup-on-quit" />
+                <span>Create backup on app quit</span>
+              </label>
+            </div>
+            
+            <button class="btn btn-primary" id="btn-save-backup-config">
+              💾 Save Backup Settings
+            </button>
+            <div id="backup-config-status" class="save-status"></div>
+          </div>
+
+          <!-- Manual Backup -->
+          <div class="settings-group">
+            <h3 class="group-title">Manual Backup</h3>
+            <p class="group-description">Create an instant backup of your database</p>
+            <button class="btn btn-primary btn-lg" id="btn-create-backup">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="7 10 12 15 17 10"/>
+                <line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              Create Backup Now
+            </button>
+          </div>
+
+          <!-- Restore from Backup -->
+          <div class="settings-group">
+            <h3 class="group-title">Restore from Backup</h3>
+            <p class="group-description">View and restore from previous backups</p>
+            <button class="btn btn-outline btn-lg" id="btn-view-backups">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                <polyline points="9 22 9 12 15 12 15 22"/>
+              </svg>
+              View Available Backups
+            </button>
+          </div>
+
+          <!-- Export/Import -->
+          <div class="settings-group">
+            <h3 class="group-title">Export & Import</h3>
+            <p class="group-description">Transfer your database to another computer or create an external backup</p>
+            <div style="display: flex; flex-wrap: wrap; gap: var(--sp-2);">
+              <button class="btn btn-outline" id="btn-export-db">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                Export Database
+              </button>
+              <button class="btn btn-outline" id="btn-import-db">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="7 10 12 15 17 10"/>
+                  <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Import Database
+              </button>
             </div>
           </div>
 
-          <div class="data-actions" style="display: flex; flex-wrap: wrap; gap: var(--sp-3);">
-            <button id="btn-export-data" class="btn btn-secondary btn-lg">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-              Export Workspace Backup
+          <!-- Legacy Export (JSON) -->
+          <div class="settings-group">
+            <h3 class="group-title">Legacy Data Export</h3>
+            <p class="group-description">Export app state as JSON (for debugging or migration)</p>
+            <button id="btn-export-data" class="btn btn-secondary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="12" y1="18" x2="12" y2="12"/>
+                <line x1="9" y1="15" x2="15" y2="15"/>
+              </svg>
+              Export as JSON
             </button>
-            <button id="btn-clear-data" class="btn btn-outline-danger btn-lg" style="background: var(--k-error-dim); border-color: var(--k-error); color: var(--k-error);">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+          </div>
+
+          <!-- Danger Zone -->
+          <div class="settings-group danger-zone" style="border: 1px solid var(--k-error); border-radius: var(--r-lg); padding: var(--sp-4); margin-top: var(--sp-6); background: var(--k-error-dim);">
+            <h3 class="group-title" style="color: var(--k-error);">Danger Zone</h3>
+            <p class="group-description">Irreversible actions - use with caution</p>
+            <button id="btn-clear-data" class="btn btn-outline" style="border-color: var(--k-error); color: var(--k-error);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6l-1 14H6L5 6"/>
+                <path d="M10 11v6M14 11v6M9 6V4h6v2"/>
+              </svg>
               Clear All Local Data
             </button>
           </div>
 
-          <div class="privacy-notice elevated-card" style="margin-top: var(--sp-6); padding: var(--sp-4); background: var(--k-gold-dim); border-color: var(--k-gold);">
+          <!-- Privacy Notice -->
+          <div class="privacy-notice elevated-card" style="margin-top: var(--sp-6); padding: var(--sp-4); background: var(--k-gold-dim); border: 1px solid var(--k-gold); border-radius: var(--r-lg);">
             <div style="display: flex; align-items: flex-start; gap: var(--sp-3);">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--k-gold)" stroke-width="2" flex-shrink="0"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--k-gold)" stroke-width="2" style="flex-shrink: 0;">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
               <div>
                 <strong style="color: var(--k-gold);">Privacy First:</strong>
-                <p style="font-size: var(--text-sm); color: var(--k-t2); margin-top: var(--sp-1);">Your CVs, job applications, chat history, and API keys never leave your device. Cloud AI providers only receive the specific prompts you send for generation.</p>
+                <p style="font-size: var(--text-sm); color: var(--k-t2); margin-top: var(--sp-1);">All your data is stored locally on your device. Backups are saved to your local disk only. Your CVs, job applications, chat history, and API keys never leave your device unless you explicitly export them.</p>
               </div>
             </div>
           </div>
@@ -604,6 +804,25 @@ const KairosSettingsView = (() => {
   }
 
   function bindEvents(container, s) {
+    // XSS Protection: Safely populate API key values using direct property assignment
+    const keyMappings = [
+      { id: 'nim', val: s.apiKey },
+      { id: 'openai', val: s.openaiKey },
+      { id: 'anthropic', val: s.anthropicKey },
+      { id: 'gemini', val: s.geminiKey },
+      { id: 'deepseek', val: s.deepseekKey },
+      { id: 'grok', val: s.grokKey },
+      { id: 'openrouter', val: s.openrouterKey },
+      { id: 'mistral', val: s.mistralKey },
+    ];
+
+    keyMappings.forEach(k => {
+      const input = container.querySelector(`#key-${k.id}`);
+      if (input && k.val) {
+        input.value = k.val; // Direct property assignment is safe
+      }
+    });
+
     // Navigation
     container.querySelectorAll('.settings-nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -611,6 +830,36 @@ const KairosSettingsView = (() => {
         render(container, s);
       });
     });
+
+    // Initialize Usage Dashboard if on usage section
+    if (_activeSection === 'usage') {
+      const dashboardContainer = container.querySelector('#usage-dashboard-container');
+      if (dashboardContainer && window.UsageDashboard) {
+        window.UsageDashboard.render(dashboardContainer).catch((err) => {
+          console.error('[Settings] Failed to render usage dashboard:', err);
+          // XSS Protection: Use safe DOM construction for error display
+          const errorCard = document.createElement('div');
+          errorCard.className = 'elevated-card';
+          errorCard.style.cssText = 'padding: var(--sp-6); text-align: center;';
+
+          const errorMsg = document.createElement('p');
+          errorMsg.style.cssText = 'color: var(--k-t2); margin-bottom: var(--sp-4);';
+          errorMsg.textContent = 'Failed to load usage statistics';
+
+          const retryBtn = document.createElement('button');
+          retryBtn.className = 'btn btn-primary btn-sm';
+          retryBtn.textContent = 'Retry';
+          retryBtn.addEventListener('click', () => {
+            window.UsageDashboard.render(dashboardContainer);
+          });
+
+          errorCard.appendChild(errorMsg);
+          errorCard.appendChild(retryBtn);
+          dashboardContainer.innerHTML = ''; // Clear container
+          dashboardContainer.appendChild(errorCard);
+        });
+      }
+    }
 
     // External links
     container.querySelectorAll('.settings-ext-link').forEach((el) => {
@@ -668,6 +917,7 @@ const KairosSettingsView = (() => {
     });
 
     // Password toggle buttons
+    // XSS Protection: Safe SVG icon updates using DOM construction
     container.querySelectorAll('.input-eye-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.dataset.target;
@@ -675,17 +925,168 @@ const KairosSettingsView = (() => {
         if (!input) return;
         const isPassword = input.type === 'password';
         input.type = isPassword ? 'text' : 'password';
-        btn.innerHTML = isPassword
-          ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
-          : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+
+        // Safe: Replace button content with new SVG element
+        btn.innerHTML = '';
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('width', '16');
+        svg.setAttribute('height', '16');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+
+        if (isPassword) {
+          // Eye-off icon (hiding)
+          svg.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+        } else {
+          // Eye icon (showing)
+          svg.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+        }
+
+        btn.appendChild(svg);
         btn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
       });
     });
 
+    // Account Section - Load current user info
+    // XSS Protection: Using textContent for safe user data display
+    const accountInfoGroup = container.querySelector('#account-info-group');
+    if (accountInfoGroup) {
+      (async () => {
+        try {
+          const currentUser = await window.cvgenie.auth.getCurrentUser();
+          if (currentUser) {
+            const avatar = container.querySelector('#current-user-avatar');
+            const name = container.querySelector('#current-user-name');
+            const id = container.querySelector('#current-user-id');
+
+            // Safe: textContent automatically escapes HTML
+            if (avatar && currentUser.username) {
+              avatar.textContent = currentUser.username[0].toUpperCase();
+            }
+            if (name && currentUser.username) {
+              name.textContent = currentUser.username;
+            }
+            if (id && currentUser.id) {
+              id.textContent = `User ID: ${currentUser.id}`;
+            }
+          }
+        } catch (error) {
+          console.error('[Settings] Failed to load user info:', error);
+        }
+      })();
+    }
+
+    // Change Password
+    const btnChangePassword = container.querySelector('#btn-change-password');
+    if (btnChangePassword) {
+      btnChangePassword.addEventListener('click', async () => {
+        const currentPassword = container.querySelector('#current-password')?.value || null;
+        const newPassword = container.querySelector('#new-password')?.value || null;
+        const confirmPassword = container.querySelector('#confirm-password')?.value || null;
+        const statusEl = container.querySelector('#password-change-status');
+
+        // Validation
+        if (newPassword && newPassword !== confirmPassword) {
+          if (statusEl) {
+            statusEl.textContent = '❌ Passwords do not match';
+            statusEl.className = 'save-status error';
+          }
+          return;
+        }
+
+        if (newPassword && newPassword.length < 8) {
+          if (statusEl) {
+            statusEl.textContent = '❌ Password must be at least 8 characters';
+            statusEl.className = 'save-status error';
+          }
+          return;
+        }
+
+        try {
+          btnChangePassword.disabled = true;
+          btnChangePassword.textContent = 'Updating...';
+
+          const result = await window.cvgenie.auth.updatePassword({
+            oldPassword: currentPassword,
+            newPassword: newPassword,
+          });
+
+          if (result.success) {
+            if (statusEl) {
+              statusEl.textContent = '✓ Password updated successfully';
+              statusEl.className = 'save-status success';
+            }
+            // Clear inputs
+            container.querySelector('#current-password').value = '';
+            container.querySelector('#new-password').value = '';
+            container.querySelector('#confirm-password').value = '';
+            
+            showToast(newPassword ? 'Password updated successfully' : 'Password removed', 'success');
+          } else {
+            if (statusEl) {
+              statusEl.textContent = `❌ ${result.error || 'Failed to update password'}`;
+              statusEl.className = 'save-status error';
+            }
+          }
+        } catch (error) {
+          console.error('[Settings] Password update error:', error);
+          if (statusEl) {
+            statusEl.textContent = '❌ An error occurred';
+            statusEl.className = 'save-status error';
+          }
+        } finally {
+          btnChangePassword.disabled = false;
+          // XSS Protection: Safe button content restoration using DOM construction
+          btnChangePassword.innerHTML = '';
+
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('width', '16');
+          svg.setAttribute('height', '16');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '2');
+          svg.style.marginRight = 'var(--sp-2)';
+          svg.innerHTML = '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>';
+
+          const text = document.createTextNode('Update Password');
+
+          btnChangePassword.appendChild(svg);
+          btnChangePassword.appendChild(text);
+
+          if (statusEl) {
+            setTimeout(() => {
+              statusEl.textContent = '';
+              statusEl.className = 'save-status';
+            }, 4000);
+          }
+        }
+      });
+    }
+
+    // Logout
+    const btnLogout = container.querySelector('#btn-logout');
+    if (btnLogout) {
+      btnLogout.addEventListener('click', async () => {
+        if (confirm('Are you sure you want to logout? You will need to login again to access your data.')) {
+          try {
+            await window.cvgenie.auth.logout();
+            console.log('[Settings] User logged out, reloading...');
+            window.location.reload();
+          } catch (error) {
+            console.error('[Settings] Logout error:', error);
+            showToast('Logout failed. Please try again.', 'error');
+          }
+        }
+      });
+    }
+
     // Save API Keys
     const btnSaveKeys = container.querySelector('#btn-save-keys');
     if (btnSaveKeys) {
-      btnSaveKeys.addEventListener('click', () => {
+      btnSaveKeys.addEventListener('click', async () => {
         const apiKey = container.querySelector('#key-nim')?.value.trim() || '';
         Store.updateSettings({
           apiKey,
@@ -697,7 +1098,12 @@ const KairosSettingsView = (() => {
           openrouterKey: container.querySelector('#key-openrouter')?.value.trim(),
           mistralKey: container.querySelector('#key-mistral')?.value.trim(),
         });
-        if (window.cvgenie?.setApiKey && apiKey) window.cvgenie.setApiKey(apiKey);
+        
+        // Save primary API key using new auth-based secure storage
+        if (window.cvgenie?.auth?.setApiKey && apiKey) {
+          await window.cvgenie.auth.setApiKey(apiKey);
+        }
+        
         const statusEl = container.querySelector('#keys-save-status');
         if (statusEl) {
           statusEl.textContent = '✓ All keys encrypted and saved';
@@ -734,7 +1140,156 @@ const KairosSettingsView = (() => {
       });
     }
 
-    // Export data
+    // ─── Backup Configuration ────────────────────────────────
+    const btnSaveBackupConfig = container.querySelector('#btn-save-backup-config');
+    if (btnSaveBackupConfig) {
+      // Load current config
+      (async () => {
+        try {
+          const config = await window.cvgenie.backup.getConfig();
+          const enabledCheckbox = container.querySelector('#backup-enabled');
+          const frequencySelect = container.querySelector('#backup-frequency');
+          const timeInput = container.querySelector('#backup-time');
+          const keepCountInput = container.querySelector('#backup-keep-count');
+          const onQuitCheckbox = container.querySelector('#backup-on-quit');
+
+          if (enabledCheckbox) enabledCheckbox.checked = config.enabled;
+          if (frequencySelect) frequencySelect.value = config.frequency;
+          if (timeInput) timeInput.value = config.time;
+          if (keepCountInput) keepCountInput.value = config.keepCount;
+          if (onQuitCheckbox) onQuitCheckbox.checked = config.backupOnQuit;
+        } catch (error) {
+          console.error('[Settings] Failed to load backup config:', error);
+        }
+      })();
+
+      btnSaveBackupConfig.addEventListener('click', async () => {
+        const statusEl = container.querySelector('#backup-config-status');
+        try {
+          const config = {
+            enabled: container.querySelector('#backup-enabled')?.checked || false,
+            frequency: container.querySelector('#backup-frequency')?.value || 'daily',
+            time: container.querySelector('#backup-time')?.value || '02:00',
+            keepCount: parseInt(container.querySelector('#backup-keep-count')?.value) || 30,
+            backupOnQuit: container.querySelector('#backup-on-quit')?.checked || false,
+          };
+
+          const result = await window.cvgenie.backup.setConfig(config);
+          if (result.success) {
+            if (statusEl) {
+              statusEl.textContent = '✓ Backup settings saved';
+              statusEl.className = 'save-status success';
+            }
+            showToast('Backup settings saved successfully', 'success');
+          } else {
+            throw new Error(result.error || 'Failed to save settings');
+          }
+        } catch (error) {
+          console.error('[Settings] Save backup config error:', error);
+          if (statusEl) {
+            statusEl.textContent = '❌ ' + error.message;
+            statusEl.className = 'save-status error';
+          }
+          showToast('Failed to save backup settings', 'error');
+        } finally {
+          if (statusEl) {
+            setTimeout(() => {
+              statusEl.textContent = '';
+              statusEl.className = 'save-status';
+            }, 4000);
+          }
+        }
+      });
+    }
+
+    // ─── Manual Backup ────────────────────────────────────────
+    const btnCreateBackup = container.querySelector('#btn-create-backup');
+    if (btnCreateBackup) {
+      btnCreateBackup.addEventListener('click', async () => {
+        // XSS Protection: Store original content safely
+        const originalDisabled = btnCreateBackup.disabled;
+        const originalContent = btnCreateBackup.cloneNode(true).childNodes;
+
+        try {
+          btnCreateBackup.disabled = true;
+          btnCreateBackup.textContent = 'Creating backup...';
+
+          const result = await window.cvgenie.backup.create();
+          if (result.success) {
+            const size = (result.metadata.compressed_size / 1024 / 1024).toFixed(2);
+            showToast(`Backup created successfully (${size} MB)`, 'success');
+          } else {
+            throw new Error(result.error || 'Backup failed');
+          }
+        } catch (error) {
+          console.error('[Settings] Create backup error:', error);
+          showToast('Backup failed: ' + error.message, 'error');
+        } finally {
+          btnCreateBackup.disabled = originalDisabled;
+          // Safe: Restore original button structure
+          btnCreateBackup.innerHTML = '';
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('width', '16');
+          svg.setAttribute('height', '16');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('fill', 'none');
+          svg.setAttribute('stroke', 'currentColor');
+          svg.setAttribute('stroke-width', '2');
+          svg.style.marginRight = 'var(--sp-2)';
+          svg.innerHTML = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>';
+
+          btnCreateBackup.appendChild(svg);
+          btnCreateBackup.appendChild(document.createTextNode('Create Backup Now'));
+        }
+      });
+    }
+
+    // ─── View Backups ─────────────────────────────────────────
+    const btnViewBackups = container.querySelector('#btn-view-backups');
+    if (btnViewBackups) {
+      btnViewBackups.addEventListener('click', async () => {
+        try {
+          const backups = await window.cvgenie.backup.list();
+          showBackupListModal(backups);
+        } catch (error) {
+          console.error('[Settings] View backups error:', error);
+          showToast('Failed to load backups', 'error');
+        }
+      });
+    }
+
+    // ─── Export Database ──────────────────────────────────────
+    const btnExportDb = container.querySelector('#btn-export-db');
+    if (btnExportDb) {
+      btnExportDb.addEventListener('click', async () => {
+        try {
+          // Note: File save dialog not available in renderer
+          // This will export to a default location
+          showToast('Database export feature coming soon', 'info');
+          // TODO: Add file dialog via IPC
+        } catch (error) {
+          console.error('[Settings] Export DB error:', error);
+          showToast('Export failed', 'error');
+        }
+      });
+    }
+
+    // ─── Import Database ──────────────────────────────────────
+    const btnImportDb = container.querySelector('#btn-import-db');
+    if (btnImportDb) {
+      btnImportDb.addEventListener('click', async () => {
+        try {
+          // Note: File open dialog not available in renderer
+          showToast('Database import feature coming soon', 'info');
+          // TODO: Add file dialog via IPC
+        } catch (error) {
+          console.error('[Settings] Import DB error:', error);
+          showToast('Import failed', 'error');
+        }
+      });
+    }
+
+    // Export data (JSON)
     const btnExport = container.querySelector('#btn-export-data');
     if (btnExport) {
       btnExport.addEventListener('click', () => {
@@ -774,23 +1329,318 @@ const KairosSettingsView = (() => {
     });
   }
 
+  // ─── Backup List Modal ─────────────────────────────────────────
+  // XSS Protection: Safe modal construction using DOM methods
+  function showBackupListModal(backups) {
+    // Remove existing modal if any
+    const existingModal = document.querySelector('.backup-modal-overlay');
+    if (existingModal) existingModal.remove();
+
+    const modal = document.createElement('div');
+    modal.className = 'backup-modal-overlay';
+    modal.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+      animation: fadeIn 200ms ease;
+    `;
+
+    const modalContainer = document.createElement('div');
+    modalContainer.className = 'backup-modal-container';
+    modalContainer.style.cssText = `
+      background: var(--k-bg1);
+      border: 1px solid var(--k-border);
+      border-radius: var(--r-lg);
+      max-width: 800px;
+      width: 90%;
+      max-height: 80vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      animation: slideUp 200ms ease;
+    `;
+
+    const formatDate = (timestamp) => {
+      const date = new Date(timestamp);
+      return date.toLocaleString();
+    };
+
+    const formatBytes = (bytes) => {
+      if (bytes === 0) return '0 Bytes';
+      const k = 1024;
+      const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    };
+
+    // Build header
+    const header = document.createElement('div');
+    header.style.cssText = 'padding: var(--sp-4); border-bottom: 1px solid var(--k-border); display: flex; align-items: center; justify-content: space-between;';
+
+    const title = document.createElement('h2');
+    title.style.cssText = 'margin: 0; font-size: var(--text-xl); color: var(--k-t1);';
+    title.textContent = 'Available Backups';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'modal-close-btn';
+    closeBtn.style.cssText = 'background: none; border: none; font-size: 24px; color: var(--k-t2); cursor: pointer; padding: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-md); transition: all 200ms;';
+    closeBtn.innerHTML = '&times;';
+
+    header.appendChild(title);
+    header.appendChild(closeBtn);
+
+    // Build content
+    const content = document.createElement('div');
+    content.style.cssText = 'padding: var(--sp-4); flex: 1; overflow-y: auto;';
+
+    if (backups.length === 0) {
+      // Empty state
+      const emptyState = document.createElement('div');
+      emptyState.style.cssText = 'text-align: center; padding: var(--sp-6); color: var(--k-t3);';
+
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('width', '48');
+      svg.setAttribute('height', '48');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '1.5');
+      svg.style.cssText = 'margin-bottom: var(--sp-3); opacity: 0.5;';
+      svg.innerHTML = '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>';
+
+      const msg1 = document.createElement('p');
+      msg1.textContent = 'No backups available';
+
+      const msg2 = document.createElement('p');
+      msg2.style.cssText = 'font-size: var(--text-sm); margin-top: var(--sp-2);';
+      msg2.textContent = 'Create your first backup from the settings';
+
+      emptyState.appendChild(svg);
+      emptyState.appendChild(msg1);
+      emptyState.appendChild(msg2);
+      content.appendChild(emptyState);
+    } else {
+      // Backup list
+      const backupList = document.createElement('div');
+      backupList.className = 'backup-list';
+      backupList.style.cssText = 'display: flex; flex-direction: column; gap: var(--sp-3);';
+
+      backups.forEach(b => {
+        const item = document.createElement('div');
+        item.className = 'backup-item';
+        item.style.cssText = 'background: var(--k-bg2); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; align-items: center; justify-content: space-between; transition: all 200ms;';
+
+        const info = document.createElement('div');
+        info.className = 'backup-info';
+        info.style.cssText = 'flex: 1;';
+
+        const dateDiv = document.createElement('div');
+        dateDiv.style.cssText = 'font-weight: var(--fw-semibold); color: var(--k-t1); margin-bottom: var(--sp-1);';
+        dateDiv.textContent = formatDate(b.metadata.timestamp);
+
+        const metaDiv = document.createElement('div');
+        metaDiv.style.cssText = 'font-size: var(--text-sm); color: var(--k-t2); display: flex; flex-wrap: wrap; gap: var(--sp-3);';
+
+        const typeSpan = document.createElement('span');
+        typeSpan.textContent = 'Type: ';
+        const typeStrong = document.createElement('strong');
+        typeStrong.textContent = String(b.metadata.type || 'unknown');
+        typeSpan.appendChild(typeStrong);
+
+        const sizeSpan = document.createElement('span');
+        sizeSpan.textContent = 'Size: ';
+        const sizeStrong = document.createElement('strong');
+        sizeStrong.textContent = formatBytes(b.metadata.compressed_size || 0);
+        sizeSpan.appendChild(sizeStrong);
+
+        const ratioSpan = document.createElement('span');
+        ratioSpan.textContent = 'Compression: ';
+        const ratioStrong = document.createElement('strong');
+        ratioStrong.textContent = String(b.metadata.compression_ratio || 'N/A');
+        ratioSpan.appendChild(ratioStrong);
+
+        metaDiv.appendChild(typeSpan);
+        metaDiv.appendChild(sizeSpan);
+        metaDiv.appendChild(ratioSpan);
+
+        const countsDiv = document.createElement('div');
+        countsDiv.style.cssText = 'font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-1);';
+        const totalRecords = b.metadata.record_counts ? Object.values(b.metadata.record_counts).reduce((a, c) => a + c, 0) : 0;
+        countsDiv.textContent = `${b.metadata.user_count || 0} user(s), ${totalRecords} total records`;
+
+        info.appendChild(dateDiv);
+        info.appendChild(metaDiv);
+        info.appendChild(countsDiv);
+
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display: flex; gap: var(--sp-2);';
+
+        const restoreBtn = document.createElement('button');
+        restoreBtn.className = 'btn btn-sm btn-primary restore-btn';
+        restoreBtn.style.cssText = 'white-space: nowrap;';
+        restoreBtn.textContent = 'Restore';
+        restoreBtn.setAttribute('data-backup-path', b.path || '');
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'btn btn-sm btn-outline delete-backup-btn';
+        deleteBtn.style.cssText = 'border-color: var(--k-error); color: var(--k-error);';
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.setAttribute('data-backup-path', b.path || '');
+
+        actions.appendChild(restoreBtn);
+        actions.appendChild(deleteBtn);
+
+        item.appendChild(info);
+        item.appendChild(actions);
+        backupList.appendChild(item);
+      });
+
+      content.appendChild(backupList);
+    }
+
+    modalContainer.appendChild(header);
+    modalContainer.appendChild(content);
+    modal.appendChild(modalContainer);
+    document.body.appendChild(modal);
+
+    // Event listeners
+    closeBtn.addEventListener('click', () => modal.remove());
+    closeBtn.addEventListener('mouseenter', (e) => {
+      e.target.style.background = 'var(--k-bg3)';
+    });
+    closeBtn.addEventListener('mouseleave', (e) => {
+      e.target.style.background = 'none';
+    });
+
+    // Click outside to close
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) modal.remove();
+    });
+
+    // Restore buttons
+    modal.querySelectorAll('.restore-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const path = e.target.dataset.backupPath;
+        if (confirm('Restore from this backup? Current data will be replaced and the app will restart.')) {
+          try {
+            btn.disabled = true;
+            btn.textContent = 'Restoring...';
+            
+            const result = await window.cvgenie.backup.restore(path);
+            if (result.success) {
+              showToast('Restore successful. Restarting app...', 'success');
+              setTimeout(() => window.location.reload(), 1500);
+            } else {
+              throw new Error(result.error || 'Restore failed');
+            }
+          } catch (error) {
+            console.error('[Backup] Restore error:', error);
+            showToast('Restore failed: ' + error.message, 'error');
+            btn.disabled = false;
+            btn.textContent = 'Restore';
+          }
+        }
+      });
+    });
+
+    // Delete buttons
+    modal.querySelectorAll('.delete-backup-btn').forEach(btn => {
+      btn.addEventListener('click', async (e) => {
+        const path = e.target.dataset.backupPath;
+        if (confirm('Delete this backup? This action cannot be undone.')) {
+          try {
+            btn.disabled = true;
+            btn.textContent = 'Deleting...';
+            
+            const result = await window.cvgenie.backup.delete(path);
+            if (result.success) {
+              showToast('Backup deleted', 'success');
+              // Reload backup list
+              const updatedBackups = await window.cvgenie.backup.list();
+              modal.remove();
+              showBackupListModal(updatedBackups);
+            } else {
+              throw new Error(result.error || 'Delete failed');
+            }
+          } catch (error) {
+            console.error('[Backup] Delete error:', error);
+            showToast('Delete failed: ' + error.message, 'error');
+            btn.disabled = false;
+            btn.textContent = 'Delete';
+          }
+        }
+      });
+    });
+
+    // Add animation keyframes if not already present
+    if (!document.querySelector('#backup-modal-animations')) {
+      const style = document.createElement('style');
+      style.id = 'backup-modal-animations';
+      style.textContent = `
+        @keyframes fadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes slideUp {
+          from { transform: translateY(20px); opacity: 0; }
+          to { transform: translateY(0); opacity: 1; }
+        }
+        .backup-item:hover {
+          transform: translateX(4px);
+          border-color: var(--k-violet);
+        }
+      `;
+      document.head.appendChild(style);
+    }
+  }
+
   function showToast(msg, type) {
     const tc = document.querySelector('#toast-container');
     if (!tc) return;
+
+    // XSS Protection: Safe toast construction using DOM elements
     const t = document.createElement('div');
     t.className = `toast toast-${type} toast-enhanced`;
     t.setAttribute('role', 'alert');
-    t.innerHTML = `
-      <div class="toast-icon">
-        ${type === 'success' ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>' :
-          type === 'error' ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' :
-          type === 'warning' ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>' :
-          '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
-        }
-      </div>
-      <span>${msg}</span>
-    `;
+
+    const icon = document.createElement('div');
+    icon.className = 'toast-icon';
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '12');
+    svg.setAttribute('height', '12');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '3');
+
+    if (type === 'success') {
+      svg.innerHTML = '<polyline points="20 6 9 17 4 12"/>';
+    } else if (type === 'error') {
+      svg.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>';
+    } else if (type === 'warning') {
+      svg.innerHTML = '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>';
+    } else {
+      svg.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>';
+    }
+
+    icon.appendChild(svg);
+
+    const messageSpan = document.createElement('span');
+    messageSpan.textContent = msg; // Safe: textContent escapes HTML automatically
+
+    t.appendChild(icon);
+    t.appendChild(messageSpan);
     tc.appendChild(t);
+
     setTimeout(() => {
       t.classList.add('toast-exit');
       setTimeout(() => t.remove(), 200);

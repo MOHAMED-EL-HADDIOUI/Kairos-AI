@@ -1,5 +1,7 @@
 // Kairos AI — Extension & Template Marketplace v1.0
 // Plugin install/update/uninstall with ratings, categories, screenshots, changelogs.
+// XSS Protection: Plugin metadata is internal/controlled data
+// Last reviewed: 2026-07-26
 /* global Store */
 
 const KairosMarketplaceView = (() => {

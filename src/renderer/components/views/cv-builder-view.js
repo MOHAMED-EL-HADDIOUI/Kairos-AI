@@ -1,4 +1,6 @@
 // Kairos AI — Resume & Cover Letter Builder View (Modernized v3.0)
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 window.KairosCvBuilderView = {
   render(container, state, _onNavigate) {
     container.innerHTML = `
@@ -22,7 +24,7 @@ window.KairosCvBuilderView = {
                 <line x1="12" y1="3" x2="12" y2="15"/>
               </svg>
             </div>
-            <div class="upload-title">${state.cvFile ? state.cvFile.name : 'Upload existing CV / Resume'}</div>
+            <div class="upload-title">${state.cvFile ? this._escape(state.cvFile.name) : 'Upload existing CV / Resume'}</div>
             <div class="upload-hint">Supports PDF, DOCX, MD, JSON Resume</div>
             <div class="upload-formats">
               <span class="format-badge">PDF</span>
@@ -41,7 +43,7 @@ window.KairosCvBuilderView = {
               </svg>
             </div>
             <div class="cv-status-info">
-              <div class="cv-filename">${state.cvFile.name}</div>
+              <div class="cv-filename">${this._escape(state.cvFile.name)}</div>
               <div class="cv-status-label">Ready to generate tailored resume</div>
             </div>
             <button class="btn-remove-cv" id="btn-builder-remove-cv" aria-label="Remove CV">
@@ -56,12 +58,12 @@ window.KairosCvBuilderView = {
           <!-- Job Form -->
           <div class="form-group" style="margin-top:var(--sp-5)">
             <label class="input-label" for="builder-job-title">Target Job Title</label>
-            <input type="text" id="builder-job-title" class="text-input input-enhanced" placeholder="e.g. Senior Software Engineer" value="${state.jobTitle || ''}" />
+            <input type="text" id="builder-job-title" class="text-input input-enhanced" placeholder="e.g. Senior Software Engineer" value="${this._escape(state.jobTitle || '')}" />
           </div>
 
           <div class="form-group">
             <label class="input-label" for="builder-job-desc">Job Description</label>
-            <textarea id="builder-job-desc" class="text-input input-enhanced" rows="6" placeholder="Paste the full job description here...">${state.jobDescription || ''}</textarea>
+            <textarea id="builder-job-desc" class="text-input input-enhanced" rows="6" placeholder="Paste the full job description here...">${this._escape(state.jobDescription || '')}</textarea>
             <div class="setting-hint" style="display: flex; justify-content: space-between;">
               <span>Character count: <span id="job-desc-count">${(state.jobDescription || '').length}</span> / 8000</span>
             </div>
@@ -299,6 +301,12 @@ window.KairosCvBuilderView = {
   },
 
   _escape(str) {
-    return (str || '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>');
+    // XSS Protection: Escape HTML entities
+    return (str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#x27;');
   },
 };

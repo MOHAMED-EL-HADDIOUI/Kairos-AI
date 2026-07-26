@@ -1,4 +1,6 @@
 // Kairos AI — Prompt Library View
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 window.KairosPromptLibraryView = {
   render(container, state, onNavigate) {
     const prompts = state.prompts || [];
@@ -48,7 +50,7 @@ window.KairosPromptLibraryView = {
 
                   <div class="card-footer">
                     <div style="display: flex; gap: var(--sp-1); flex-wrap: wrap;">
-                      ${(p.tags || []).map((t) => `<span class="badge badge-neutral">${t}</span>`).join('')}
+                      ${(p.tags || []).map((t) => `<span class="badge badge-neutral">${this._escape(t)}</span>`).join('')}
                     </div>
                     <button class="btn btn-primary btn-sm btn-use-prompt" data-template="${this._escape(p.template)}">Use</button>
                   </div>

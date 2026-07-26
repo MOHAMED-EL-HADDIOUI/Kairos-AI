@@ -1,4 +1,6 @@
 // Kairos AI — Cover Letter View v3.0
+// XSS Protection: All AI-generated content escaped via escapeHtml() function
+// Last reviewed: 2026-07-26
 /* global Store, NIMClient */
 
 const CoverLetterView = (() => {
@@ -186,6 +188,63 @@ Instructions:
 - Do NOT include placeholder text like [Your Name] — write it as a polished draft
 - Format with proper paragraphs, no headers`;
 
+    // ── RATE LIMITING & BUDGET CHECK ──────────────────────────────────────
+    try {
+      const userId = Store.getCurrentUserId();
+
+      // Check rate limits
+      const rateLimitCheck = await window.cvgenie.rateLimit.check(userId, 'coverLetter');
+      if (!rateLimitCheck.allowed) {
+        const retryMinutes = Math.ceil(rateLimitCheck.retryAfter / 60);
+        showToast(
+          `Rate limit exceeded. ${rateLimitCheck.reason}. Try again in ${retryMinutes} minute${retryMinutes > 1 ? 's' : ''}.`,
+          'error'
+        );
+        return;
+      }
+
+      // Estimate cost
+      const estimate = await window.cvgenie.cost.estimate('coverLetter', {
+        inputSize: prompt.length,
+        provider: 'nvidia-nim',
+        model: settings.model || 'meta/llama-3.1-70b-instruct',
+      });
+
+      // Check budget
+      const budgetCheck = await window.cvgenie.budget.check(userId, estimate.estimatedCost);
+      if (!budgetCheck.allowed) {
+        showToast(
+          `Budget limit reached. ${budgetCheck.reason}. Current: $${budgetCheck.current}, Limit: $${budgetCheck.limit}`,
+          'error'
+        );
+        return;
+      }
+
+      // Show budget alerts if any
+      if (budgetCheck.alerts && budgetCheck.alerts.length > 0) {
+        for (const alert of budgetCheck.alerts) {
+          showToast(alert.message, alert.level === 'high' ? 'warning' : 'info');
+        }
+      }
+
+      // Show confirmation if needed
+      if (budgetCheck.requiresConfirmation || estimate.estimatedCost >= 0.05) {
+        const budgetSummary = await window.cvgenie.budget.getSummary(userId);
+        const confirmed = await window.CostConfirmation.show(estimate, budgetSummary);
+        if (!confirmed) {
+          showToast('Cover letter generation cancelled', 'info');
+          return;
+        }
+      }
+
+      // Record rate limit usage
+      await window.cvgenie.rateLimit.record(userId, 'coverLetter');
+    } catch (e) {
+      showToast(`Error: ${e.message}`, 'error');
+      return;
+    }
+    // ────────────────────────────────────────────────────────────────────────
+
     const btnLabel = container.querySelector('#cl-gen-label');
     const btnIcon = container.querySelector('#cl-gen-icon');
     const preview = container.querySelector('#cl-preview-body');
@@ -198,6 +257,8 @@ Instructions:
 
     _output = '';
     _streaming = true;
+
+    const startTime = Date.now();
 
     try {
       await NIMClient.streamChat(
@@ -212,6 +273,31 @@ Instructions:
           if (streamEl) streamEl.textContent = _output;
         }
       );
+
+      // Calculate actual cost
+      const duration = Date.now() - startTime;
+      const userId = Store.getCurrentUserId();
+      const inputTokens = Math.floor(prompt.length / 4);
+      const outputTokens = Math.floor(_output.length / 4);
+      const totalTokens = inputTokens + outputTokens;
+
+      const costDetails = await window.cvgenie.cost.calculateActual(inputTokens, outputTokens, {
+        provider: 'nvidia-nim',
+        model: settings.model || 'meta/llama-3.1-70b-instruct',
+      });
+
+      // Record cost
+      await window.cvgenie.cost.record(
+        userId,
+        'coverLetter',
+        { estimatedCost: costDetails.totalCost },
+        costDetails
+      );
+
+      // Track in Store
+      Store.addUsage(totalTokens, costDetails.totalCost);
+
+      console.log('[Cover Letter] Generated in', duration, 'ms. Cost:', costDetails.totalCost);
     } catch (err) {
       showToast(`Error: ${err.message}`, 'error');
     } finally {

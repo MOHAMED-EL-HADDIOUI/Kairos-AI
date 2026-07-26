@@ -1,4 +1,6 @@
 // Kairos AI — Portfolio Builder View v3.0
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 /* global Store, NIMClient */
 
 const PortfolioView = (() => {

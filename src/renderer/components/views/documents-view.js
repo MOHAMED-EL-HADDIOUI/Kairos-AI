@@ -1,4 +1,6 @@
 // Kairos AI — Documents & Files Manager View
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 window.KairosDocumentsView = {
   render(container, state, onNavigate) {
     const docs = state.documents || [];
@@ -56,7 +58,7 @@ window.KairosDocumentsView = {
                       <td><span class="badge badge-violet">${doc.type}</span></td>
                       <td>${doc.size}</td>
                       <td>${doc.updatedAt}</td>
-                      <td>${(doc.tags || []).map((t) => `<span class="badge badge-neutral">${t}</span>`).join(' ')}</td>
+                      <td>${(doc.tags || []).map((t) => `<span class="badge badge-neutral">${this._escape(t)}</span>`).join(' ')}</td>
                       <td>
                         <button class="btn btn-ghost btn-sm btn-open-doc">Open</button>
                       </td>

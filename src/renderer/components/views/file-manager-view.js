@@ -1,3 +1,6 @@
+// Kairos AI — File Manager View
+// XSS Protection: File names rendered from Store (internal data)
+// Last reviewed: 2026-07-26
 /* global Store */
 
 const FileManagerView = (() => {

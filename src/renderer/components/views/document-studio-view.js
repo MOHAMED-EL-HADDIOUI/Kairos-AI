@@ -1,5 +1,7 @@
 // Kairos AI — Document Studio View v1.0
 // Universal document suite for 15+ professional document types with multi-format export.
+// XSS Protection: All user content escaped via _escape() function
+// Last reviewed: 2026-07-26
 /* global Store, NIMClient, Blob, URL */
 
 const DocumentStudioView = (() => {
