@@ -18,7 +18,8 @@ module.exports = [
   },
   // Main process (Node.js)
   {
-    files: ['src/main/**/*.js'],
+    files: ['src/main/**/*.js', 'src/database/**/*.js'],
+    ignores: ['src/main/preload.js'], // Preload has different environment
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'commonjs',
@@ -36,12 +37,24 @@ module.exports = [
       },
     },
   },
+  // Preload script (hybrid environment - Node + Browser)
+  {
+    files: ['src/main/preload.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        localStorage: 'readonly',
+        console: 'readonly',
+      },
+    },
+  },
   // Renderer & Shared Client Code
   {
     files: [
       'src/renderer/**/*.js',
       'src/design/**/*.js',
-      'src/database/**/*.js',
       'src/repositories/**/*.js',
       'src/services/**/*.js',
       'src/i18n/**/*.js',
@@ -77,6 +90,10 @@ module.exports = [
         pdfjsLib: 'readonly',
         Store: 'writable',
         NIMClient: 'writable',
+        NIMClientWrapper: 'writable',
+        PromptGuardClient: 'writable',
+        CostConfirmation: 'writable',
+        UsageDashboard: 'writable',
         CVParser: 'writable',
         LaTeXTemplates: 'writable',
         Logger: 'writable',

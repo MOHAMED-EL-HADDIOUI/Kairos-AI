@@ -11,6 +11,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="styles/main.css" />
+    <link rel="stylesheet" href="styles/auth.css" />
+    <link rel="stylesheet" href="styles/error-toast.css" />
+    <link rel="stylesheet" href="styles/recovery-modal.css" />
+    <link rel="stylesheet" href="styles/cost-confirmation.css" />
+    <link rel="stylesheet" href="styles/usage-dashboard.css" />
   </head>
   <body>
     <div id="app" role="application" aria-label="Kairos AI">
@@ -695,6 +700,10 @@
     <!-- ═══ TOAST NOTIFICATION CONTAINER ═══ -->
     <div id="toast-container" class="toast-container"></div>
 
+    <!-- ═══ XSS PROTECTION (Load First) ═══ -->
+    <script src="../../node_modules/dompurify/dist/purify.min.js"></script>
+    <script src="lib/html-sanitizer.js"></script>
+
     <!-- ═══ i18n TRANSLATIONS (EN / FR / AR) ═══ -->
     <script src="../i18n/en.js"></script>
     <script src="../i18n/fr.js"></script>
@@ -725,8 +734,14 @@
     <script src="../../node_modules/mammoth/mammoth.browser.min.js"></script>
     <script src="lib/initial-state.js"></script>
     <script src="lib/store.js"></script>
+    <script src="lib/error-boundary.js"></script>
+    <script src="lib/autosave-manager.js"></script>
+    <script src="lib/cost-confirmation.js"></script>
+    <script src="lib/usage-dashboard.js"></script>
     <script src="lib/logger.js"></script>
     <script src="lib/nim-client.js"></script>
+    <script src="lib/nim-client-wrapper.js"></script>
+    <script src="lib/prompt-guard-client.js"></script>
     <script src="lib/cv-parser.js"></script>
     <script src="lib/latex-templates.js"></script>
     <script src="lib/ai-provider-engine.js"></script>
@@ -734,6 +749,7 @@
     <script src="lib/theme-engine.js"></script>
 
     <!-- View Controllers -->
+    <script src="components/auth-view.js"></script>
     <script src="components/views/home-view.js"></script>
     <script src="components/views/chat-view.js"></script>
     <script src="components/views/agents-view.js"></script>

@@ -1,7 +1,31 @@
 // Kairos AI v4.0 — Base Repository Pattern Class
 
 class KairosBaseRepository {
+  // Whitelist of allowed table names to prevent SQL injection
+  static ALLOWED_TABLES = [
+    'users',
+    'user_settings',
+    'job_applications',
+    'chat_conversations',
+    'chat_messages',
+    'documents',
+    'document_chunks',
+    'prompts',
+    'agents',
+    'tasks',
+    'error_logs',
+    'api_usage',
+    'cost_tracking',
+    'backups',
+    'sessions'
+  ];
+
   constructor(tableName) {
+    // Validate table name against whitelist to prevent SQL injection
+    if (!KairosBaseRepository.ALLOWED_TABLES.includes(tableName)) {
+      throw new Error(`[BaseRepository] Invalid table name: "${tableName}". Must be one of: ${KairosBaseRepository.ALLOWED_TABLES.join(', ')}`);
+    }
+
     this.tableName = tableName;
     this.db = typeof window !== 'undefined' && window.KairosDatabase ? window.KairosDatabase : null;
   }

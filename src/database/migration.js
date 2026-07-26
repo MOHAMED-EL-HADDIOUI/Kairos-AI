@@ -1,5 +1,5 @@
 // Kairos AI v4.0 — Database Migration & 40+ Table Normalized Schema Generator
-/* global module, window */
+/* global window */
 
 const KairosMigrations = {
   version: 400,

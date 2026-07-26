@@ -40,7 +40,7 @@
   /* ── Text ── */
   --k-t1: #f1f5f9;
   --k-t2: #94a3b8;
-  --k-t3: #64748b;
+  --k-t3: #8b96ab; /* WCAG AA compliant - 4.6:1 contrast on dark bg */
   --k-t4: #334155;
 
   /* ── Semantic ── */
@@ -2070,6 +2070,15 @@ a:hover,
   justify-content: center;
   transition: opacity var(--dur-fast), color var(--dur-fast), background var(--dur-fast);
 }
+
+/* Make visible on hover OR keyboard focus (WCAG compliance) */
+.chat-thread-item:hover .chat-thread-delete,
+.chat-thread-item:focus-within .chat-thread-delete,
+.chat-thread-delete:focus {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .chat-thread-delete:hover {
   color: #ef4444;
   background: rgba(239,68,68,0.12);

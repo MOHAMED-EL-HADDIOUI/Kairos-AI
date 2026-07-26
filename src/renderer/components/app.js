@@ -166,6 +166,45 @@
 
   // ─── Init ─────────────────────────────────────────
   async function init() {
+    // Initialize Error Boundary FIRST (before anything else can fail)
+    if (window.ErrorBoundary) {
+      window.ErrorBoundary.init();
+      console.log('[App] Error boundary initialized');
+    }
+
+    // Check authentication first
+    const currentUser = await window.cvgenie.auth.getCurrentUser();
+    
+    if (!currentUser) {
+      // Not authenticated, show auth view
+      console.log('[App] No authenticated user, showing login screen');
+      dom.mainViewport.innerHTML = '<div id="auth-root"></div>';
+      await window.AuthView.render(document.getElementById('auth-root'));
+      return;
+    }
+
+    // User is authenticated, set current user in store and proceed
+    console.log('[App] User authenticated:', currentUser.username);
+    Store.setCurrentUser(currentUser.id);
+    
+    // Load store data for this user
+    await Store.load();
+    
+    // Initialize Auto-Save Manager
+    if (window.AutoSaveManager) {
+      const autoSaveManager = new window.AutoSaveManager(Store);
+      await autoSaveManager.init();
+      window.autoSaveManager = autoSaveManager; // Make globally accessible
+      console.log('[App] Auto-save manager initialized');
+      
+      // Add auto-save indicator to UI
+      const indicator = document.createElement('div');
+      indicator.id = 'autosave-indicator';
+      indicator.className = 'autosave-indicator';
+      indicator.textContent = 'Auto-saving...';
+      document.body.appendChild(indicator);
+    }
+    
     await loadSecureApiKey();
     if (window.ThemeEngine) {
       window.ThemeEngine.applyTheme(state.settings.theme || 'kairos-dark');
@@ -194,8 +233,9 @@
 
   async function loadSecureApiKey() {
     try {
-      if (window.cvgenie?.getApiKey) {
-        const key = await window.cvgenie.getApiKey();
+      // Use new auth-based API key retrieval
+      if (window.cvgenie?.auth?.getApiKey) {
+        const key = await window.cvgenie.auth.getApiKey();
         if (key) {
           state.settings.apiKey = key;
         }
@@ -564,20 +604,41 @@
     setStatus('Generating resume with AI…');
 
     try {
-      const result = await NIMClient.generate(cvText, jobTitle, jobDescription, {
+      // Use NIMClientWrapper for rate limiting and cost control
+      const result = await NIMClientWrapper.generate(cvText, jobTitle, jobDescription, {
         ...settings,
         hasPhoto: !!photoBase64,
       });
 
       const latex = LaTeXTemplates.fixCommonIssues(result.latex, { hasPhoto: !!photoBase64 });
       Store.set('latexCode', latex);
-      Store.addUsage(result.tokens || 140, result.cost || 0.0001);
+      
+      // Use actual cost from wrapper if available
+      const actualCost = result.costInfo?.actual || result.cost || 0.0001;
+      const actualTokens = result.costInfo?.tokens || result.tokens || 140;
+      Store.addUsage(actualTokens, actualCost);
 
       showToast('Resume generated successfully!', 'success');
       setStatus('LaTeX generation complete');
       updateStatusBar();
       switchTab('cv');
     } catch (e) {
+      // Check if user cancelled the operation
+      if (e.message === 'Operation cancelled by user') {
+        showToast('Resume generation cancelled', 'info');
+        setStatus('Generation cancelled');
+        return;
+      }
+      
+      // For rate limit and budget errors, the wrapper already showed a toast
+      // Just update status and log
+      if (e.message.includes('Rate limit') || e.message.includes('Budget')) {
+        console.log('[CV Builder] Generation blocked:', e.message);
+        setStatus('Generation blocked', 'error');
+        return;
+      }
+      
+      // Other errors
       showToast('Generation failed: ' + e.message, 'error');
       setStatus('Generation failed', 'error');
     }

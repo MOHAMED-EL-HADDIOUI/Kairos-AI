@@ -1,60 +1,179 @@
-// Kairos AI v4.0 — Local Database Manager (SQLite / Memory Persistence Engine)
+// Kairos AI v3.1 — SQLite Database Manager (Main Process)
+// Production-grade database with better-sqlite3
 
-const KairosDatabase = (() => {
-  let _dbInstance = null;
-  let _isInitialized = false;
-  const _memoryStore = {};
+const Database = require('better-sqlite3');
+const path = require('path');
+const fs = require('fs');
 
-  return {
-    /**
-     * Initialize the local database connection
-     */
-    async init() {
-      if (_isInitialized) return true;
+class KairosDatabase {
+  constructor(dbPath, options = {}) {
+    this.dbPath = dbPath;
+    this.path = dbPath; // Expose path for BackupService
+    this.db = null;
+    this.isInitialized = false;
+    this.options = {
+      verbose: options.verbose || false,
+      readonly: options.readonly || false,
+    };
+  }
 
-      try {
-        // Test electron IPC database bridge if available
-        if (typeof window !== 'undefined' && window.cvgenie && window.cvgenie.dbQuery) {
-          const res = await window.cvgenie.dbQuery('SELECT 1 as test');
-          if (res && res.success) {
-            _dbInstance = 'electron-ipc-sqlite';
-          }
-        }
-      } catch (e) {
-        console.warn('SQLite IPC bridge not yet attached, using hybrid memory adapter:', e.message);
+  /**
+   * Initialize database connection and schema
+   */
+  init() {
+    if (this.isInitialized) return true;
+
+    try {
+      // Ensure database directory exists
+      const dbDir = path.dirname(this.dbPath);
+      if (!fs.existsSync(dbDir)) {
+        fs.mkdirSync(dbDir, { recursive: true });
       }
 
-      _isInitialized = true;
+      // Open database connection
+      this.db = new Database(this.dbPath, {
+        readonly: this.options.readonly,
+        verbose: this.options.verbose ? console.log : null,
+      });
+
+      // Enable foreign keys
+      this.db.pragma('foreign_keys = ON');
+      
+      // Performance optimizations
+      this.db.pragma('journal_mode = WAL');
+      this.db.pragma('synchronous = NORMAL');
+      this.db.pragma('cache_size = -64000'); // 64MB cache
+
+      // Initialize schema
+      this.initializeSchema();
+
+      this.isInitialized = true;
+      console.log(`[Database] Initialized at ${this.dbPath}`);
       return true;
-    },
+    } catch (error) {
+      console.error('[Database] Initialization failed:', error);
+      throw error;
+    }
+  }
 
-    /**
-     * Execute SQL Query or Return Persistent Collection
-     */
-    async query(sql, params = []) {
-      await this.init();
-      if (_dbInstance === 'electron-ipc-sqlite') {
-        return window.cvgenie.dbQuery(sql, params);
+  /**
+   * Load and execute schema from schema.sql
+   */
+  initializeSchema() {
+    try {
+      const schemaPath = path.join(__dirname, 'schema.sql');
+      if (!fs.existsSync(schemaPath)) {
+        throw new Error('schema.sql not found');
       }
-      // Fallback hybrid adapter for offline / memory execution
-      return { success: true, rows: [] };
-    },
 
-    /**
-     * Get or set in-memory key-value cache
-     */
-    getMemory(key) {
-      return _memoryStore[key];
-    },
+      const schema = fs.readFileSync(schemaPath, 'utf-8');
+      this.db.exec(schema);
+      console.log('[Database] Schema initialized');
+    } catch (error) {
+      console.error('[Database] Schema initialization failed:', error);
+      throw error;
+    }
+  }
 
-    setMemory(key, val) {
-      _memoryStore[key] = val;
-    },
-  };
-})();
 
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = KairosDatabase;
-} else if (typeof window !== 'undefined') {
-  window.KairosDatabase = KairosDatabase;
+  /**
+   * Execute SELECT query
+   */
+  query(sql, params = []) {
+    if (!this.isInitialized) this.init();
+
+    try {
+      const stmt = this.db.prepare(sql);
+      const rows = stmt.all(...params);
+      return { success: true, rows };
+    } catch (error) {
+      console.error('[Database] Query error:', error.message);
+      return { success: false, error: error.message, rows: [] };
+    }
+  }
+
+  /**
+   * Execute INSERT, UPDATE, DELETE
+   */
+  run(sql, params = []) {
+    if (!this.isInitialized) this.init();
+
+    try {
+      const stmt = this.db.prepare(sql);
+      const info = stmt.run(...params);
+      return {
+        success: true,
+        changes: info.changes,
+        lastInsertRowid: info.lastInsertRowid,
+      };
+    } catch (error) {
+      console.error('[Database] Run error:', error.message);
+      return { success: false, error: error.message, changes: 0 };
+    }
+  }
+
+  /**
+   * Execute multiple statements in a transaction
+   */
+  transaction(operations) {
+    if (!this.isInitialized) this.init();
+
+    const tx = this.db.transaction(() => {
+      const results = [];
+      for (const op of operations) {
+        const stmt = this.db.prepare(op.sql);
+        const result = op.type === 'query' 
+          ? stmt.all(...(op.params || []))
+          : stmt.run(...(op.params || []));
+        results.push(result);
+      }
+      return results;
+    });
+
+    try {
+      const results = tx();
+      return { success: true, results };
+    } catch (error) {
+      console.error('[Database] Transaction error:', error.message);
+      return { success: false, error: error.message, results: [] };
+    }
+  }
+
+  /**
+   * Close database connection
+   */
+  close() {
+    if (this.db) {
+      this.db.close();
+      this.isInitialized = false;
+      console.log('[Database] Connection closed');
+    }
+  }
+
+  /**
+   * Get current schema version
+   */
+  getSchemaVersion() {
+    const result = this.query('SELECT MAX(version) as version FROM schema_version', []);
+    return result.success && result.rows.length > 0 ? result.rows[0].version : 0;
+  }
+
+  /**
+   * Backup database to file
+   */
+  backup(destPath) {
+    if (!this.isInitialized) this.init();
+    
+    try {
+      this.db.backup(destPath);
+      console.log(`[Database] Backup created at ${destPath}`);
+      this.path = this.dbPath; // Ensure path is accessible
+      return { success: true, path: destPath };
+    } catch (error) {
+      console.error('[Database] Backup failed:', error.message);
+      return { success: false, error: error.message };
+    }
+  }
 }
+
+module.exports = KairosDatabase;
