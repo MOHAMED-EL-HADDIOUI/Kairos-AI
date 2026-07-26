@@ -95,11 +95,11 @@ window.KairosCvBuilderView = {
           <div class="form-group">
             <label class="input-label" for="builder-template">ModernCV Style</label>
             <select id="builder-template" class="text-input input-enhanced">
-              <option value="moderncv-banking" ${state.settings.template === 'moderncv-banking' ? 'selected' : ''}>Banking — ATS Standard</option>
-              <option value="moderncv-classic" ${state.settings.template === 'moderncv-classic' ? 'selected' : ''}>Classic — Executive Sidebar</option>
-              <option value="moderncv-casual" ${state.settings.template === 'moderncv-casual' ? 'selected' : ''}>Casual — Modern Clean</option>
-              <option value="moderncv-oldstyle" ${state.settings.template === 'moderncv-oldstyle' ? 'selected' : ''}>Oldstyle — ATS Academic</option>
-              <option value="moderncv-fancy" ${state.settings.template === 'moderncv-fancy' ? 'selected' : ''}>Fancy — Minimal Pro</option>
+              <option value="moderncv-banking" ${(state.settings?.template || 'moderncv-banking') === 'moderncv-banking' ? 'selected' : ''}>Banking — ATS Standard</option>
+              <option value="moderncv-classic" ${(state.settings?.template || 'moderncv-banking') === 'moderncv-classic' ? 'selected' : ''}>Classic — Executive Sidebar</option>
+              <option value="moderncv-casual" ${(state.settings?.template || 'moderncv-banking') === 'moderncv-casual' ? 'selected' : ''}>Casual — Modern Clean</option>
+              <option value="moderncv-oldstyle" ${(state.settings?.template || 'moderncv-banking') === 'moderncv-oldstyle' ? 'selected' : ''}>Oldstyle — ATS Academic</option>
+              <option value="moderncv-fancy" ${(state.settings?.template || 'moderncv-banking') === 'moderncv-fancy' ? 'selected' : ''}>Fancy — Minimal Pro</option>
             </select>
             <div class="template-previews">
               <div class="template-preview-mini" data-template="moderncv-banking" title="Banking - Gold accents, clean layout"></div>
