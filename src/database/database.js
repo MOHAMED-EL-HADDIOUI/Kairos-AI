@@ -69,9 +69,54 @@ class KairosDatabase {
       const schema = fs.readFileSync(schemaPath, 'utf-8');
       this.db.exec(schema);
       console.log('[Database] Schema initialized');
+
+      // Run migrations after schema initialization
+      this.runMigrations();
     } catch (error) {
       console.error('[Database] Schema initialization failed:', error);
       throw error;
+    }
+  }
+
+  /**
+   * Run all pending database migrations
+   */
+  runMigrations() {
+    try {
+      const migrationsDir = path.join(__dirname, 'migrations');
+      if (!fs.existsSync(migrationsDir)) {
+        console.log('[Database] No migrations directory found');
+        return;
+      }
+
+      const migrationFiles = fs.readdirSync(migrationsDir)
+        .filter(f => f.endsWith('.sql'))
+        .sort();
+
+      if (migrationFiles.length === 0) {
+        console.log('[Database] No migrations to run');
+        return;
+      }
+
+      for (const file of migrationFiles) {
+        const migrationPath = path.join(migrationsDir, file);
+        const migration = fs.readFileSync(migrationPath, 'utf-8');
+
+        try {
+          this.db.exec(migration);
+          console.log(`[Database] Applied migration: ${file}`);
+        } catch (migrationError) {
+          // Ignore "duplicate column" errors (migration already applied)
+          if (migrationError.message.includes('duplicate column name')) {
+            console.log(`[Database] Migration ${file} already applied, skipping`);
+          } else {
+            throw migrationError;
+          }
+        }
+      }
+    } catch (error) {
+      console.error('[Database] Migration failed:', error);
+      // Don't throw - migrations are optional enhancements
     }
   }
 
