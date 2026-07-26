@@ -96,6 +96,16 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   mainWindow.setMenuBarVisibility(false);
+
+  // Open DevTools automatically to debug
+  mainWindow.webContents.openDevTools();
+
+  // Auto-login default user immediately
+  mainWindow.webContents.on('did-finish-load', () => {
+    // Create session for default user automatically
+    authService.setSession(mainWindow.id, 1, 'default');
+  });
+
   createTray();
 }
 

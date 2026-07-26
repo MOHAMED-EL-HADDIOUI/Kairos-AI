@@ -77,6 +77,11 @@ const Store = {
     return CURRENT_USER_ID;
   },
 
+  // ─── STATE ACCESS ─────────────────────────────────────────────────────────
+  getState() {
+    return this._state;
+  },
+
   // ─── INITIALIZATION ───────────────────────────────────────────────────────
   async load() {
     if (this._loadPromise) return this._loadPromise;

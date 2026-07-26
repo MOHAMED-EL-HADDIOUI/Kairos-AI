@@ -720,14 +720,8 @@
 
 
     <!-- ═══ DATABASE & REPOSITORIES ═══ -->
-    <script src="../database/database.js"></script>
-    <script src="../database/migration.js"></script>
-    <script src="../repositories/base-repository.js"></script>
-    <script src="../repositories/settings-repository.js"></script>
-    <script src="../repositories/chat-repository.js"></script>
-    <script src="../repositories/job-repository.js"></script>
-    <script src="../services/migration-service.js"></script>
-    <script src="../services/logger-service.js"></script>
+    <!-- Note: Database and repository files are Node.js modules accessed via IPC through window.cvgenie API -->
+    <!-- They should NOT be loaded directly in the renderer process -->
 
     <!-- ═══ LIBRARIES & CORE ═══ -->
     <script src="../../node_modules/pdfjs-dist/build/pdf.min.js"></script>

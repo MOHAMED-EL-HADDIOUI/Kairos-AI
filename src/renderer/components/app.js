@@ -189,7 +189,8 @@
     
     // Load store data for this user
     await Store.load();
-    
+    const state = Store.getState(); // Get the loaded state
+
     // Initialize Auto-Save Manager
     if (window.AutoSaveManager) {
       const autoSaveManager = new window.AutoSaveManager(Store);
@@ -788,9 +789,12 @@
   }
 
   function updateStatusBar() {
-    if (dom.statusTokens)
+    if (dom.statusTokens && state.totalTokens !== undefined) {
       dom.statusTokens.textContent = `${state.totalTokens.toLocaleString()} tokens`;
-    if (dom.statusCost) dom.statusCost.textContent = `$${state.totalCost.toFixed(4)}`;
+    }
+    if (dom.statusCost && state.totalCost !== undefined) {
+      dom.statusCost.textContent = `$${state.totalCost.toFixed(4)}`;
+    }
   }
 
   // ─── Command Palette ──────────────────────────────
