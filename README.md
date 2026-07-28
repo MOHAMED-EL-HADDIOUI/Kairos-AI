@@ -61,11 +61,20 @@ Kairos AI is a world-class, enterprise-grade AI Desktop Operating System featuri
 
 ## 🚀 Quick Start
 
-### Prerequisites
+### Download Pre-built Application (Windows)
+
+Download the latest Windows release from the [Releases](https://github.com/MOHAMED-EL-HADDIOUI/Kairos-AI/releases) page:
+
+- **Installer (Recommended)**: `Kairos AI Setup 1.0.0.exe` - Full installer with auto-updater support
+- **Portable**: `Kairos AI 1.0.0.exe` - Standalone executable, no installation required
+
+### Build from Source
+
+#### Prerequisites
 - [Node.js](https://nodejs.org/) (v18.0 or higher)
 - [npm](https://www.npmjs.com/) (v9.0 or higher)
 
-### Installation
+#### Installation
 
 ```bash
 # Clone the repository

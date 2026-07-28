@@ -69,10 +69,10 @@ src/
 │   │   ├── auth-view.js     # Authentication UI
 │   │   └── views/           # Feature views (chat, cv-builder, job-tracker, etc.)
 │   ├── lib/                 # Client-side libraries
-│   │   ├── store.js         # Legacy store (being migrated to repositories)
+│   │   ├── store.js         # Hybrid store (in-memory cache + SQLite via IPC)
 │   │   ├── nim-client.js    # NVIDIA NIM API client
 │   │   ├── rag-engine.js    # RAG search engine
-│   │   ├── cv-parser.js     # Document parser (PDF, DOCX, MD, JSON)
+│   │   ├── cv-parser.js     # CV/Document parser (PDF, DOCX, MD, JSON)
 │   │   ├── latex-templates.js # LaTeX CV templates
 │   │   ├── ai-provider-engine.js # Multi-provider AI routing
 │   │   ├── theme-engine.js  # Theme management
@@ -86,16 +86,16 @@ src/
 
 #### 1. SQLite Database Architecture (v4.0)
 - **Database Engine**: `better-sqlite3` with WAL mode, 64MB cache, foreign keys enforced
-- **Schema Location**: `src/database/schema.sql` - 40+ normalized tables
+- **Schema Location**: `src/database/schema.sql` - 22 normalized tables
 - **Initialization**: Database automatically initializes on app start, creates schema if missing
 - **Location**: `app.getPath('userData')/kairos.db`
-- **Migration**: Automatic migration from localStorage (v1/v2/v3) to SQLite on first launch via `MigrationService`
+- **Migration**: Automatic migration from localStorage (v1/v2/v3) to SQLite on first launch via `MigrationService` (exists in both `src/database/migration-service.js` for main process and `src/services/migration-service.js` for renderer coordination)
 
 #### 2. Repository Pattern
 - **Base Repository**: `src/repositories/base-repository.js` provides CRUD operations, soft delete, UUID generation
 - **Specific Repositories**: Extend base for domain-specific queries (chat, jobs, settings)
 - **Soft Delete**: All repositories use `deleted_at` column instead of hard deletes
-- **Access**: Repositories available via `window.KairosDatabase` in renderer process through IPC
+- **Access**: Repositories accessed via `window.cvgenie.db*` methods in renderer process through IPC (exposed via preload.js)
 
 #### 3. Service Layer (Main Process)
 Services in `src/main/` handle privileged operations:
@@ -117,8 +117,8 @@ Services in `src/main/` handle privileged operations:
 
 #### 5. Design System
 - **Location**: `src/design/` - centralized design tokens
-- **Tokens**: Colors, typography, spacing (4px base), border radius, elevation, motion
-- **Themes**: 12 built-in themes defined in `themes.js`
+- **Tokens**: Colors, typography, spacing (4px base), border radius
+- **Themes**: 12 built-in themes defined in `themes.js` (cyberpunk-violet, obsidian-gold, emerald-tech, midnight-blue, solarized-dark, nordic-frost, monochrome-pro, tokyo-night, dracula-neo, rose-pine, synthwave-84, high-contrast)
 - **Application**: `design-system.js` applies tokens as CSS variables to `:root`
 - **Usage**: Components reference CSS variables (e.g., `var(--k-violet)`)
 
@@ -130,10 +130,10 @@ Services in `src/main/` handle privileged operations:
 
 #### 7. View-Based UI Architecture
 - **Router**: `app.js` `switchTab()` function handles navigation
-- **View Pattern**: Each view exports `render(container, state, onNavigate)` function
+- **View Pattern**: Each view is a `window.KairosXxxView` object with a `render(container, state, onNavigate)` method (e.g., `window.KairosHomeView.render()`)
 - **Viewport**: Views render into `#kairos-main-viewport` container
 - **No Framework**: Vanilla JavaScript with direct DOM manipulation
-- **State Management**: Transitioning from `store.js` (localStorage) to repository pattern
+- **State Management**: Hybrid approach using `store.js` as in-memory cache + SQLite persistence via IPC (transitioning from pure localStorage)
 
 ### Important Files & Entry Points
 
@@ -169,8 +169,9 @@ Services in `src/main/` handle privileged operations:
 
 ### Testing Approach
 
-- **Test Location**: `tests/` directory
+- **Test Location**: `tests/` directory (16 test files)
 - **Test Runner**: Vitest
+- **Test Count**: 289 tests covering services, repositories, utilities, and integrations
 - **Test Patterns**: Unit tests for services, repositories, and utility functions
 - **Mocking**: Mock external dependencies (fetch, Electron APIs, database)
 - **Coverage**: Follow existing patterns in `nim-client.test.js`, `database.test.js`, etc.
@@ -179,7 +180,7 @@ Services in `src/main/` handle privileged operations:
 
 #### Adding a New View
 1. Create view file in `src/renderer/components/views/`
-2. Export `render(container, state, onNavigate)` function
+2. Define a `window.KairosXxxView` object with a `render(container, state, onNavigate)` method
 3. Add navigation item to `src/renderer/index.html` sidebar
 4. Register in `switchTab()` function in `app.js`
 
