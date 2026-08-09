@@ -58,7 +58,7 @@
     "electron-store": "^8.1.0",
     "mammoth": "^1.6.0",
     "node-schedule": "^2.1.1",
-    "pdfjs-dist": "^6.1.200"
+    "pdfjs-dist": "^6.2.108"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
