@@ -2,22 +2,27 @@
 // Multi-provider key vault, 12-theme picker, language switcher, keyboard shortcuts, accessibility & generation defaults.
 // XSS Protection: All user content sanitized via HTMLSanitizer
 // Last reviewed: 2026-07-26
-/* global Store, ThemeEngine, AIProviderEngine, KairosI18nEngine, HTMLSanitizer */
+/* global Store, ThemeEngine, AIProviderEngine, KairosI18nEngine, HTMLSanitizer, KairosIcons */
 
 const KairosSettingsView = (() => {
   let _activeSection = 'api-keys';
 
+  // `icon` is now a name in the shared stroke set rather than an emoji
+  // literal. Settings is the densest screen in the app — ten section headers
+  // and a nav rail — so it was also where the emoji problem was loudest: the
+  // glyphs sat at ten different optical weights, ignored the active/inactive
+  // colour of the rail, and were each announced as a word before their label.
   const SECTIONS = [
-    { id: 'account', label: 'Account & Profile', icon: '👤' },
-    { id: 'api-keys', label: 'API Key Vault', icon: '🔑' },
-    { id: 'providers', label: 'Provider Hub', icon: '🌐' },
-    { id: 'usage', label: 'Usage & Cost Control', icon: '📊' },
-    { id: 'appearance', label: 'Appearance & Themes', icon: '🎨' },
-    { id: 'language', label: 'Language', icon: '🌍' },
-    { id: 'generation', label: 'Generation Defaults', icon: '⚙️' },
-    { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: '⌨️' },
-    { id: 'accessibility', label: 'Accessibility', icon: '♿' },
-    { id: 'data', label: 'Data & Privacy', icon: '🔒' },
+    { id: 'account', label: 'Account & Profile', icon: 'user' },
+    { id: 'api-keys', label: 'API Key Vault', icon: 'key' },
+    { id: 'providers', label: 'Provider Hub', icon: 'globe' },
+    { id: 'usage', label: 'Usage & Cost Control', icon: 'chart' },
+    { id: 'appearance', label: 'Appearance & Themes', icon: 'palette' },
+    { id: 'language', label: 'Language', icon: 'globe' },
+    { id: 'generation', label: 'Generation Defaults', icon: 'settings' },
+    { id: 'shortcuts', label: 'Keyboard Shortcuts', icon: 'terminal' },
+    { id: 'accessibility', label: 'Accessibility', icon: 'accessibility' },
+    { id: 'data', label: 'Data & Privacy', icon: 'lock' },
   ];
 
   const KEYBOARD_SHORTCUTS = [
@@ -49,7 +54,7 @@ const KairosSettingsView = (() => {
             ${SECTIONS.map(
               (sec) => `
               <button class="settings-nav-btn ${_activeSection === sec.id ? 'active' : ''}" data-section="${sec.id}" aria-current="${_activeSection === sec.id ? 'page' : 'false'}">
-                <span class="nav-icon">${sec.icon}</span>
+                <span class="nav-icon">${KairosIcons.get(sec.icon, 16)}</span>
                 <span class="nav-label">${sec.label}</span>
               </button>
             `
@@ -98,7 +103,7 @@ const KairosSettingsView = (() => {
     return `
       <div class="settings-section-content">
         <div class="section-header">
-          <div class="section-icon violet">👤</div>
+          <div class="section-icon violet">${KairosIcons.get('user', 20)}</div>
           <div>
             <h2 class="section-title">Account & Profile</h2>
             <p class="section-description">Manage your local profile, authentication, and account settings</p>
@@ -161,7 +166,7 @@ const KairosSettingsView = (() => {
           </button>
           
           <p style="font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-3);">
-            🔒 Your data remains on this device. Logging out will return you to the profile selection screen.
+            ${KairosIcons.get('lock', 12)} Your data remains on this device. Logging out will return you to the profile selection screen.
           </p>
         </div>
       </div>
@@ -240,7 +245,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon violet">🔑</div>
+            <div class="section-icon violet">${KairosIcons.get('key', 20)}</div>
             <div>
               <h2 class="section-title">API Key Vault</h2>
               <p class="section-description">All keys are encrypted at rest via Electron SafeStorage (OS Keychain/DPAPI). Never stored in plain text.</p>
@@ -327,7 +332,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon" style="background: rgba(34,197,94,0.15); color: #22c55e;">🌍</div>
+            <div class="section-icon green">${KairosIcons.get('globe', 20)}</div>
             <div>
               <h2 class="section-title">Language & Region</h2>
               <p class="section-description">Choose the application display language. Arabic enables full RTL (right-to-left) layout automatically.</p>
@@ -337,7 +342,9 @@ const KairosSettingsView = (() => {
 
         <div class="settings-form">
           <div class="lang-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-4);">
-            ${langs.map((lang) => `
+            ${langs
+              .map(
+                (lang) => `
               <button
                 class="lang-settings-card elevated-card interactive-item ${currentLang === lang.code ? 'lang-card-active' : ''}"
                 data-lang-select="${lang.code}"
@@ -353,7 +360,7 @@ const KairosSettingsView = (() => {
                     </div>
                   </div>
                   <div style="width: 22px; height: 22px; border-radius: 50%; border: 2px solid ${currentLang === lang.code ? 'var(--k-violet)' : 'var(--k-border)'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: ${currentLang === lang.code ? 'var(--k-violet)' : 'transparent'}; color: white; font-size: 12px;">
-                    ${currentLang === lang.code ? '✓' : ''}
+                    ${currentLang === lang.code ? KairosIcons.get('check', 12, { strokeWidth: 3 }) : ''}
                   </div>
                 </div>
                 <p style="font-size: var(--text-xs); color: var(--k-t3); margin: 0; line-height: 1.5;">${lang.description}</p>
@@ -362,11 +369,13 @@ const KairosSettingsView = (() => {
                   ${lang.dir === 'rtl' ? '<span style="padding: 2px 8px; background: rgba(245,158,11,0.15); color: var(--k-gold); border-radius: var(--radius-full);">RTL Layout</span>' : ''}
                 </div>
               </button>
-            `).join('')}
+            `
+              )
+              .join('')}
           </div>
 
           <div style="margin-top: var(--sp-6); padding: var(--sp-4); background: var(--k-s2); border-radius: var(--radius-lg); border: 1px solid var(--k-border); display: flex; align-items: flex-start; gap: var(--sp-3);">
-            <span style="font-size: 1.25rem;">💡</span>
+            <span class="note-icon">${KairosIcons.get('info', 18)}</span>
             <div>
               <p style="font-size: var(--text-sm); color: var(--k-t2); margin: 0 0 4px; font-weight: var(--fw-medium);">Language Tip</p>
               <p style="font-size: var(--text-xs); color: var(--k-t3); margin: 0; line-height: 1.5;">Switching language updates the sidebar navigation labels, titlebar, and all UI elements instantly. AI responses will remain in the model's default language unless you add language instructions to your prompts.</p>
@@ -382,7 +391,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon blue">🌐</div>
+            <div class="section-icon blue">${KairosIcons.get('globe', 20)}</div>
             <div>
               <h2 class="section-title">Provider Hub</h2>
               <p class="section-description">Monitor status, latency, and model catalog for each connected AI provider.</p>
@@ -400,7 +409,7 @@ const KairosSettingsView = (() => {
                   <h3 class="provider-name" style="font-weight: var(--fw-semibold); font-size: var(--text-base); color: var(--k-t1);">${p.name}</h3>
                   <p class="provider-meta" style="font-size: var(--text-xs); color: var(--k-t3); margin-top: 2px;">${p.category} • ${p.baseUrl}</p>
                 </div>
-                <span class="provider-badge ${p.type === 'local' ? 'badge-success' : 'badge-primary'}">${p.type === 'local' ? '🖥 Local' : '☁ Cloud'}</span>
+                <span class="provider-badge ${p.type === 'local' ? 'badge-success' : 'badge-primary'}">${p.type === 'local' ? KairosIcons.get('monitor', 11) + ' Local' : KairosIcons.get('cloud', 11) + ' Cloud'}</span>
               </div>
               <div class="provider-stats" style="display: flex; flex-wrap: wrap; gap: var(--sp-3); font-size: var(--text-sm);">
                 <div class="stat" style="display: flex; align-items: center; gap: 6px;">
@@ -434,7 +443,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon gold">🎨</div>
+            <div class="section-icon gold">${KairosIcons.get('palette', 20)}</div>
             <div>
               <h2 class="section-title">Appearance & Themes</h2>
               <p class="section-description">Select from 10 premium built-in themes. Changes are instant and persistent across sessions.</p>
@@ -457,7 +466,7 @@ const KairosSettingsView = (() => {
                 <div class="color-chip" style="background: ${t.s2}" title="Surface"></div>
                 <div class="color-chip" style="background: ${t.text}; opacity: 0.1" title="Text"></div>
               </div>
-              ${t.id === currentTheme ? '<div class="theme-active-badge">✓ Active Theme</div>' : ''}
+              ${t.id === currentTheme ? `<div class="theme-active-badge">${KairosIcons.get('check', 12, { strokeWidth: 3 })} Active</div>` : ''}
             </div>
           `
             )
@@ -472,7 +481,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon violet">⚙️</div>
+            <div class="section-icon violet">${KairosIcons.get('settings', 20)}</div>
             <div>
               <h2 class="section-title">Generation Defaults</h2>
               <p class="section-description">Global defaults for AI completions, LaTeX templates, and output behavior.</p>
@@ -566,7 +575,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6;">📊</div>
+            <div class="section-icon blue">${KairosIcons.get('chart', 20)}</div>
             <div>
               <h2 class="section-title">Usage & Cost Control</h2>
               <p class="section-description">Monitor your AI API usage, track spending, and manage budget limits to prevent cost overruns.</p>
@@ -607,7 +616,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon green">♿</div>
+            <div class="section-icon green">${KairosIcons.get('accessibility', 20)}</div>
             <div>
               <h2 class="section-title">Accessibility</h2>
               <p class="section-description">Kairos AI targets WCAG 2.1 Level AA compliance. Preferences are persisted and apply immediately.</p>
@@ -701,7 +710,7 @@ const KairosSettingsView = (() => {
             </div>
             
             <button class="btn btn-primary" id="btn-save-backup-config">
-              💾 Save Backup Settings
+              Save backup settings
             </button>
             <div id="backup-config-status" class="save-status"></div>
           </div>
@@ -816,7 +825,7 @@ const KairosSettingsView = (() => {
       { id: 'mistral', val: s.mistralKey },
     ];
 
-    keyMappings.forEach(k => {
+    keyMappings.forEach((k) => {
       const input = container.querySelector(`#key-${k.id}`);
       if (input && k.val) {
         input.value = k.val; // Direct property assignment is safe
@@ -908,9 +917,11 @@ const KairosSettingsView = (() => {
         render(container, Store.getSettings());
 
         showToast(
-          lang === 'fr' ? 'Langue changée : Français 🇫🇷' :
-          lang === 'ar' ? 'تم تغيير اللغة إلى العربية 🇲🇦' :
-          'Language changed: English 🇬🇧',
+          lang === 'fr'
+            ? 'Langue changée : Français 🇫🇷'
+            : lang === 'ar'
+              ? 'تم تغيير اللغة إلى العربية 🇲🇦'
+              : 'Language changed: English 🇬🇧',
           'success'
         );
       });
@@ -938,10 +949,12 @@ const KairosSettingsView = (() => {
 
         if (isPassword) {
           // Eye-off icon (hiding)
-          svg.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
+          svg.innerHTML =
+            '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
         } else {
           // Eye icon (showing)
-          svg.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+          svg.innerHTML =
+            '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
         }
 
         btn.appendChild(svg);
@@ -990,7 +1003,7 @@ const KairosSettingsView = (() => {
         // Validation
         if (newPassword && newPassword !== confirmPassword) {
           if (statusEl) {
-            statusEl.textContent = '❌ Passwords do not match';
+            statusEl.textContent = 'Passwords do not match';
             statusEl.className = 'save-status error';
           }
           return;
@@ -998,7 +1011,7 @@ const KairosSettingsView = (() => {
 
         if (newPassword && newPassword.length < 8) {
           if (statusEl) {
-            statusEl.textContent = '❌ Password must be at least 8 characters';
+            statusEl.textContent = 'Password must be at least 8 characters';
             statusEl.className = 'save-status error';
           }
           return;
@@ -1015,25 +1028,28 @@ const KairosSettingsView = (() => {
 
           if (result.success) {
             if (statusEl) {
-              statusEl.textContent = '✓ Password updated successfully';
+              statusEl.textContent = 'Password updated successfully';
               statusEl.className = 'save-status success';
             }
             // Clear inputs
             container.querySelector('#current-password').value = '';
             container.querySelector('#new-password').value = '';
             container.querySelector('#confirm-password').value = '';
-            
-            showToast(newPassword ? 'Password updated successfully' : 'Password removed', 'success');
+
+            showToast(
+              newPassword ? 'Password updated successfully' : 'Password removed',
+              'success'
+            );
           } else {
             if (statusEl) {
-              statusEl.textContent = `❌ ${result.error || 'Failed to update password'}`;
+              statusEl.textContent = `${result.error || 'Failed to update password'}`;
               statusEl.className = 'save-status error';
             }
           }
         } catch (error) {
           console.error('[Settings] Password update error:', error);
           if (statusEl) {
-            statusEl.textContent = '❌ An error occurred';
+            statusEl.textContent = 'An error occurred';
             statusEl.className = 'save-status error';
           }
         } finally {
@@ -1049,7 +1065,8 @@ const KairosSettingsView = (() => {
           svg.setAttribute('stroke', 'currentColor');
           svg.setAttribute('stroke-width', '2');
           svg.style.marginRight = 'var(--sp-2)';
-          svg.innerHTML = '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>';
+          svg.innerHTML =
+            '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>';
 
           const text = document.createTextNode('Update Password');
 
@@ -1070,7 +1087,11 @@ const KairosSettingsView = (() => {
     const btnLogout = container.querySelector('#btn-logout');
     if (btnLogout) {
       btnLogout.addEventListener('click', async () => {
-        if (confirm('Are you sure you want to logout? You will need to login again to access your data.')) {
+        if (
+          confirm(
+            'Are you sure you want to logout? You will need to login again to access your data.'
+          )
+        ) {
           try {
             await window.cvgenie.auth.logout();
             console.log('[Settings] User logged out, reloading...');
@@ -1098,15 +1119,15 @@ const KairosSettingsView = (() => {
           openrouterKey: container.querySelector('#key-openrouter')?.value.trim(),
           mistralKey: container.querySelector('#key-mistral')?.value.trim(),
         });
-        
+
         // Save primary API key using new auth-based secure storage
         if (window.cvgenie?.auth?.setApiKey && apiKey) {
           await window.cvgenie.auth.setApiKey(apiKey);
         }
-        
+
         const statusEl = container.querySelector('#keys-save-status');
         if (statusEl) {
-          statusEl.textContent = '✓ All keys encrypted and saved';
+          statusEl.textContent = 'API keys saved';
           statusEl.className = 'save-status success';
           setTimeout(() => {
             statusEl.textContent = '';
@@ -1177,7 +1198,7 @@ const KairosSettingsView = (() => {
           const result = await window.cvgenie.backup.setConfig(config);
           if (result.success) {
             if (statusEl) {
-              statusEl.textContent = '✓ Backup settings saved';
+              statusEl.textContent = 'Backup settings saved';
               statusEl.className = 'save-status success';
             }
             showToast('Backup settings saved successfully', 'success');
@@ -1187,7 +1208,7 @@ const KairosSettingsView = (() => {
         } catch (error) {
           console.error('[Settings] Save backup config error:', error);
           if (statusEl) {
-            statusEl.textContent = '❌ ' + error.message;
+            statusEl.textContent = error.message;
             statusEl.className = 'save-status error';
           }
           showToast('Failed to save backup settings', 'error');
@@ -1236,7 +1257,8 @@ const KairosSettingsView = (() => {
           svg.setAttribute('stroke', 'currentColor');
           svg.setAttribute('stroke-width', '2');
           svg.style.marginRight = 'var(--sp-2)';
-          svg.innerHTML = '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>';
+          svg.innerHTML =
+            '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>';
 
           btnCreateBackup.appendChild(svg);
           btnCreateBackup.appendChild(document.createTextNode('Create Backup Now'));
@@ -1311,7 +1333,11 @@ const KairosSettingsView = (() => {
     const btnClear = container.querySelector('#btn-clear-data');
     if (btnClear) {
       btnClear.addEventListener('click', () => {
-        if (confirm('Clear ALL local Kairos AI data? This is irreversible and will require app restart.')) {
+        if (
+          confirm(
+            'Clear ALL local Kairos AI data? This is irreversible and will require app restart.'
+          )
+        ) {
           localStorage.clear();
           showToast('All local data cleared. Restart the application.', 'warning');
         }
@@ -1378,12 +1404,13 @@ const KairosSettingsView = (() => {
       const k = 1024;
       const sizes = ['Bytes', 'KB', 'MB', 'GB'];
       const i = Math.floor(Math.log(bytes) / Math.log(k));
-      return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+      return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
     };
 
     // Build header
     const header = document.createElement('div');
-    header.style.cssText = 'padding: var(--sp-4); border-bottom: 1px solid var(--k-border); display: flex; align-items: center; justify-content: space-between;';
+    header.style.cssText =
+      'padding: var(--sp-4); border-bottom: 1px solid var(--k-border); display: flex; align-items: center; justify-content: space-between;';
 
     const title = document.createElement('h2');
     title.style.cssText = 'margin: 0; font-size: var(--text-xl); color: var(--k-t1);';
@@ -1391,7 +1418,8 @@ const KairosSettingsView = (() => {
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'modal-close-btn';
-    closeBtn.style.cssText = 'background: none; border: none; font-size: 24px; color: var(--k-t2); cursor: pointer; padding: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-md); transition: all 200ms;';
+    closeBtn.style.cssText =
+      'background: none; border: none; font-size: 24px; color: var(--k-t2); cursor: pointer; padding: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: var(--r-md); transition: all 200ms;';
     closeBtn.innerHTML = '&times;';
 
     header.appendChild(title);
@@ -1414,7 +1442,8 @@ const KairosSettingsView = (() => {
       svg.setAttribute('stroke', 'currentColor');
       svg.setAttribute('stroke-width', '1.5');
       svg.style.cssText = 'margin-bottom: var(--sp-3); opacity: 0.5;';
-      svg.innerHTML = '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>';
+      svg.innerHTML =
+        '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>';
 
       const msg1 = document.createElement('p');
       msg1.textContent = 'No backups available';
@@ -1433,21 +1462,24 @@ const KairosSettingsView = (() => {
       backupList.className = 'backup-list';
       backupList.style.cssText = 'display: flex; flex-direction: column; gap: var(--sp-3);';
 
-      backups.forEach(b => {
+      backups.forEach((b) => {
         const item = document.createElement('div');
         item.className = 'backup-item';
-        item.style.cssText = 'background: var(--k-bg2); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; align-items: center; justify-content: space-between; transition: all 200ms;';
+        item.style.cssText =
+          'background: var(--k-bg2); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; align-items: center; justify-content: space-between; transition: all 200ms;';
 
         const info = document.createElement('div');
         info.className = 'backup-info';
         info.style.cssText = 'flex: 1;';
 
         const dateDiv = document.createElement('div');
-        dateDiv.style.cssText = 'font-weight: var(--fw-semibold); color: var(--k-t1); margin-bottom: var(--sp-1);';
+        dateDiv.style.cssText =
+          'font-weight: var(--fw-semibold); color: var(--k-t1); margin-bottom: var(--sp-1);';
         dateDiv.textContent = formatDate(b.metadata.timestamp);
 
         const metaDiv = document.createElement('div');
-        metaDiv.style.cssText = 'font-size: var(--text-sm); color: var(--k-t2); display: flex; flex-wrap: wrap; gap: var(--sp-3);';
+        metaDiv.style.cssText =
+          'font-size: var(--text-sm); color: var(--k-t2); display: flex; flex-wrap: wrap; gap: var(--sp-3);';
 
         const typeSpan = document.createElement('span');
         typeSpan.textContent = 'Type: ';
@@ -1472,8 +1504,11 @@ const KairosSettingsView = (() => {
         metaDiv.appendChild(ratioSpan);
 
         const countsDiv = document.createElement('div');
-        countsDiv.style.cssText = 'font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-1);';
-        const totalRecords = b.metadata.record_counts ? Object.values(b.metadata.record_counts).reduce((a, c) => a + c, 0) : 0;
+        countsDiv.style.cssText =
+          'font-size: var(--text-xs); color: var(--k-t3); margin-top: var(--sp-1);';
+        const totalRecords = b.metadata.record_counts
+          ? Object.values(b.metadata.record_counts).reduce((a, c) => a + c, 0)
+          : 0;
         countsDiv.textContent = `${b.metadata.user_count || 0} user(s), ${totalRecords} total records`;
 
         info.appendChild(dateDiv);
@@ -1526,14 +1561,18 @@ const KairosSettingsView = (() => {
     });
 
     // Restore buttons
-    modal.querySelectorAll('.restore-btn').forEach(btn => {
+    modal.querySelectorAll('.restore-btn').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         const path = e.target.dataset.backupPath;
-        if (confirm('Restore from this backup? Current data will be replaced and the app will restart.')) {
+        if (
+          confirm(
+            'Restore from this backup? Current data will be replaced and the app will restart.'
+          )
+        ) {
           try {
             btn.disabled = true;
             btn.textContent = 'Restoring...';
-            
+
             const result = await window.cvgenie.backup.restore(path);
             if (result.success) {
               showToast('Restore successful. Restarting app...', 'success');
@@ -1552,14 +1591,14 @@ const KairosSettingsView = (() => {
     });
 
     // Delete buttons
-    modal.querySelectorAll('.delete-backup-btn').forEach(btn => {
+    modal.querySelectorAll('.delete-backup-btn').forEach((btn) => {
       btn.addEventListener('click', async (e) => {
         const path = e.target.dataset.backupPath;
         if (confirm('Delete this backup? This action cannot be undone.')) {
           try {
             btn.disabled = true;
             btn.textContent = 'Deleting...';
-            
+
             const result = await window.cvgenie.backup.delete(path);
             if (result.success) {
               showToast('Backup deleted', 'success');
@@ -1625,11 +1664,14 @@ const KairosSettingsView = (() => {
     if (type === 'success') {
       svg.innerHTML = '<polyline points="20 6 9 17 4 12"/>';
     } else if (type === 'error') {
-      svg.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>';
+      svg.innerHTML =
+        '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>';
     } else if (type === 'warning') {
-      svg.innerHTML = '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>';
+      svg.innerHTML =
+        '<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>';
     } else {
-      svg.innerHTML = '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>';
+      svg.innerHTML =
+        '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>';
     }
 
     icon.appendChild(svg);

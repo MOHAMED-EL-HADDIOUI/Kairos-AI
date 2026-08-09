@@ -7,7 +7,14 @@ module.exports = [
   // Common rules (applied first, can be overridden)
   {
     rules: {
-      'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
+      // `argsIgnorePattern` does not cover catch bindings — those need
+      // `caughtErrorsIgnorePattern`, because ESLint 9 turned on `caughtErrors:
+      // 'all'` by default. Without it, the deliberate `catch (_error)` idiom
+      // used for genuinely-ignored failures is reported.
+      'no-unused-vars': [
+        'warn',
+        { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' },
+      ],
       'no-console': 'off',
       semi: ['error', 'always'],
       quotes: ['error', 'single', { avoidEscape: true, allowTemplateLiterals: true }],
@@ -30,6 +37,7 @@ module.exports = [
         process: 'readonly',
         console: 'readonly',
         Buffer: 'readonly',
+        URL: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
         setInterval: 'readonly',
@@ -47,6 +55,7 @@ module.exports = [
         require: 'readonly',
         localStorage: 'readonly',
         console: 'readonly',
+        URL: 'readonly',
       },
     },
   },
@@ -147,6 +156,7 @@ module.exports = [
         requestAnimationFrame: 'readonly',
         cancelAnimationFrame: 'readonly',
         performance: 'readonly',
+        getComputedStyle: 'readonly',
       },
     },
     rules: {
@@ -191,6 +201,14 @@ module.exports = [
         atob: 'readonly',
         Uint8Array: 'readonly',
         ArrayBuffer: 'readonly',
+        TextEncoder: 'readonly',
+        TextDecoder: 'readonly',
+        AbortController: 'readonly',
+        URL: 'readonly',
+        Blob: 'readonly',
+        globalThis: 'readonly',
+        process: 'readonly',
+        Buffer: 'readonly',
         localStorage: 'readonly',
         crypto: 'readonly',
         PDFWorker: 'readonly',
@@ -222,7 +240,20 @@ module.exports = [
       },
     },
   },
+  // Ignore list — replaces the deprecated .eslintignore file, which ESLint 10
+  // no longer reads (it only emitted a deprecation warning on every run).
   {
-    ignores: ['node_modules/', 'dist/', 'out/'],
+    ignores: [
+      'node_modules/',
+      'dist/',
+      'out/',
+      'build/',
+      'coverage/',
+      '.kiro/',
+      'src/renderer/lib/vendor/',
+      '**/*.min.js',
+      '**/*.min.mjs',
+      '**/*.bundle.js',
+    ],
   },
 ];

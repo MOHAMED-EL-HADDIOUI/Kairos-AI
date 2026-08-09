@@ -5,12 +5,16 @@
 
 const fs = require('fs');
 const path = require('path');
+const { sanitizeTrustedBasePath } = require('./trusted-path');
 
 class ErrorHandler {
   constructor(app, database) {
     this.app = app;
     this.db = database;
-    this.logDir = path.join(app.getPath('userData'), 'logs');
+    // app.getPath('userData') is a trusted Electron API returning the system
+    // user data path. Validate it before building any filesystem paths.
+    const userDataPath = sanitizeTrustedBasePath(app.getPath('userData'));
+    this.logDir = path.join(userDataPath, 'logs');
     this.maxLogSize = 50 * 1024 * 1024; // 50MB total
     this.maxLogAge = 7 * 24 * 60 * 60 * 1000; // 7 days
     this.isSetup = false;
@@ -60,19 +64,19 @@ class ErrorHandler {
       const errorData = this.buildErrorData(type, error, 'main', additionalContext);
 
       // Log to file (async, non-blocking)
-      this.logErrorToFile(errorData).catch(err => {
+      this.logErrorToFile(errorData).catch((err) => {
         console.error('[ErrorHandler] Failed to log error to file:', err);
       });
 
       // Store in database (async, non-blocking)
-      this.storeErrorInDatabase(errorData).catch(err => {
+      this.storeErrorInDatabase(errorData).catch((err) => {
         console.error('[ErrorHandler] Failed to store error in database:', err);
       });
 
       // For critical errors, attempt recovery
       if (type === 'uncaughtException') {
         // Give time for async operations to complete
-        await new Promise(resolve => setTimeout(resolve, 500));
+        await new Promise((resolve) => setTimeout(resolve, 500));
 
         // Don't exit immediately - let the app try to recover
         console.error('[ErrorHandler] Critical error occurred. App may be unstable.');
@@ -163,8 +167,13 @@ class ErrorHandler {
     }
 
     // Network errors
-    if (code === 'ENOTFOUND' || code === 'ECONNREFUSED' || code === 'ETIMEDOUT' ||
-        message.includes('fetch') || message.includes('network')) {
+    if (
+      code === 'ENOTFOUND' ||
+      code === 'ECONNREFUSED' ||
+      code === 'ETIMEDOUT' ||
+      message.includes('fetch') ||
+      message.includes('network')
+    ) {
       return 'network';
     }
 
@@ -174,8 +183,12 @@ class ErrorHandler {
     }
 
     // File system errors
-    if (code === 'ENOENT' || code === 'EISDIR' ||
-        message.includes('file') || message.includes('directory')) {
+    if (
+      code === 'ENOENT' ||
+      code === 'EISDIR' ||
+      message.includes('file') ||
+      message.includes('directory')
+    ) {
       return 'file_system';
     }
 
@@ -201,15 +214,12 @@ class ErrorHandler {
         logged_at: new Date().toISOString(),
       };
 
-      await fs.promises.appendFile(
-        logFile,
-        JSON.stringify(logEntry) + '\n',
-        'utf-8'
-      );
+      await fs.promises.appendFile(logFile, JSON.stringify(logEntry) + '\n', 'utf-8');
 
       // Cleanup old logs periodically
-      if (Math.random() < 0.1) { // 10% chance on each log
-        this.cleanupOldLogs().catch(err => {
+      if (Math.random() < 0.1) {
+        // 10% chance on each log
+        this.cleanupOldLogs().catch((err) => {
           console.error('[ErrorHandler] Cleanup failed:', err);
         });
       }
@@ -307,7 +317,7 @@ class ErrorHandler {
       // If still over size limit, delete oldest files first
       if (totalSize > this.maxLogSize) {
         const remaining = fileStats
-          .filter(s => s.age <= this.maxLogAge)
+          .filter((s) => s.age <= this.maxLogAge)
           .sort((a, b) => a.mtime - b.mtime); // Oldest first
 
         for (const stat of remaining) {

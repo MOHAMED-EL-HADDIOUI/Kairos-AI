@@ -22,16 +22,16 @@
       try {
         // Check for crash first
         const currentUser = await window.cvgenie.auth.getCurrentUser();
-        
+
         if (currentUser && currentUser.id) {
           await this.checkForCrash(currentUser.id);
-          
+
           // Start auto-save service in main process
           await window.cvgenie.autoSave.start(currentUser.id);
-          
+
           // Start local save timer
           this.start();
-          
+
           console.log('[AutoSaveManager] Initialized for user:', currentUser.username);
         }
       } catch (error) {
@@ -46,7 +46,7 @@
     async checkForCrash(userId) {
       try {
         const result = await window.cvgenie.autoSave.checkCrash(userId);
-        
+
         if (result.crashed && result.recoveryData) {
           console.log('[AutoSaveManager] Crash detected, showing recovery UI');
           this.showRecoveryModal(result);
@@ -116,7 +116,7 @@
     async restoreSession(crashData) {
       try {
         console.log('[AutoSaveManager] Restoring session...');
-        
+
         // If recovery data contains actual state, restore it
         if (crashData.recoveryData && !crashData.recoveryData.checkpoint) {
           // Restore state to store
@@ -126,10 +126,10 @@
 
         // Mark as recovered
         await window.cvgenie.autoSave.markRecovered(crashData.recoveryId);
-        
+
         // Show success message
         this.showToast('Session restored successfully', 'success');
-        
+
         console.log('[AutoSaveManager] Session restored');
       } catch (error) {
         console.error('[AutoSaveManager] Restore failed:', error);
@@ -157,7 +157,7 @@
       if (this.isStarted) return;
 
       this.isStarted = true;
-      
+
       // Save immediately
       this.saveState();
 
@@ -188,7 +188,7 @@
     async saveState() {
       try {
         const state = this.store.getState();
-        
+
         // Create recovery checkpoint
         const recoveryData = {
           timestamp: Date.now(),
@@ -199,9 +199,9 @@
 
         // Send to main process
         await window.cvgenie.autoSave.saveState(recoveryData);
-        
+
         this.lastSaveTime = Date.now();
-        
+
         // Update UI indicator (if it exists)
         this.updateSaveIndicator();
       } catch (error) {
@@ -226,7 +226,7 @@
       if (indicator) {
         indicator.textContent = 'Saved';
         indicator.classList.add('saved');
-        
+
         setTimeout(() => {
           indicator.classList.remove('saved');
         }, 2000);
@@ -241,7 +241,7 @@
       const date = new Date(timestamp);
       const now = new Date();
       const diff = now - date;
-      
+
       if (diff < 60000) {
         return 'Just now';
       } else if (diff < 3600000) {
@@ -271,7 +271,7 @@
           <button class="toast-close" onclick="this.closest('.error-toast').remove()">×</button>
         </div>
       `;
-      
+
       document.body.appendChild(toast);
       setTimeout(() => toast.classList.add('show'), 10);
       setTimeout(() => toast.remove(), 3000);

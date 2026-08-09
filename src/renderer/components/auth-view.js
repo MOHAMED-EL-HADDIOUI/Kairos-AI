@@ -18,7 +18,7 @@ window.AuthView = (function () {
         <div class="auth-view">
           <div class="auth-container">
             <div class="auth-header">
-              <img src="../../../assets/kairos-logo.png" alt="Kairos AI" class="auth-logo" />
+              <img src="assets/kairos-logo.png" alt="Kairos AI" class="auth-logo" />
               <h1>Kairos AI</h1>
               <p class="auth-subtitle">Your AI-Powered Career Operating System</p>
             </div>

@@ -17,6 +17,7 @@ const Store = {
     activeView: 'home',
     activeSidebarSection: null,
     onboardingDismissed: false,
+    currentUser: null, // set by app.js init() from the authenticated session
 
     // ── Collections (loaded from SQLite) ──────────────────────
     jobApplications: [],
@@ -55,7 +56,6 @@ const Store = {
       compactMode: false,
     },
 
-
     // ── Usage Tracking ────────────────────────────────────────
     history: [],
     totalTokens: 0,
@@ -85,7 +85,7 @@ const Store = {
   // ─── INITIALIZATION ───────────────────────────────────────────────────────
   async load() {
     if (this._loadPromise) return this._loadPromise;
-    
+
     this._loadPromise = this._loadFromDatabase();
     await this._loadPromise;
     return this._state;
@@ -135,7 +135,7 @@ const Store = {
         [CURRENT_USER_ID]
       );
       if (jobsResult.success) {
-        this._state.jobApplications = jobsResult.rows.map(row => ({
+        this._state.jobApplications = jobsResult.rows.map((row) => ({
           id: row.id,
           role: row.role,
           company: row.company,
@@ -196,14 +196,13 @@ const Store = {
         this._state.chatConversations = Array.from(conversationsMap.values());
       }
 
-
       // Load prompts
       const promptsResult = await window.cvgenie.dbQuery(
         'SELECT * FROM prompts WHERE user_id = ? ORDER BY created_at DESC',
         [CURRENT_USER_ID]
       );
       if (promptsResult.success) {
-        this._state.prompts = promptsResult.rows.map(row => ({
+        this._state.prompts = promptsResult.rows.map((row) => ({
           id: row.id,
           title: row.title,
           category: row.category,
@@ -219,7 +218,7 @@ const Store = {
         [CURRENT_USER_ID]
       );
       if (agentsResult.success) {
-        this._state.agents = agentsResult.rows.map(row => ({
+        this._state.agents = agentsResult.rows.map((row) => ({
           id: row.id,
           name: row.name,
           category: row.category,
@@ -237,7 +236,7 @@ const Store = {
         [CURRENT_USER_ID]
       );
       if (tasksResult.success) {
-        this._state.tasks = tasksResult.rows.map(row => ({
+        this._state.tasks = tasksResult.rows.map((row) => ({
           id: row.id,
           title: row.title,
           description: row.description,
@@ -255,9 +254,17 @@ const Store = {
             this._state[key] = seed[key] || [];
           }
         };
-        ['models', 'documents', 'knowledgeBase', 'notifications', 
-         'careerContacts', 'careerInterviews', 'projects', 'marketplace'].forEach(seedIfEmpty);
-        
+        [
+          'models',
+          'documents',
+          'knowledgeBase',
+          'notifications',
+          'careerContacts',
+          'careerInterviews',
+          'projects',
+          'marketplace',
+        ].forEach(seedIfEmpty);
+
         if (!this._state.analytics && seed.analytics) {
           this._state.analytics = seed.analytics;
         }
@@ -272,7 +279,6 @@ const Store = {
     }
   },
 
-
   _loadFromLocalStorage() {
     // Fallback to localStorage during migration or if DB unavailable
     try {
@@ -283,7 +289,22 @@ const Store = {
         localStorage.getItem('cvgenie_state_v1');
       if (raw) {
         const parsed = JSON.parse(raw);
-        this._state = { ...this._state, ...parsed };
+        // Mutate in place rather than rebinding. Every other path in this file
+        // assigns to properties of `this._state`, and app.js holds a direct
+        // reference to that object — swapping it here would leave the running
+        // UI pointed at the pre-load copy for the rest of the session.
+        // Sanitize: only merge known top-level state keys to prevent mass assignment
+        const ALLOWED_STATE_KEYS = [
+          'chatConversations', 'jobApplications', 'prompts', 'agents',
+          'documents', 'tasks', 'careerContacts', 'careerInterviews',
+          'settings', 'notifications', 'projects', 'knowledgeBase',
+          'models', 'marketplace', 'budget', 'usage'
+        ];
+        for (const key of ALLOWED_STATE_KEYS) {
+          if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+            this._state[key] = parsed[key];
+          }
+        }
         if (parsed.settings) {
           this._state.settings = { ...this._state.settings, ...parsed.settings };
         }
@@ -354,7 +375,6 @@ const Store = {
   getSettings() {
     return { ...this._state.settings };
   },
-
 
   // ─── USAGE ────────────────────────────────────────────────────────────────
   async addHistory(entry) {
@@ -454,7 +474,6 @@ const Store = {
     }
   },
 
-
   async updateJob(id, partial) {
     const idx = this._state.jobApplications.findIndex((j) => j.id === id);
     if (idx !== -1) {
@@ -469,9 +488,16 @@ const Store = {
               match_score = ?, tags = ?, notes = ?, updated_at = ?
              WHERE id = ?`,
             [
-              job.role, job.company, job.stage, job.salary, job.location,
-              job.matchScore, JSON.stringify(job.tags || []), job.notes,
-              Math.floor(Date.now() / 1000), id
+              job.role,
+              job.company,
+              job.stage,
+              job.salary,
+              job.location,
+              job.matchScore,
+              JSON.stringify(job.tags || []),
+              job.notes,
+              Math.floor(Date.now() / 1000),
+              id,
             ]
           );
         } catch (error) {
@@ -537,17 +563,16 @@ const Store = {
             'INSERT INTO chat_messages (conversation_id, role, content, tokens) VALUES (?, ?, ?, ?)',
             [chatId, message.role, message.content, message.tokens || null]
           );
-          await window.cvgenie.dbRun(
-            'UPDATE chat_conversations SET updated_at = ? WHERE id = ?',
-            [Math.floor(Date.now() / 1000), chatId]
-          );
+          await window.cvgenie.dbRun('UPDATE chat_conversations SET updated_at = ? WHERE id = ?', [
+            Math.floor(Date.now() / 1000),
+            chatId,
+          ]);
         } catch (error) {
           console.error('[Store] Failed to add message:', error);
         }
       }
     }
   },
-
 
   async deleteChatConversation(id) {
     this._state.chatConversations = this._state.chatConversations.filter((c) => c.id !== id);
@@ -573,8 +598,13 @@ const Store = {
           `INSERT INTO prompts (id, user_id, title, category, template, description, tags)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [
-            newP.id, CURRENT_USER_ID, newP.title, newP.category,
-            newP.template, newP.description || null, JSON.stringify(newP.tags)
+            newP.id,
+            CURRENT_USER_ID,
+            newP.title,
+            newP.category,
+            newP.template,
+            newP.description || null,
+            JSON.stringify(newP.tags),
           ]
         );
       } catch (error) {
@@ -614,9 +644,13 @@ const Store = {
             `UPDATE agents SET name = ?, category = ?, description = ?, 
              system_prompt = ?, pinned = ?, history = ? WHERE id = ?`,
             [
-              agent.name, agent.category, agent.description,
-              agent.systemPrompt, agent.pinned ? 1 : 0,
-              JSON.stringify(agent.history || []), id
+              agent.name,
+              agent.category,
+              agent.description,
+              agent.systemPrompt,
+              agent.pinned ? 1 : 0,
+              JSON.stringify(agent.history || []),
+              id,
             ]
           );
         } catch (error) {
@@ -634,10 +668,10 @@ const Store = {
 
       if (window.cvgenie && window.cvgenie.dbRun) {
         try {
-          await window.cvgenie.dbRun(
-            'UPDATE agents SET history = ? WHERE id = ?',
-            [JSON.stringify(agent.history), agentId]
-          );
+          await window.cvgenie.dbRun('UPDATE agents SET history = ? WHERE id = ?', [
+            JSON.stringify(agent.history),
+            agentId,
+          ]);
         } catch (error) {
           console.error('[Store] Failed to add agent message:', error);
         }
@@ -652,17 +686,13 @@ const Store = {
 
       if (window.cvgenie && window.cvgenie.dbRun) {
         try {
-          await window.cvgenie.dbRun(
-            'UPDATE agents SET history = ? WHERE id = ?',
-            ['[]', agentId]
-          );
+          await window.cvgenie.dbRun('UPDATE agents SET history = ? WHERE id = ?', ['[]', agentId]);
         } catch (error) {
           console.error('[Store] Failed to clear agent history:', error);
         }
       }
     }
   },
-
 
   // ─── CAREER CONTACTS ──────────────────────────────────────────────────────
   async addCareerContact(contact) {
@@ -676,9 +706,16 @@ const Store = {
            (id, user_id, name, title, company, email, phone, linkedin, notes, tags)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            c.id, CURRENT_USER_ID, c.name, c.title || null, c.company || null,
-            c.email || null, c.phone || null, c.linkedin || null,
-            c.notes || null, JSON.stringify(c.tags || [])
+            c.id,
+            CURRENT_USER_ID,
+            c.name,
+            c.title || null,
+            c.company || null,
+            c.email || null,
+            c.phone || null,
+            c.linkedin || null,
+            c.notes || null,
+            JSON.stringify(c.tags || []),
           ]
         );
       } catch (error) {
@@ -701,9 +738,15 @@ const Store = {
             `UPDATE career_contacts SET name = ?, title = ?, company = ?, 
              email = ?, phone = ?, linkedin = ?, notes = ?, tags = ? WHERE id = ?`,
             [
-              contact.name, contact.title, contact.company, contact.email,
-              contact.phone, contact.linkedin, contact.notes,
-              JSON.stringify(contact.tags || []), id
+              contact.name,
+              contact.title,
+              contact.company,
+              contact.email,
+              contact.phone,
+              contact.linkedin,
+              contact.notes,
+              JSON.stringify(contact.tags || []),
+              id,
             ]
           );
         } catch (error) {
@@ -737,8 +780,15 @@ const Store = {
            (id, user_id, job_application_id, type, date, time, interviewer, notes, status)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
-            i.id, CURRENT_USER_ID, i.job_application_id || null, i.type,
-            i.date, i.time || null, i.interviewer || null, i.notes || null, i.status
+            i.id,
+            CURRENT_USER_ID,
+            i.job_application_id || null,
+            i.type,
+            i.date,
+            i.time || null,
+            i.interviewer || null,
+            i.notes || null,
+            i.status,
           ]
         );
       } catch (error) {
@@ -761,8 +811,13 @@ const Store = {
             `UPDATE career_interviews SET type = ?, date = ?, time = ?, 
              interviewer = ?, notes = ?, status = ? WHERE id = ?`,
             [
-              interview.type, interview.date, interview.time,
-              interview.interviewer, interview.notes, interview.status, id
+              interview.type,
+              interview.date,
+              interview.time,
+              interview.interviewer,
+              interview.notes,
+              interview.status,
+              id,
             ]
           );
         } catch (error) {
@@ -784,7 +839,6 @@ const Store = {
     }
   },
 
-
   // ─── SALARY BENCHMARKS ────────────────────────────────────────────────────
   async addSalaryBenchmark(benchmark) {
     const b = { id: 'sal-' + Date.now(), year: new Date().getFullYear(), ...benchmark };
@@ -803,8 +857,13 @@ const Store = {
           `INSERT INTO tasks (id, user_id, title, description, priority, due_date, done)
            VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [
-            t.id, CURRENT_USER_ID, t.title, t.description || null,
-            t.priority, t.due || null, t.done ? 1 : 0
+            t.id,
+            CURRENT_USER_ID,
+            t.title,
+            t.description || null,
+            t.priority,
+            t.due || null,
+            t.done ? 1 : 0,
           ]
         );
       } catch (error) {
@@ -822,10 +881,10 @@ const Store = {
 
       if (window.cvgenie && window.cvgenie.dbRun) {
         try {
-          await window.cvgenie.dbRun(
-            'UPDATE tasks SET done = ? WHERE id = ?',
-            [task.done ? 1 : 0, id]
-          );
+          await window.cvgenie.dbRun('UPDATE tasks SET done = ? WHERE id = ?', [
+            task.done ? 1 : 0,
+            id,
+          ]);
         } catch (error) {
           console.error('[Store] Failed to toggle task:', error);
         }
@@ -881,10 +940,9 @@ const Store = {
 
     if (window.cvgenie && window.cvgenie.dbRun) {
       try {
-        await window.cvgenie.dbRun(
-          'UPDATE notifications SET unread = 0 WHERE user_id = ?',
-          [CURRENT_USER_ID]
-        );
+        await window.cvgenie.dbRun('UPDATE notifications SET unread = 0 WHERE user_id = ?', [
+          CURRENT_USER_ID,
+        ]);
       } catch (error) {
         console.error('[Store] Failed to mark notifications read:', error);
       }
@@ -896,10 +954,9 @@ const Store = {
 
     if (window.cvgenie && window.cvgenie.dbRun) {
       try {
-        await window.cvgenie.dbRun(
-          'DELETE FROM notifications WHERE user_id = ?',
-          [CURRENT_USER_ID]
-        );
+        await window.cvgenie.dbRun('DELETE FROM notifications WHERE user_id = ?', [
+          CURRENT_USER_ID,
+        ]);
       } catch (error) {
         console.error('[Store] Failed to clear notifications:', error);
       }
@@ -909,7 +966,6 @@ const Store = {
   getUnreadNotifCount() {
     return this._state.notifications.filter((n) => n.unread).length;
   },
-
 
   // ─── SEARCH INDEX ─────────────────────────────────────────────────────────
   buildSearchIndex() {
@@ -965,6 +1021,25 @@ const Store = {
     return { ...this._state };
   },
 };
+
+// `const Store` above is a script-scoped lexical binding, not a property of the
+// global object. Other <script> tags can reference the bare `Store` identifier,
+// which is why the views work — but `window.Store` stayed undefined, and a
+// surprising amount of code reaches for it that way:
+//
+//   nim-client-wrapper.js   `window.Store?.getCurrentUserId() || 1`
+//   usage-dashboard.js      same
+//   prompt-guard-client.js  `if (!context.userId && window.Store)`
+//   keyboard-navigation.js  `if (jobId && newStage && window.Store)`
+//
+// Every one of those silently took its fallback path: spend and rate limits
+// were booked against user 1 no matter who was signed in, `addUsage` never ran
+// so usage totals never moved, and keyboard drag-and-drop did nothing. The
+// optional chaining meant none of it threw, so it never surfaced as an error.
+// Publishing the same object under both names keeps existing callers working.
+if (typeof window !== 'undefined') {
+  window.Store = Store;
+}
 
 // Export for use in other modules
 if (typeof module !== 'undefined') {

@@ -20,15 +20,36 @@ class HTMLSanitizer {
 
     const defaultConfig = {
       ALLOWED_TAGS: [
-        'b', 'i', 'em', 'strong', 'u', 'code', 'pre',
-        'p', 'br', 'span', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-        'ul', 'ol', 'li', 'a', 'blockquote'
+        'b',
+        'i',
+        'em',
+        'strong',
+        'u',
+        'code',
+        'pre',
+        'p',
+        'br',
+        'span',
+        'div',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'ul',
+        'ol',
+        'li',
+        'a',
+        'blockquote',
       ],
       ALLOWED_ATTR: ['href', 'title', 'class'],
       ALLOW_DATA_ATTR: false,
-      // eslint-disable-next-line no-useless-escape
-      ALLOWED_URI_REGEXP: /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
-      ...options
+      // The hyphen in the positive class is literal (last position); in the
+      // negated class it must stay escaped so it is not parsed as a range.
+      ALLOWED_URI_REGEXP:
+        /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i,
+      ...options,
     };
 
     return DOMPurify.sanitize(dirty, defaultConfig);
@@ -93,9 +114,25 @@ class HTMLSanitizer {
   static sanitizeMarkdown(markdown) {
     return this.sanitize(markdown, {
       ALLOWED_TAGS: [
-        'b', 'i', 'em', 'strong', 'u', 'code', 'pre',
-        'p', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
-        'ul', 'ol', 'li', 'blockquote'
+        'b',
+        'i',
+        'em',
+        'strong',
+        'u',
+        'code',
+        'pre',
+        'p',
+        'br',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'ul',
+        'ol',
+        'li',
+        'blockquote',
       ],
       ALLOWED_ATTR: [],
     });

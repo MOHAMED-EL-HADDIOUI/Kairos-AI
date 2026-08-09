@@ -2,12 +2,23 @@
 // Plugin install/update/uninstall with ratings, categories, screenshots, changelogs.
 // XSS Protection: Plugin metadata is internal/controlled data
 // Last reviewed: 2026-07-26
-/* global Store */
+/* global Store, KairosIcons */
 
 const KairosMarketplaceView = (() => {
   let _activeFilter = 'All';
   let _searchQuery = '';
   const _installed = new Set();
+
+  // XSS Protection: _searchQuery is user-controlled and is interpolated into an
+  // attribute value on re-render, so it must be escaped before insertion.
+  function _escape(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   const CATEGORIES = [
     'All',
@@ -24,7 +35,7 @@ const KairosMarketplaceView = (() => {
       id: 'agent-devexpert',
       title: 'Full-Stack Developer Expert',
       category: 'Agents',
-      icon: '💻',
+      icon: 'cpu',
       author: 'KairosLabs',
       rating: 4.9,
       downloads: '12.4K',
@@ -39,7 +50,7 @@ const KairosMarketplaceView = (() => {
       id: 'agent-productmanager',
       title: 'Product Manager AI',
       category: 'Agents',
-      icon: '📋',
+      icon: 'clipboard',
       author: 'ProductHive',
       rating: 4.8,
       downloads: '8.9K',
@@ -54,7 +65,7 @@ const KairosMarketplaceView = (() => {
       id: 'theme-cyberpunk',
       title: 'Cyberpunk 2077 Theme',
       category: 'Themes',
-      icon: '🌃',
+      icon: 'moon',
       author: 'NeonForge',
       rating: 4.7,
       downloads: '22.1K',
@@ -69,7 +80,7 @@ const KairosMarketplaceView = (() => {
       id: 'theme-nord',
       title: 'Nordic Frost Pro Theme',
       category: 'Themes',
-      icon: '❄️',
+      icon: 'snowflake',
       author: 'ArcticUI',
       rating: 4.9,
       downloads: '18.6K',
@@ -84,7 +95,7 @@ const KairosMarketplaceView = (() => {
       id: 'prompts-faang',
       title: 'FAANG Interview Prompt Pack',
       category: 'Prompt Packs',
-      icon: '🎯',
+      icon: 'target',
       author: 'InterviewPro',
       rating: 4.8,
       downloads: '9.3K',
@@ -99,7 +110,7 @@ const KairosMarketplaceView = (() => {
       id: 'prompts-writing',
       title: 'Professional Writing Accelerator',
       category: 'Prompt Packs',
-      icon: '✍️',
+      icon: 'pen',
       author: 'ProseAI',
       rating: 4.6,
       downloads: '7.1K',
@@ -114,7 +125,7 @@ const KairosMarketplaceView = (() => {
       id: 'template-startup',
       title: 'Startup Business Plan Template',
       category: 'Templates',
-      icon: '🚀',
+      icon: 'rocket',
       author: 'FounderStack',
       rating: 4.7,
       downloads: '5.8K',
@@ -129,7 +140,7 @@ const KairosMarketplaceView = (() => {
       id: 'workflow-apply',
       title: 'Job Application Automation Workflow',
       category: 'Workflows',
-      icon: '⚡',
+      icon: 'zap',
       author: 'CareerFlow',
       rating: 4.8,
       downloads: '11.2K',
@@ -144,7 +155,7 @@ const KairosMarketplaceView = (() => {
       id: 'integration-github',
       title: 'GitHub Repository Connector',
       category: 'Integrations',
-      icon: '🐙',
+      icon: 'github',
       author: 'DevConnect',
       rating: 4.5,
       downloads: '6.7K',
@@ -159,7 +170,7 @@ const KairosMarketplaceView = (() => {
       id: 'integration-notion',
       title: 'Notion Knowledge Importer',
       category: 'Integrations',
-      icon: '📓',
+      icon: 'book',
       author: 'WorkspaceSync',
       rating: 4.6,
       downloads: '4.2K',
@@ -191,7 +202,7 @@ const KairosMarketplaceView = (() => {
         <!-- Header -->
         <div style="background: linear-gradient(135deg, var(--k-s1) 0%, var(--k-s2) 100%); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-5); display: flex; justify-content: space-between; align-items: center;">
           <div>
-            <h2 style="font-size: var(--text-xl); font-weight: var(--fw-black);">🛍️ Kairos Extension Marketplace</h2>
+            <h2 style="font-size: var(--text-xl); font-weight: var(--fw-black);">${KairosIcons.get('shoppingBag', 20)} Kairos Extension Marketplace</h2>
             <p style="font-size: var(--text-sm); color: var(--k-t3); margin-top: 4px;">${ITEMS.length} extensions · plugins · themes · prompt packs</p>
           </div>
           <button style="padding: 8px var(--sp-4); background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-md); color: var(--k-violet-light); font-weight: var(--fw-semi); cursor: pointer;">Submit Extension →</button>
@@ -199,7 +210,7 @@ const KairosMarketplaceView = (() => {
 
         <!-- Search & Filters -->
         <div style="display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap;">
-          <input type="text" id="mkt-search" placeholder="Search extensions…" value="${_searchQuery}" style="flex: 1; min-width: 200px; padding: 8px var(--sp-3); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); color: var(--k-t1);" />
+          <input type="text" id="mkt-search" placeholder="Search extensions…" value="${_escape(_searchQuery)}" style="flex: 1; min-width: 200px; padding: 8px var(--sp-3); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); color: var(--k-t1);" />
           <div style="display: flex; gap: var(--sp-1); flex-wrap: wrap;">
             ${CATEGORIES.map(
               (cat) => `
@@ -217,7 +228,7 @@ const KairosMarketplaceView = (() => {
             featured.length > 0
               ? `
             <div>
-              <h3 style="font-size: var(--text-sm); font-weight: var(--fw-bold); color: var(--k-gold); margin-bottom: var(--sp-3);">⭐ Featured Extensions</h3>
+              <h3 style="font-size: var(--text-sm); font-weight: var(--fw-bold); color: var(--k-gold); margin-bottom: var(--sp-3);">${KairosIcons.get('star', 13)} Featured Extensions</h3>
               <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--sp-3);">
                 ${featured.map((item) => renderCard(item, true)).join('')}
               </div>
@@ -243,7 +254,7 @@ const KairosMarketplaceView = (() => {
             displayed.length === 0
               ? `
             <div style="text-align: center; padding: var(--sp-10); color: var(--k-t3);">
-              <div style="font-size: 48px;">🔍</div>
+              <div style="margin-bottom: var(--sp-3);">${KairosIcons.get('search', 48)}</div>
               <div style="margin-top: var(--sp-3);">No extensions found. Try adjusting your search.</div>
             </div>
           `
@@ -262,7 +273,7 @@ const KairosMarketplaceView = (() => {
       <div style="background: var(--k-s1); border: 1px solid ${isFeatured ? 'var(--k-gold)' : 'var(--k-border)'}; border-radius: var(--r-md); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); transition: transform 0.15s ease;" class="mkt-card">
         <div style="display: flex; justify-content: space-between; align-items: flex-start;">
           <div style="display: flex; align-items: center; gap: var(--sp-2);">
-            <div style="font-size: 28px;">${item.icon}</div>
+            <div class="mkt-card-icon">${KairosIcons.get(item.icon, 28)}</div>
             <div>
               <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1);">${item.title}</div>
               <div style="font-size: 10px; color: var(--k-t3);">by ${item.author} · ${item.version}</div>
@@ -279,7 +290,7 @@ const KairosMarketplaceView = (() => {
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto;">
           <div style="display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-xs); color: var(--k-t3);">
-            <span style="color: var(--k-gold);">★ ${item.rating}</span>
+            <span style="color: var(--k-gold);">${KairosIcons.get('star', 12)} ${item.rating}</span>
             <span>· ${item.downloads} installs</span>
           </div>
           <div style="display: flex; gap: var(--sp-1);">
@@ -320,7 +331,7 @@ const KairosMarketplaceView = (() => {
         const item = ITEMS.find((i) => i.id === id);
         if (!item) return;
         _installed.add(id);
-        showToast(`✓ ${item.title} installed successfully!`, 'success');
+        showToast(`${item.title} installed successfully!`, 'success');
         render(container);
       });
     });

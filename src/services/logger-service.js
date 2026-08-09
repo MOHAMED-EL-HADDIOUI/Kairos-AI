@@ -23,7 +23,8 @@ const KairosLoggerService = (() => {
     log(level, channel, msg, details) {
       const formatted = formatLog(level, channel, msg, details);
       if (typeof console !== 'undefined') {
-        const fn = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
+        const fn =
+          level === 'error' ? console.error : level === 'warn' ? console.warn : console.log;
         fn(`[${channel}] ${msg}`, details || '');
       }
 

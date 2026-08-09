@@ -41,7 +41,13 @@ const KairosMigrationService = (() => {
                     for (const msg of chat.messages) {
                       await window.KairosDatabase.query(
                         'INSERT OR IGNORE INTO conversation_messages (id, conversation_id, role, content, tokens) VALUES (?, ?, ?, ?, ?)',
-                        ['msg_' + Date.now() + Math.random().toString(36).substring(2, 6), chat.id, msg.role, msg.content, msg.tokens || 0]
+                        [
+                          'msg_' + Date.now() + Math.random().toString(36).substring(2, 6),
+                          chat.id,
+                          msg.role,
+                          msg.content,
+                          msg.tokens || 0,
+                        ]
                       );
                     }
                   }
@@ -53,7 +59,16 @@ const KairosMigrationService = (() => {
                 for (const job of legacyState.jobApplications) {
                   await window.KairosDatabase.query(
                     'INSERT OR IGNORE INTO job_applications (id, company, role, location, salary, stage, match_score, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-                    [job.id, job.company, job.role, job.location || 'Remote', job.salary || '', job.stage || 'applied', job.matchScore || 85, job.notes || '']
+                    [
+                      job.id,
+                      job.company,
+                      job.role,
+                      job.location || 'Remote',
+                      job.salary || '',
+                      job.stage || 'applied',
+                      job.matchScore || 85,
+                      job.notes || '',
+                    ]
                   );
                 }
               }

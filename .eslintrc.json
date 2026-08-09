@@ -1,0 +1,84 @@
+{
+  "env": {
+    "browser": true,
+    "es2022": true,
+    "node": true
+  },
+  "extends": [
+    "eslint:recommended",
+    "prettier"
+  ],
+  "parserOptions": {
+    "ecmaVersion": "latest",
+    "sourceType": "module"
+  },
+  "globals": {
+    "Store": "readonly",
+    "HTMLSanitizer": "readonly",
+    "KairosI18nEngine": "readonly",
+    "ThemeEngine": "readonly",
+    "AIProviderEngine": "readonly",
+    "RAGEngine": "readonly",
+    "CVParser": "readonly",
+    "NIMClient": "readonly",
+    "pdfjsLib": "readonly",
+    "getComputedStyle": "readonly",
+    "URL": "readonly",
+    "fetch": "readonly",
+    "AbortController": "readonly",
+    "TextDecoder": "readonly",
+    "crypto": "readonly",
+    "Blob": "readonly"
+  },
+  "rules": {
+    "no-console": ["warn", { "allow": ["warn", "error"] }],
+    "no-unused-vars": ["error", {
+      "argsIgnorePattern": "^_",
+      "varsIgnorePattern": "^_"
+    }],
+    "no-undef": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "eqeqeq": ["error", "always"],
+    "curly": ["error", "all"],
+    "no-eval": "error",
+    "no-implied-eval": "error",
+    "no-new-func": "error",
+    "no-useless-escape": "warn",
+    "no-prototype-builtins": "off",
+    "require-atomic-updates": "warn"
+  },
+  "overrides": [
+    {
+      "files": ["tests/**/*.js", "**/*.test.js", "**/*.spec.js"],
+      "env": {
+        "node": true
+      },
+      "globals": {
+        "describe": "readonly",
+        "it": "readonly",
+        "expect": "readonly",
+        "beforeEach": "readonly",
+        "afterEach": "readonly",
+        "vi": "readonly"
+      },
+      "rules": {
+        "no-console": "off"
+      }
+    },
+    {
+      "files": ["src/main/**/*.js"],
+      "env": {
+        "node": true,
+        "browser": false
+      }
+    },
+    {
+      "files": ["src/renderer/**/*.js"],
+      "env": {
+        "browser": true,
+        "node": false
+      }
+    }
+  ]
+}

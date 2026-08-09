@@ -27,13 +27,13 @@ class AutoSaveService {
     console.log(`[AutoSave] Started for user ${userId} (interval: ${this.interval}ms)`);
 
     // Save immediately on start
-    this.saveRecoveryState().catch(err => {
+    this.saveRecoveryState().catch((err) => {
       console.error('[AutoSave] Initial save failed:', err);
     });
 
     // Then save periodically
     this.timer = setInterval(() => {
-      this.saveRecoveryState().catch(err => {
+      this.saveRecoveryState().catch((err) => {
         console.error('[AutoSave] Periodic save failed:', err);
       });
     }, this.interval);
@@ -75,11 +75,7 @@ class AutoSaveService {
         VALUES (?, ?, ?)
       `;
 
-      const params = [
-        this.currentUserId,
-        JSON.stringify(recoveryData),
-        Date.now(),
-      ];
+      const params = [this.currentUserId, JSON.stringify(recoveryData), Date.now()];
 
       const result = await this.db.run(sql, params);
 
@@ -235,7 +231,7 @@ class AutoSaveService {
       const result = await this.db.query(sql, [userId]);
 
       if (result.success) {
-        return result.rows.map(row => ({
+        return result.rows.map((row) => ({
           ...row,
           recovery_data: JSON.parse(row.recovery_data),
         }));

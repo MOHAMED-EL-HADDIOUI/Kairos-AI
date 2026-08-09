@@ -11,29 +11,31 @@ class CostEstimator {
     this.pricing = {
       'nvidia-nim': {
         'meta/llama-3.1-70b-instruct': {
-          input: 0.002,  // $0.002 per 1K input tokens
-          output: 0.008  // $0.008 per 1K output tokens
+          input: 0.002, // $0.002 per 1K input tokens
+          output: 0.008, // $0.008 per 1K output tokens
         },
         'meta/llama-3.1-8b-instruct': {
           input: 0.0005,
-          output: 0.002
-        }
+          output: 0.002,
+        },
       },
       ollama: {
         // Local models are free
         input: 0,
-        output: 0
-      }
+        output: 0,
+      },
     };
 
     // Operation estimates (tokens)
     this.operationEstimates = {
-      chat: { input: 500, output: 1000 },           // ~$0.009
-      cvGeneration: { input: 2000, output: 3000 },   // ~$0.028
-      coverLetter: { input: 1500, output: 2000 },    // ~$0.019
-      jobMatch: { input: 1000, output: 500 },        // ~$0.006
-      documentParse: { input: 3000, output: 500 },   // ~$0.010
-      agentChat: { input: 1000, output: 1500 }       // ~$0.014
+      chat: { input: 500, output: 1000 }, // ~$0.009
+      cvGeneration: { input: 2000, output: 3000 }, // ~$0.028
+      coverLetter: { input: 1500, output: 2000 }, // ~$0.019
+      jobMatch: { input: 1000, output: 500 }, // ~$0.006
+      documentParse: { input: 3000, output: 500 }, // ~$0.010
+      documentStudio: { input: 1000, output: 2500 }, // ~$0.021
+      portfolioCase: { input: 1200, output: 2000 }, // ~$0.018
+      agentChat: { input: 1000, output: 1500 }, // ~$0.014
     };
   }
 
@@ -55,9 +57,7 @@ class CostEstimator {
       const opEstimate = this.operationEstimates[operation] || this.operationEstimates.chat;
 
       // If input size provided, estimate input tokens (rough: 4 chars = 1 token)
-      const inputTokens = options.inputSize 
-        ? Math.ceil(options.inputSize / 4)
-        : opEstimate.input;
+      const inputTokens = options.inputSize ? Math.ceil(options.inputSize / 4) : opEstimate.input;
 
       const outputTokens = opEstimate.output;
 
@@ -79,7 +79,7 @@ class CostEstimator {
         estimatedInputCost: this.round(inputCost),
         estimatedOutputCost: this.round(outputCost),
         estimatedCost: this.round(totalCost),
-        currency: 'USD'
+        currency: 'USD',
       };
     } catch (error) {
       console.error('[CostEstimator] Estimation error:', error);
@@ -87,7 +87,7 @@ class CostEstimator {
       return {
         operation,
         estimatedCost: 0.01,
-        error: error.message
+        error: error.message,
       };
     }
   }
@@ -117,7 +117,7 @@ class CostEstimator {
         inputCost: this.round(inputCost),
         outputCost: this.round(outputCost),
         totalCost: this.round(totalCost),
-        currency: 'USD'
+        currency: 'USD',
       };
     } catch (error) {
       console.error('[CostEstimator] Calculation error:', error);
@@ -125,7 +125,7 @@ class CostEstimator {
         inputTokens,
         outputTokens,
         totalCost: 0,
-        error: error.message
+        error: error.message,
       };
     }
   }
@@ -140,25 +140,28 @@ class CostEstimator {
    */
   async recordCost(userId, operation, estimate, actual = null) {
     try {
-      await this.db.run(`
+      await this.db.run(
+        `
         INSERT INTO cost_tracking (
           user_id, operation, 
           estimated_cost, actual_cost,
           input_tokens, output_tokens, total_tokens,
           provider, model, timestamp
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `, [
-        userId,
-        operation,
-        estimate.estimatedCost,
-        actual?.totalCost || estimate.estimatedCost,
-        actual?.inputTokens || estimate.estimatedInputTokens,
-        actual?.outputTokens || estimate.estimatedOutputTokens,
-        actual?.totalTokens || estimate.estimatedTotalTokens,
-        estimate.provider || 'nvidia-nim',
-        estimate.model || 'meta/llama-3.1-70b-instruct',
-        Date.now()
-      ]);
+      `,
+        [
+          userId,
+          operation,
+          estimate.estimatedCost,
+          actual?.totalCost || estimate.estimatedCost,
+          actual?.inputTokens || estimate.estimatedInputTokens,
+          actual?.outputTokens || estimate.estimatedOutputTokens,
+          actual?.totalTokens || estimate.estimatedTotalTokens,
+          estimate.provider || 'nvidia-nim',
+          estimate.model || 'meta/llama-3.1-70b-instruct',
+          Date.now(),
+        ]
+      );
 
       return { success: true };
     } catch (error) {
@@ -179,7 +182,8 @@ class CostEstimator {
       const dayMs = 24 * 60 * 60 * 1000;
 
       // Get total spending
-      const totalResult = await this.db.query(`
+      const totalResult = await this.db.query(
+        `
         SELECT 
           SUM(actual_cost) as total,
           SUM(input_tokens) as totalInputTokens,
@@ -187,39 +191,48 @@ class CostEstimator {
           COUNT(*) as requestCount
         FROM cost_tracking
         WHERE user_id = ?
-      `, [userId]);
+      `,
+        [userId]
+      );
 
       const total = totalResult.rows[0] || {
         total: 0,
         totalInputTokens: 0,
         totalOutputTokens: 0,
-        requestCount: 0
+        requestCount: 0,
       };
 
       // Get today's spending
-      const todayResult = await this.db.query(`
+      const todayResult = await this.db.query(
+        `
         SELECT 
           SUM(actual_cost) as total,
           COUNT(*) as requestCount
         FROM cost_tracking
         WHERE user_id = ? AND timestamp > ?
-      `, [userId, now - dayMs]);
+      `,
+        [userId, now - dayMs]
+      );
 
       const today = todayResult.rows[0] || { total: 0, requestCount: 0 };
 
       // Get this month's spending
-      const monthResult = await this.db.query(`
+      const monthResult = await this.db.query(
+        `
         SELECT 
           SUM(actual_cost) as total,
           COUNT(*) as requestCount
         FROM cost_tracking
         WHERE user_id = ? AND timestamp > ?
-      `, [userId, now - (30 * dayMs)]);
+      `,
+        [userId, now - 30 * dayMs]
+      );
 
       const month = monthResult.rows[0] || { total: 0, requestCount: 0 };
 
       // Get spending by operation
-      const byOperationResult = await this.db.query(`
+      const byOperationResult = await this.db.query(
+        `
         SELECT 
           operation,
           COUNT(*) as count,
@@ -229,12 +242,15 @@ class CostEstimator {
         WHERE user_id = ?
         GROUP BY operation
         ORDER BY cost DESC
-      `, [userId]);
+      `,
+        [userId]
+      );
 
       const byOperation = byOperationResult.rows || [];
 
       // Get most expensive requests
-      const topCostsResult = await this.db.query(`
+      const topCostsResult = await this.db.query(
+        `
         SELECT 
           operation,
           actual_cost as cost,
@@ -245,7 +261,9 @@ class CostEstimator {
         WHERE user_id = ?
         ORDER BY actual_cost DESC
         LIMIT 10
-      `, [userId]);
+      `,
+        [userId]
+      );
 
       const topCosts = topCostsResult.rows || [];
 
@@ -254,18 +272,18 @@ class CostEstimator {
           spent: this.round(total.total || 0),
           requests: total.requestCount || 0,
           inputTokens: total.totalInputTokens || 0,
-          outputTokens: total.totalOutputTokens || 0
+          outputTokens: total.totalOutputTokens || 0,
         },
         today: {
           spent: this.round(today.total || 0),
-          requests: today.requestCount || 0
+          requests: today.requestCount || 0,
         },
         month: {
           spent: this.round(month.total || 0),
-          requests: month.requestCount || 0
+          requests: month.requestCount || 0,
         },
         byOperation,
-        topCosts
+        topCosts,
       };
     } catch (error) {
       console.error('[CostEstimator] Error getting spending stats:', error);
@@ -274,7 +292,7 @@ class CostEstimator {
         today: { spent: 0, requests: 0 },
         month: { spent: 0, requests: 0 },
         byOperation: [],
-        topCosts: []
+        topCosts: [],
       };
     }
   }
@@ -324,7 +342,7 @@ class CostEstimator {
 
     this.pricing[provider][model] = {
       input: pricing.input,
-      output: pricing.output
+      output: pricing.output,
     };
 
     console.log(`[CostEstimator] Updated pricing for ${provider}/${model}`);

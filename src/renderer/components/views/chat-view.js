@@ -3,6 +3,10 @@
 window.KairosChatView = {
   activeChatId: null,
   _isStreaming: false,
+  // Bumped whenever an in-flight exchange is invalidated (currently: Clear
+  // History). _handleSend compares the value it captured before awaiting and
+  // drops the reply if it no longer matches.
+  _streamGeneration: 0,
   _onNavigate: null,
   _container: null,
 
@@ -59,7 +63,12 @@ window.KairosChatView = {
               </div>
             </div>
             <div class="chat-header-actions">
-              <button class="btn btn-secondary btn-sm" id="btn-clear-chat">Clear History</button>
+              <!-- Clearing a thread is destructive and irreversible, but was
+                   styled identically to the neutral action beside it. It now
+                   reads as destructive and offers an undo (see _bindEvents) —
+                   preferred over a confirm dialog, which taxes every use to
+                   guard the rare mistake. -->
+              <button class="btn btn-danger btn-sm" id="btn-clear-chat">Clear history</button>
               <button class="btn btn-ghost btn-sm" id="btn-chat-settings">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                 Model Settings
@@ -72,10 +81,24 @@ window.KairosChatView = {
           </div>
 
           <div class="chat-input-area">
+            <!-- Emoji were being used as interface icons here (🎯 📝 ⭐). They
+                 render differently on every platform, are announced literally by
+                 screen readers ("direct hit"), and cannot inherit the text
+                 colour of the control they sit in. Replaced with stroke icons
+                 from the same set as the rest of the app. -->
             <div class="chat-quick-tags">
-              <button class="tag-btn" data-prompt="Analyze ATS compatibility for my resume">🎯 Analyze ATS Score</button>
-              <button class="tag-btn" data-prompt="Refine executive summary for software architecture">📝 Refine Executive Summary</button>
-              <button class="tag-btn" data-prompt="Generate 5 STAR bullet points for leadership impact">⭐ STAR Action Verbs</button>
+              <button class="tag-btn" data-prompt="Analyze ATS compatibility for my resume">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                Analyze ATS score
+              </button>
+              <button class="tag-btn" data-prompt="Refine executive summary for software architecture">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+                Refine summary
+              </button>
+              <button class="tag-btn" data-prompt="Generate 5 STAR bullet points for leadership impact">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                STAR bullet points
+              </button>
             </div>
             <div class="chat-input-box">
               <textarea id="chat-input-field" class="chat-textarea" placeholder="Ask Kairos AI anything about resumes, job descriptions, interview prep…" rows="2"></textarea>
@@ -128,7 +151,14 @@ window.KairosChatView = {
 
   _renderThreadList(chats) {
     if (!chats.length) {
-      return '<div class="chat-empty-threads">No conversations yet.<br>Click <strong>New Chat Thread</strong> to start.</div>';
+      // Points at the control that resolves it rather than describing it in
+      // prose the user then has to go and find.
+      return `
+        <div class="chat-empty-threads">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>No conversations yet</span>
+          <button class="btn btn-secondary btn-sm" data-new-chat>Start one</button>
+        </div>`;
     }
     return chats
       .slice()
@@ -191,6 +221,7 @@ window.KairosChatView = {
 
       bubble.appendChild(sender);
       bubble.appendChild(content);
+      this._decorateError(bubble, msg);
 
       if (msg.tokens) {
         const footer = document.createElement('div');
@@ -205,6 +236,95 @@ window.KairosChatView = {
     });
 
     return container.innerHTML;
+  },
+
+  /**
+   * Turns a failed turn into a recognisable error state with a way out.
+   *
+   * Shared by both bubble-building paths (`_renderMessages`, which serialises
+   * to innerHTML, and `_appendMessage`, which builds live nodes) so the two
+   * cannot drift. Because one path loses listeners on serialisation, the
+   * recovery button carries its intent in data attributes and is handled by a
+   * single delegated listener on the transcript.
+   */
+  _decorateError(bubble, msg) {
+    const error = msg?.error;
+    if (!error) return;
+
+    bubble.classList.add('chat-bubble-error');
+    // Announced as an alert rather than silently styled red: a colour change
+    // alone is invisible to a screen reader and to anyone who cannot
+    // distinguish it.
+    bubble.setAttribute('role', 'alert');
+
+    const sender = bubble.querySelector('.chat-bubble-sender');
+    if (sender) {
+      sender.textContent = '';
+      const icon = document.createElement('span');
+      icon.className = 'chat-error-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      HTMLSanitizer.setHTML(
+        icon,
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12.01" y2="16.5"/></svg>'
+      );
+      const label = document.createElement('span');
+      label.textContent = error.title || 'Something went wrong';
+      sender.append(icon, label);
+    }
+
+    if (!error.action) return;
+
+    const actions = document.createElement('div');
+    actions.className = 'chat-error-actions';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chat-error-action';
+    btn.textContent = error.actionLabel || 'Fix this';
+    btn.dataset.chatRecovery = error.action;
+    if (error.retryPrompt) btn.dataset.retryPrompt = error.retryPrompt;
+
+    actions.appendChild(btn);
+    bubble.appendChild(actions);
+  },
+
+  /**
+   * Transient "History cleared — Undo" affordance.
+   *
+   * Deliberately not focus-stealing and announced politely: it is a
+   * confirmation, not an interruption. Auto-dismisses at 6s, slightly longer
+   * than the usual 3–5s because the action it reverses is destructive and the
+   * user may need a moment to notice what happened.
+   */
+  _showUndoToast(container, onUndo) {
+    container.querySelector('#chat-undo-toast')?.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'chat-undo-toast';
+    toast.className = 'chat-undo-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+
+    const label = document.createElement('span');
+    label.textContent = 'History cleared';
+
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'chat-undo-btn';
+    undoBtn.textContent = 'Undo';
+
+    toast.append(label, undoBtn);
+    container.appendChild(toast);
+
+    const dismiss = () => {
+      clearTimeout(timer);
+      toast.remove();
+    };
+    const timer = setTimeout(dismiss, 6000);
+    undoBtn.addEventListener('click', () => {
+      dismiss();
+      onUndo();
+    });
   },
 
   _typingIndicatorHtml() {
@@ -227,20 +347,51 @@ window.KairosChatView = {
   _bindEvents(container, state, onNavigate) {
     this._bindThreadItems(container, state);
 
-    container.querySelector('#btn-new-chat')?.addEventListener('click', () => {
+    // Store.addChatConversation is async — it writes the row over IPC. Without
+    // the await this read `Promise.id`, so activeChatId became undefined and
+    // _handleSend's `if (!text || !this.activeChatId) return` swallowed every
+    // message silently. On a fresh profile that is the whole chat feature: the
+    // first render has no conversations to fall back to, so "New Chat Thread"
+    // was the only way in and it left the composer permanently inert.
+    const startNewChat = async () => {
       const chats = Store._state.chatConversations || [];
-      const newChat = Store.addChatConversation('New Conversation ' + (chats.length + 1));
+      const newChat = await Store.addChatConversation('New Conversation ' + (chats.length + 1));
       this.activeChatId = newChat.id;
       this._refreshSidebar(container, Store._state);
       this._switchToChat(container, Store._state);
+    };
+    container.querySelector('#btn-new-chat')?.addEventListener('click', startNewChat);
+    // The empty thread list carries its own copy of this action; it is rendered
+    // and re-rendered by _refreshSidebar, so bind by delegation rather than
+    // re-binding a node that may not exist yet.
+    container.addEventListener('click', (e) => {
+      if (e.target.closest('[data-new-chat]')) startNewChat();
     });
 
     container.querySelector('#chat-search')?.addEventListener('input', (e) => {
       const q = e.target.value.toLowerCase();
+      let visible = 0;
       container.querySelectorAll('.chat-thread-item').forEach((el) => {
         const title = el.querySelector('.chat-thread-title')?.textContent.toLowerCase() || '';
-        el.style.display = title.includes(q) ? '' : 'none';
+        const match = title.includes(q);
+        if (match) visible++;
+        el.style.display = match ? '' : 'none';
       });
+
+      // Filtering everything out used to leave a blank panel with no
+      // explanation — indistinguishable from "your conversations are gone".
+      const list = container.querySelector('#chat-threads-list');
+      let noResults = list?.querySelector('.chat-no-results');
+      if (list && q && visible === 0) {
+        if (!noResults) {
+          noResults = document.createElement('div');
+          noResults.className = 'chat-no-results';
+          list.appendChild(noResults);
+        }
+        noResults.textContent = `No conversations match “${e.target.value}”`;
+      } else {
+        noResults?.remove();
+      }
     });
 
     const inputField = container.querySelector('#chat-input-field');
@@ -270,16 +421,66 @@ window.KairosChatView = {
     });
 
     container.querySelector('#btn-clear-chat')?.addEventListener('click', () => {
+      // Abandon any reply that is still in flight and take the typing indicator
+      // down first. _refreshMessages refuses to repaint while that indicator is
+      // on screen, so clearing mid-stream used to do nothing visible and then
+      // let the late answer append itself — leaving the transcript showing
+      // messages the store no longer had.
+      this._streamGeneration++;
+      container.querySelector('#chat-typing-indicator')?.remove();
+
       const chat = Store._state.chatConversations?.find((c) => c.id === this.activeChatId);
       if (chat) {
+        // Keep the transcript so the action can be taken back. Clearing was
+        // irreversible and unconfirmed: one stray click destroyed a thread with
+        // no way back. An undo is better than a confirm here — it costs the
+        // careful user nothing and still rescues the careless one.
+        const previous = chat.messages;
+        const clearedId = chat.id;
         chat.messages = [];
         Store.save();
+        this._showUndoToast(container, () => {
+          const target = Store._state.chatConversations?.find((c) => c.id === clearedId);
+          if (!target) return;
+          target.messages = previous;
+          Store.save();
+          this._refreshMessages(container, Store._state);
+          this._refreshSidebar(container, Store._state);
+        });
       }
       this._refreshMessages(container, Store._state);
       this._refreshSidebar(container, Store._state);
     });
 
-    container.querySelector('#btn-chat-settings')?.addEventListener('click', () => onNavigate('settings'));
+    container
+      .querySelector('#btn-chat-settings')
+      ?.addEventListener('click', () => onNavigate('settings'));
+
+    // Recovery actions on failed turns. Delegated from the transcript because
+    // `_renderMessages` rebuilds it from an HTML string, which would discard
+    // any listener bound to the button directly.
+    container.querySelector('#chat-messages-body')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-chat-recovery]');
+      if (!btn) return;
+
+      const action = btn.dataset.chatRecovery;
+      if (action === 'settings') {
+        onNavigate('settings');
+        return;
+      }
+      if (action === 'retry') {
+        const input = container.querySelector('#chat-input-field');
+        const prompt = btn.dataset.retryPrompt || '';
+        if (input && prompt) {
+          // The prompt is put back in the box rather than fired straight off:
+          // the previous attempt failed, and the user may want to change it
+          // before spending another request.
+          input.value = prompt;
+          input.focus();
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+    });
   },
 
   _bindThreadItems(container, state) {
@@ -368,16 +569,31 @@ window.KairosChatView = {
     const text = inputField?.value.trim();
     if (!text || !this.activeChatId) return;
 
+    // Pin the thread for the whole exchange. Everything below the `await` used
+    // to read `this.activeChatId` again, which is a *live* field — switching
+    // threads (or clicking "New Chat") while a reply was in flight filed the
+    // answer under whichever conversation happened to be open when the request
+    // resolved, and painted its bubble into that transcript too. The question
+    // stayed in thread A, the answer landed in thread B, in the database as
+    // well as on screen.
+    const chatId = this.activeChatId;
+    const generation = ++this._streamGeneration;
+
     inputField.value = '';
     inputField.style.height = 'auto';
     this._isStreaming = true;
     if (sendBtn) {
+      // A dimmed button reads as "unavailable", not as "working" — the user
+      // could not tell whether the send had registered. .is-loading swaps the
+      // label for an in-place spinner without changing the button's width, so
+      // the control communicates progress and the layout stays still.
       sendBtn.disabled = true;
-      sendBtn.style.opacity = '0.5';
+      sendBtn.classList.add('is-loading');
+      sendBtn.setAttribute('aria-busy', 'true');
     }
 
     // Persist + append user bubble immediately
-    Store.addChatMessage(this.activeChatId, { role: 'user', content: text });
+    Store.addChatMessage(chatId, { role: 'user', content: text });
     this._appendMessage(container, { role: 'user', content: text });
 
     // Typing indicator
@@ -392,6 +608,7 @@ window.KairosChatView = {
     let responseContent;
     let tokens = 0;
     let actualCost = 0;
+    let error = null;
     try {
       const settings = Store.get('settings');
       if (settings?.apiKey) {
@@ -411,37 +628,59 @@ window.KairosChatView = {
       }
     } catch (e) {
       console.warn('Chat AI error:', e);
-      
-      // Handle user cancellation
-      if (e.message === 'Operation cancelled by user') {
-        responseContent = '✋ Operation cancelled.';
-      } 
-      // Handle rate limit errors
-      else if (e.message.includes('Rate limit')) {
-        responseContent = '⏱️ Rate limit reached. Please wait a few minutes and try again.';
-      }
-      // Handle budget errors
-      else if (e.message.includes('Budget')) {
-        responseContent = '💰 Budget limit reached. Please adjust your budget limits in Settings.';
-      }
-      // Other errors
-      else {
-        responseContent = '⚠️ An error occurred. Please check your API key in Settings.';
+
+      // Failures used to arrive as an emoji-prefixed line of assistant prose
+      // ("⚠️ An error occurred…"), styled exactly like a successful answer.
+      // Two problems: the user had to read the sentence to notice anything
+      // had gone wrong, and the suggested fix ("check your API key in
+      // Settings") was a instruction to go and find a screen, not a way to
+      // get there. Errors are now typed — they render as an error bubble and
+      // carry the action that resolves them.
+      const message = String(e?.message || '');
+      if (message === 'Operation cancelled by user') {
+        error = { title: 'Cancelled', action: 'retry', actionLabel: 'Send again' };
+        responseContent = 'You stopped this generation before it finished.';
+      } else if (message.includes('Rate limit')) {
+        error = { title: 'Rate limited', action: 'retry', actionLabel: 'Try again' };
+        responseContent =
+          'The provider is throttling requests. Waiting a minute before retrying usually clears it.';
+      } else if (message.includes('Budget')) {
+        error = { title: 'Budget reached', action: 'settings', actionLabel: 'Adjust budget' };
+        responseContent =
+          'This request would exceed the spending limit you set. Raise the limit to continue.';
+      } else {
+        error = { title: 'Generation failed', action: 'settings', actionLabel: 'Open settings' };
+        responseContent = message
+          ? `The provider rejected the request: ${message}`
+          : 'The provider could not be reached. Check your API key and connection.';
       }
     }
 
     // Remove typing indicator, append real answer
     container.querySelector('#chat-typing-indicator')?.remove();
-    Store.addChatMessage(this.activeChatId, {
-      role: 'assistant',
-      content: responseContent,
-      tokens,
-    });
-    this._appendMessage(container, {
-      role: 'assistant',
-      content: responseContent,
-      tokens,
-    });
+
+    // The user cleared this thread while the reply was in flight — they asked
+    // for an empty transcript, so the answer is dropped rather than reinstated
+    // behind their back. The cost below is still recorded: it was spent.
+    if (generation === this._streamGeneration) {
+      // `error` is persisted with the message: reopening the thread tomorrow
+      // should still show that this turn failed, and still offer the way out.
+      // `retryPrompt` is the text that produced the failure, so "Send again"
+      // does not depend on the input box still holding it.
+      const assistantMsg = {
+        role: 'assistant',
+        content: responseContent,
+        tokens,
+        ...(error ? { error: { ...error, retryPrompt: text } } : {}),
+      };
+      Store.addChatMessage(chatId, assistantMsg);
+      // Only paint into the transcript if it is still the one that asked. When
+      // the user has moved on, the message is already persisted against
+      // `chatId` and will be there when they switch back.
+      if (this.activeChatId === chatId) {
+        this._appendMessage(container, assistantMsg);
+      }
+    }
 
     // Track cost if available
     if (actualCost > 0) {
@@ -451,7 +690,8 @@ window.KairosChatView = {
     this._isStreaming = false;
     if (sendBtn) {
       sendBtn.disabled = false;
-      sendBtn.style.opacity = '';
+      sendBtn.classList.remove('is-loading');
+      sendBtn.removeAttribute('aria-busy');
     }
     this._scrollToBottom(container);
     this._refreshSidebar(container, Store._state);
@@ -495,6 +735,7 @@ window.KairosChatView = {
     // Assemble bubble
     bubble.appendChild(sender);
     bubble.appendChild(content);
+    this._decorateError(bubble, msg);
 
     // Add footer if tokens present
     if (msg.tokens) {
@@ -521,7 +762,10 @@ window.KairosChatView = {
 
   _scrollToBottom(container) {
     const body = container.querySelector('#chat-messages-body');
-    if (body) setTimeout(() => { body.scrollTop = body.scrollHeight; }, 50);
+    if (body)
+      setTimeout(() => {
+        body.scrollTop = body.scrollHeight;
+      }, 50);
   },
 
   _delay(ms) {
@@ -529,10 +773,7 @@ window.KairosChatView = {
   },
 
   _escape(str) {
-    return (str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+    return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   },
 
   _formatMarkdown(text) {

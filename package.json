@@ -21,6 +21,7 @@
     "appId": "com.kairosai.app",
     "productName": "Kairos AI",
     "npmRebuild": false,
+    "icon": "assets/kairos-logo.png",
     "directories": {
       "output": "dist"
     },
@@ -38,7 +39,16 @@
       "target": [
         "nsis",
         "portable"
-      ]
+      ],
+      "icon": "assets/kairos-logo.png"
+    },
+    "mac": {
+      "icon": "assets/kairos-logo.png",
+      "category": "public.app-category.productivity"
+    },
+    "linux": {
+      "icon": "assets/kairos-logo.png",
+      "category": "Office"
     }
   },
   "dependencies": {
@@ -52,10 +62,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.62.0",
     "electron": "^43.2.0",
     "electron-builder": "^22.14.13",
     "eslint": "^10.7.0",
     "eslint-config-prettier": "^10.1.8",
+    "playwright": "^1.62.0",
     "prettier": "^3.9.6",
     "vitest": "^4.1.10"
   }

@@ -2,53 +2,153 @@
 // XSS Protection: All user content escaped via _escape() function
 // Last reviewed: 2026-07-26
 window.KairosModelsView = {
-  _nimModels: null,      // cached live fetch results
-  _fetchState: 'idle',   // idle | loading | done | error
+  _nimModels: null, // cached live fetch results
+  _fetchState: 'idle', // idle | loading | done | error
   _filterProvider: 'all',
   _searchQuery: '',
 
   // ── Static catalogue for non-NIM providers ───────────────────────────────
   STATIC_PROVIDERS: [
     {
-      id: 'openai', label: 'OpenAI', color: '#10a37f',
+      id: 'openai',
+      label: 'OpenAI',
+      color: '#10a37f',
       logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4d/OpenAI_Logo.svg/512px-OpenAI_Logo.svg.png',
       models: [
-        { id: 'gpt-4o',        name: 'GPT-4o',          ctx: '128k', pricing: '$5/1M',  best: 'Reasoning & Writing' },
-        { id: 'gpt-4o-mini',   name: 'GPT-4o Mini',     ctx: '128k', pricing: '$0.15/1M', best: 'Speed & Cost' },
-        { id: 'o3-mini',       name: 'o3 Mini',         ctx: '200k', pricing: '$1.1/1M', best: 'STEM & Logic' },
-        { id: 'gpt-4-turbo',   name: 'GPT-4 Turbo',     ctx: '128k', pricing: '$10/1M', best: 'Complex Tasks' },
+        {
+          id: 'gpt-4o',
+          name: 'GPT-4o',
+          ctx: '128k',
+          pricing: '$5/1M',
+          best: 'Reasoning & Writing',
+        },
+        {
+          id: 'gpt-4o-mini',
+          name: 'GPT-4o Mini',
+          ctx: '128k',
+          pricing: '$0.15/1M',
+          best: 'Speed & Cost',
+        },
+        { id: 'o3-mini', name: 'o3 Mini', ctx: '200k', pricing: '$1.1/1M', best: 'STEM & Logic' },
+        {
+          id: 'gpt-4-turbo',
+          name: 'GPT-4 Turbo',
+          ctx: '128k',
+          pricing: '$10/1M',
+          best: 'Complex Tasks',
+        },
       ],
     },
     {
-      id: 'anthropic', label: 'Anthropic', color: '#d4a574',
+      id: 'anthropic',
+      label: 'Anthropic',
+      color: '#d4a574',
       models: [
-        { id: 'claude-3-7-sonnet', name: 'Claude 3.7 Sonnet', ctx: '200k', pricing: '$3/1M',  best: 'Executive Writing' },
-        { id: 'claude-3-5-haiku',  name: 'Claude 3.5 Haiku',  ctx: '200k', pricing: '$0.8/1M', best: 'Fast Drafts' },
-        { id: 'claude-3-opus',     name: 'Claude 3 Opus',     ctx: '200k', pricing: '$15/1M', best: 'Deep Analysis' },
+        {
+          id: 'claude-3-7-sonnet',
+          name: 'Claude 3.7 Sonnet',
+          ctx: '200k',
+          pricing: '$3/1M',
+          best: 'Executive Writing',
+        },
+        {
+          id: 'claude-3-5-haiku',
+          name: 'Claude 3.5 Haiku',
+          ctx: '200k',
+          pricing: '$0.8/1M',
+          best: 'Fast Drafts',
+        },
+        {
+          id: 'claude-3-opus',
+          name: 'Claude 3 Opus',
+          ctx: '200k',
+          pricing: '$15/1M',
+          best: 'Deep Analysis',
+        },
       ],
     },
     {
-      id: 'deepseek', label: 'DeepSeek', color: '#4f8ef7',
+      id: 'deepseek',
+      label: 'DeepSeek',
+      color: '#4f8ef7',
       models: [
-        { id: 'deepseek-chat',     name: 'DeepSeek V3',     ctx: '64k',  pricing: '$0.14/1M', best: 'General Chat' },
-        { id: 'deepseek-reasoner', name: 'DeepSeek R1',     ctx: '64k',  pricing: '$0.55/1M', best: 'Chain-of-Thought' },
+        {
+          id: 'deepseek-chat',
+          name: 'DeepSeek V3',
+          ctx: '64k',
+          pricing: '$0.14/1M',
+          best: 'General Chat',
+        },
+        {
+          id: 'deepseek-reasoner',
+          name: 'DeepSeek R1',
+          ctx: '64k',
+          pricing: '$0.55/1M',
+          best: 'Chain-of-Thought',
+        },
       ],
     },
     {
-      id: 'mistral', label: 'Mistral AI', color: '#f7931e',
+      id: 'mistral',
+      label: 'Mistral AI',
+      color: '#f7931e',
       models: [
-        { id: 'mistral-large-latest',   name: 'Mistral Large 2',   ctx: '128k', pricing: '$2/1M',  best: 'Multilingual' },
-        { id: 'codestral-latest',       name: 'Codestral',         ctx: '32k',  pricing: '$1/1M',  best: 'Code Generation' },
-        { id: 'pixtral-large-2411',     name: 'Pixtral Large',     ctx: '128k', pricing: '$2/1M',  best: 'Vision + Text' },
+        {
+          id: 'mistral-large-latest',
+          name: 'Mistral Large 2',
+          ctx: '128k',
+          pricing: '$2/1M',
+          best: 'Multilingual',
+        },
+        {
+          id: 'codestral-latest',
+          name: 'Codestral',
+          ctx: '32k',
+          pricing: '$1/1M',
+          best: 'Code Generation',
+        },
+        {
+          id: 'pixtral-large-2411',
+          name: 'Pixtral Large',
+          ctx: '128k',
+          pricing: '$2/1M',
+          best: 'Vision + Text',
+        },
       ],
     },
     {
-      id: 'local', label: 'Local (Ollama)', color: '#22c55e',
+      id: 'local',
+      label: 'Local (Ollama)',
+      color: '#22c55e',
       models: [
-        { id: 'ollama/llama3.2',   name: 'Llama 3.2 3B',   ctx: '128k', pricing: 'Free',    best: 'Private / Offline' },
-        { id: 'ollama/mistral',    name: 'Mistral 7B',     ctx: '32k',  pricing: 'Free',    best: 'Fast Local Inference' },
-        { id: 'ollama/deepseek-r1',name: 'DeepSeek-R1 8B', ctx: '64k',  pricing: 'Free',    best: 'Offline Reasoning' },
-        { id: 'ollama/qwen2.5',    name: 'Qwen 2.5 7B',    ctx: '128k', pricing: 'Free',    best: 'Multilingual Local' },
+        {
+          id: 'ollama/llama3.2',
+          name: 'Llama 3.2 3B',
+          ctx: '128k',
+          pricing: 'Free',
+          best: 'Private / Offline',
+        },
+        {
+          id: 'ollama/mistral',
+          name: 'Mistral 7B',
+          ctx: '32k',
+          pricing: 'Free',
+          best: 'Fast Local Inference',
+        },
+        {
+          id: 'ollama/deepseek-r1',
+          name: 'DeepSeek-R1 8B',
+          ctx: '64k',
+          pricing: 'Free',
+          best: 'Offline Reasoning',
+        },
+        {
+          id: 'ollama/qwen2.5',
+          name: 'Qwen 2.5 7B',
+          ctx: '128k',
+          pricing: 'Free',
+          best: 'Multilingual Local',
+        },
       ],
     },
   ],
@@ -83,9 +183,11 @@ window.KairosModelsView = {
             🟢 NVIDIA NIM
             ${apiKey ? '' : '<span class="tab-no-key">No API key</span>'}
           </button>
-          ${this.STATIC_PROVIDERS.map(p => `
+          ${this.STATIC_PROVIDERS.map(
+            (p) => `
             <button class="provider-tab ${this._filterProvider === p.id ? 'active' : ''}" data-provider="${p.id}">${p.label}</button>
-          `).join('')}
+          `
+          ).join('')}
         </div>
 
         <!-- NVIDIA NIM Section -->
@@ -103,7 +205,8 @@ window.KairosModelsView = {
         </div>
 
         <!-- Static provider sections -->
-        ${this.STATIC_PROVIDERS.map(p => `
+        ${this.STATIC_PROVIDERS.map(
+          (p) => `
           <div class="model-section" id="section-${p.id}"
             ${this._filterProvider !== 'all' && this._filterProvider !== p.id ? 'style="display:none"' : ''}>
             <div class="model-section-header">
@@ -113,14 +216,21 @@ window.KairosModelsView = {
               </div>
             </div>
             <div class="models-grid">
-              ${p.models
-                .filter(m => !this._searchQuery || m.name.toLowerCase().includes(this._searchQuery.toLowerCase()) || m.id.toLowerCase().includes(this._searchQuery.toLowerCase()))
-                .map(m => this._renderStaticCard(m, p, currentModel))
-                .join('') || '<p class="no-results">No models match your search.</p>'
+              ${
+                p.models
+                  .filter(
+                    (m) =>
+                      !this._searchQuery ||
+                      m.name.toLowerCase().includes(this._searchQuery.toLowerCase()) ||
+                      m.id.toLowerCase().includes(this._searchQuery.toLowerCase())
+                  )
+                  .map((m) => this._renderStaticCard(m, p, currentModel))
+                  .join('') || '<p class="no-results">No models match your search.</p>'
               }
             </div>
           </div>
-        `).join('')}
+        `
+        ).join('')}
 
       </div>
     `;
@@ -159,13 +269,14 @@ window.KairosModelsView = {
         </div>`;
     }
     if (this._nimModels && this._nimModels.length > 0) {
-      const filtered = this._nimModels.filter(m =>
-        !this._searchQuery ||
-        m.displayName.toLowerCase().includes(this._searchQuery.toLowerCase()) ||
-        m.id.toLowerCase().includes(this._searchQuery.toLowerCase())
+      const filtered = this._nimModels.filter(
+        (m) =>
+          !this._searchQuery ||
+          m.displayName.toLowerCase().includes(this._searchQuery.toLowerCase()) ||
+          m.id.toLowerCase().includes(this._searchQuery.toLowerCase())
       );
       return filtered.length
-        ? `<div class="models-grid">${filtered.map(m => this._renderNimCard(m, currentModel)).join('')}</div>`
+        ? `<div class="models-grid">${filtered.map((m) => this._renderNimCard(m, currentModel)).join('')}</div>`
         : `<p class="no-results">No models match "${this._escape(this._searchQuery)}".</p>`;
     }
     return `
@@ -250,7 +361,7 @@ window.KairosModelsView = {
 
   _bindEvents(container, state, onNavigate) {
     // Provider tabs
-    container.querySelectorAll('.provider-tab').forEach(tab => {
+    container.querySelectorAll('.provider-tab').forEach((tab) => {
       tab.addEventListener('click', () => {
         this._filterProvider = tab.dataset.provider;
         this.render(container, Store._state, onNavigate);
@@ -258,7 +369,7 @@ window.KairosModelsView = {
     });
 
     // Search
-    container.querySelector('#model-search')?.addEventListener('input', e => {
+    container.querySelector('#model-search')?.addEventListener('input', (e) => {
       this._searchQuery = e.target.value;
       this.render(container, Store._state, onNavigate);
     });
@@ -266,7 +377,10 @@ window.KairosModelsView = {
     // Refresh NIM
     container.querySelector('#btn-refresh-nim')?.addEventListener('click', () => {
       const key = Store._state.settings?.apiKey;
-      if (!key) { onNavigate('settings'); return; }
+      if (!key) {
+        onNavigate('settings');
+        return;
+      }
       this._nimModels = null;
       this._fetchState = 'idle';
       this._fetchNimModels(container, Store._state, key);
@@ -276,12 +390,12 @@ window.KairosModelsView = {
   },
 
   _bindSetModelButtons(container, state) {
-    container.querySelectorAll('.btn-set-model').forEach(btn => {
+    container.querySelectorAll('.btn-set-model').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.dataset.id;
         Store.updateSettings({ model: id });
         // Update all buttons in-place without full re-render
-        container.querySelectorAll('.model-card').forEach(card => {
+        container.querySelectorAll('.model-card').forEach((card) => {
           const cardBtn = card.querySelector('.btn-set-model');
           const cardId = cardBtn?.dataset.id;
           if (!cardBtn) return;
@@ -299,6 +413,10 @@ window.KairosModelsView = {
   },
 
   _escape(str) {
-    return (str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return (str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   },
 };

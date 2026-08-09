@@ -117,18 +117,9 @@ ${body}
 
     // ── 1. Fix old-style \linkedin{} → \social[linkedin]{} ─────────────
     // moderncv v2.6+ removed \linkedin, \github, \homepage standalone commands.
-    result = result.replace(
-      /\\linkedin\s*\{([^}]*)\}/g,
-      '\\social[linkedin]{$1}'
-    );
-    result = result.replace(
-      /\\github\s*\{([^}]*)\}/g,
-      '\\social[github]{$1}'
-    );
-    result = result.replace(
-      /\\homepage\s*\{([^}]*)\}/g,
-      '\\social[url]{$1}'
-    );
+    result = result.replace(/\\linkedin\s*\{([^}]*)\}/g, '\\social[linkedin]{$1}');
+    result = result.replace(/\\github\s*\{([^}]*)\}/g, '\\social[github]{$1}');
+    result = result.replace(/\\homepage\s*\{([^}]*)\}/g, '\\social[url]{$1}');
 
     // ── 1b. Fix 'ec-qplr not found' — moderncv-banking/classic load tgpagella ─
     // tgpagella switches the rm font to TeX Gyre Pagella (ec-qplr) which MiKTeX
@@ -150,14 +141,17 @@ ${body}
 
     // ── 2. Remove duplicate \social entries if AI regenerated them ──────
     // Keep only first occurrence of each social type
-    const socialTypes = ['linkedin', 'github', 'url', 'twitter'];
-    socialTypes.forEach((type) => {
+    // Use a hardcoded allowlist to prevent ReDoS via user-controlled RegExp input
+    const ALLOWED_SOCIAL_TYPES = Object.freeze(['linkedin', 'github', 'url', 'twitter']);
+    for (const type of ALLOWED_SOCIAL_TYPES) {
+      // Escape the type value for safe use in RegExp (defense-in-depth)
+      const escapedType = type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const pattern = new RegExp(
-        `(\\\\social\\[${type}\\]\\{[^}]*\\})([\\s\\S]*?)\\\\social\\[${type}\\]\\{[^}]*\\}`,
+        `(\\\\social\\[${escapedType}\\]\\{[^}]*\\})([\\s\\S]*?)\\\\social\\[${escapedType}\\]\\{[^}]*\\}`,
         'g'
       );
       result = result.replace(pattern, '$1$2');
-    });
+    }
 
     // ── 3. Remove duplicate \usepackage{fontawesome*} ─────────────────
     // moderncv v2.6 already bundles fontawesome6 internally
@@ -170,10 +164,7 @@ ${body}
     // microtype with lmodern needs explicit fix for scalable fonts
     // Ensure lmodern is ALWAYS loaded right after \documentclass
     if (!result.includes('\\usepackage{lmodern}') && result.includes('\\documentclass')) {
-      result = result.replace(
-        /(\\documentclass[^\n]*\n)/,
-        '$1\\usepackage{lmodern}\n'
-      );
+      result = result.replace(/(\\documentclass[^\n]*\n)/, '$1\\usepackage{lmodern}\n');
     }
     // If microtype is present without fixltx2e, suppress font expansion warnings
     if (result.includes('microtype') && !result.includes('expansion=false')) {
@@ -185,10 +176,7 @@ ${body}
     // If microtype is NOT present but moderncv is, disable it (moderncv loads it internally)
     // by injecting \microtypesetup after the preamble packages
     if (result.includes('moderncv') && !result.includes('microtypesetup')) {
-      result = result.replace(
-        /(\\begin\{document\})/,
-        '\\microtypesetup{expansion=false}\n$1'
-      );
+      result = result.replace(/(\\begin\{document\})/, '\\microtypesetup{expansion=false}\n$1');
     }
 
     // ── 5. Photo handling ───────────────────────────────────────────────

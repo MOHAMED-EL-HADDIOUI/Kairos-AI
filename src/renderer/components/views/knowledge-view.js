@@ -1,44 +1,159 @@
-// Kairos AI — Knowledge Base & Enterprise RAG View v1.0
-// Multi-collection document indexer with in-browser vector search, chunk visualization, and vector DB adapters.
-// XSS Protection: Search queries and document titles need escaping
-// Last reviewed: 2026-07-26
-/* global Store, RAGEngine */
+// Kairos AI — Knowledge Base & RAG View v2.0
+// Indexes real document text into the knowledge_base table and runs lexical
+// (TF-IDF) retrieval over that content. Every number on this screen is derived
+// from the indexed corpus — there are no placeholder statistics.
+/* global Store, RAGEngine, CVParser, KairosIcons */
 
 const KairosKnowledgeView = (() => {
   let _activeTab = 'collections';
   let _searchQuery = '';
   let _searchResults = [];
+  let _documents = [];
+  let _loaded = false;
+  let _busy = null; // status string while indexing
+  let _error = null;
 
   const TABS = [
-    { id: 'collections', label: 'Knowledge Collections', icon: '📚' },
-    { id: 'search', label: 'Semantic Search', icon: '🔍' },
-    { id: 'vectordb', label: 'Vector DB Adapters', icon: '🗄️' },
-    { id: 'indexer', label: 'Indexing Monitor', icon: '📊' },
+    { id: 'collections', label: 'Indexed Documents', icon: 'library' },
+    { id: 'search', label: 'Semantic Search', icon: 'search' },
+    { id: 'vectordb', label: 'Vector DB Adapters', icon: 'database' },
+    { id: 'indexer', label: 'Indexing Monitor', icon: 'chart' },
   ];
 
   const SUPPORTED_FORMATS = [
     { ext: 'PDF', color: '#ef4444' },
     { ext: 'DOCX', color: '#3b82f6' },
     { ext: 'MD', color: '#8b5cf6' },
-    { ext: 'HTML', color: '#f59e0b' },
-    { ext: 'CSV', color: '#22c55e' },
     { ext: 'JSON', color: '#06b6d4' },
     { ext: 'TXT', color: '#64748b' },
   ];
 
+  const CHUNK_SIZE = 200;
+  const CHUNK_OVERLAP = 40;
+
+  function escapeHtml(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  // ─── Persistence ──────────────────────────────────────────────────────────
+
+  function hasDb() {
+    return !!(typeof window !== 'undefined' && window.cvgenie && window.cvgenie.dbQuery);
+  }
+
+  /** Load the indexed corpus from knowledge_base. Falls back to the in-memory
+   *  store when the DB bridge is unavailable (tests, browser preview). */
+  async function loadDocuments() {
+    if (!hasDb()) {
+      _documents = Store.get('knowledgeBaseDocuments') || [];
+      _loaded = true;
+      return _documents;
+    }
+
+    const userId = Store.getCurrentUserId ? Store.getCurrentUserId() : null;
+    const res = await window.cvgenie.dbQuery(
+      `SELECT id, title, content, chunks, indexed_at
+         FROM knowledge_base
+        WHERE user_id = ? AND deleted_at IS NULL
+        ORDER BY indexed_at DESC`,
+      [userId]
+    );
+
+    if (!res || res.success === false) {
+      _error = (res && res.error) || 'Could not read the knowledge base.';
+      _documents = [];
+    } else {
+      _error = null;
+      _documents = res.rows || [];
+    }
+    _loaded = true;
+    return _documents;
+  }
+
+  async function persistDocument(doc) {
+    Store.set('knowledgeBaseDocuments', [..._documents, doc]);
+    if (!hasDb()) return { success: true };
+
+    const userId = Store.getCurrentUserId ? Store.getCurrentUserId() : null;
+    return window.cvgenie.dbRun(
+      `INSERT INTO knowledge_base (id, user_id, document_id, title, content, chunks)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [doc.id, userId, null, doc.title, doc.content, JSON.stringify(doc.chunks)]
+    );
+  }
+
+  async function removeDocument(id) {
+    _documents = _documents.filter((d) => d.id !== id);
+    Store.set('knowledgeBaseDocuments', _documents);
+    if (!hasDb()) return { success: true };
+
+    return window.cvgenie.dbRun(
+      `UPDATE knowledge_base SET deleted_at = strftime('%s','now') WHERE id = ?`,
+      [id]
+    );
+  }
+
+  // ─── Indexing ─────────────────────────────────────────────────────────────
+
+  /** Read a file through the main-process dialog, extract its text, chunk it,
+   *  and persist it. Returns the new document or null if cancelled. */
+  async function indexFileFromDialog() {
+    if (!window.cvgenie || !window.cvgenie.openCV) {
+      throw new Error('File access is only available inside the desktop app.');
+    }
+
+    const file = await window.cvgenie.openCV();
+    if (!file) return null;
+
+    let text;
+    if (typeof CVParser !== 'undefined' && ['.pdf', '.md', '.json', '.docx'].includes(file.ext)) {
+      text = await CVParser.parse(file);
+    } else {
+      text = file.data;
+    }
+
+    if (!text || !String(text).trim()) {
+      throw new Error(`No readable text found in ${file.name}.`);
+    }
+
+    const content = String(text);
+    const chunks = RAGEngine.chunkText(content, CHUNK_SIZE, CHUNK_OVERLAP);
+    const doc = {
+      id: `kb-${Date.now()}-${Math.floor(Math.random() * 10000)}`,
+      title: file.name,
+      content,
+      chunks,
+      indexed_at: Math.floor(Date.now() / 1000),
+    };
+
+    const result = await persistDocument(doc);
+    if (result && result.success === false) {
+      throw new Error(result.error || 'Failed to save the indexed document.');
+    }
+
+    _documents = [doc, ..._documents];
+    return doc;
+  }
+
+  // ─── Rendering ────────────────────────────────────────────────────────────
+
   function render(container) {
-    const kbs = Store.get('knowledgeBase') || [];
+    const stats = RAGEngine.getIndexStats(_documents);
 
     container.innerHTML = `
       <div style="display: flex; flex-direction: column; height: 100%; padding: var(--sp-4); gap: var(--sp-4);">
 
-        <!-- Header -->
         <div style="display: flex; justify-content: space-between; align-items: center; background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4);">
           <div>
-            <h2 style="font-size: var(--text-lg); font-weight: var(--fw-bold);">Enterprise Knowledge Base & RAG Engine</h2>
-            <p style="font-size: var(--text-xs); color: var(--k-t3);">Index documents, run semantic search, and attach knowledge sources to any AI agent.</p>
+            <h2 style="font-size: var(--text-lg); font-weight: var(--fw-bold);">Knowledge Base &amp; RAG Engine</h2>
+            <p style="font-size: var(--text-xs); color: var(--k-t3);">Index documents, then run retrieval over their actual text.</p>
           </div>
-          <div style="display: flex; gap: var(--sp-2);">
+          <div style="display: flex; gap: var(--sp-2); align-items: center;">
             <div style="display: flex; gap: 6px;">
               ${SUPPORTED_FORMATS.map(
                 (f) => `
@@ -46,33 +161,45 @@ const KairosKnowledgeView = (() => {
               `
               ).join('')}
             </div>
-            <button id="btn-add-collection" class="btn-hub-action">+ New Collection</button>
+            <button id="btn-index-document" class="btn-hub-action" ${_busy ? 'disabled' : ''}>
+              ${_busy ? escapeHtml(_busy) : '+ Index Document'}
+            </button>
           </div>
         </div>
 
-        <!-- KPI Stats Row -->
+        ${
+          _error
+            ? `<div style="background: var(--k-danger-dim, #ef444422); border: 1px solid var(--k-danger, #ef4444); border-radius: var(--r-md); padding: var(--sp-3); font-size: var(--text-xs); color: var(--k-danger, #ef4444);">${escapeHtml(_error)}</div>`
+            : ''
+        }
+
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3);">
           ${[
-            { label: 'Collections', value: kbs.length || 4, icon: '📁', color: 'var(--k-violet)' },
             {
-              label: 'Indexed Files',
-              value: kbs.reduce((a, k) => a + (k.filesCount || 0), 0) || 42,
-              icon: '📄',
-              color: 'var(--k-gold)',
+              label: 'Indexed Documents',
+              value: stats.indexedDocuments,
+              icon: 'document',
+              color: 'var(--k-violet)',
             },
-            { label: 'Vector Chunks', value: '1,847', icon: '🧩', color: 'var(--k-blue)' },
+            { label: 'Chunks', value: stats.chunkCount, icon: 'puzzle', color: 'var(--k-gold)' },
             {
-              label: 'Embedding Model',
-              value: 'NV-Embed-v2',
-              icon: '🤖',
+              label: 'Words Indexed',
+              value: stats.totalWords,
+              icon: 'edit',
+              color: 'var(--k-blue)',
+            },
+            {
+              label: 'Retrieval',
+              value: 'TF-IDF',
+              icon: 'search',
               color: 'var(--k-success)',
             },
           ]
             .map(
               (stat) => `
             <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4);">
-              <div style="font-size: 18px; margin-bottom: 4px;">${stat.icon}</div>
-              <div style="font-size: var(--text-xl); font-weight: var(--fw-black); color: ${stat.color};">${stat.value}</div>
+              <div style="font-size: 18px; margin-bottom: 4px;">${KairosIcons.get(stat.icon, 18)}</div>
+              <div style="font-size: var(--text-xl); font-weight: var(--fw-black); color: ${stat.color};">${escapeHtml(stat.value)}</div>
               <div style="font-size: var(--text-xs); color: var(--k-t3);">${stat.label}</div>
             </div>
           `
@@ -80,118 +207,105 @@ const KairosKnowledgeView = (() => {
             .join('')}
         </div>
 
-        <!-- Sub-tab Navigation -->
         <div style="display: flex; gap: var(--sp-2); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-2);">
           ${TABS.map(
             (t) => `
             <button class="kb-tab-btn" data-tab="${t.id}" style="display: flex; align-items: center; gap: 6px; padding: 6px var(--sp-3); border-radius: var(--r-sm); border: 1px solid ${_activeTab === t.id ? 'var(--k-violet)' : 'transparent'}; background: ${_activeTab === t.id ? 'var(--k-s3)' : 'transparent'}; color: var(--k-t1); font-size: var(--text-xs); font-weight: var(--fw-medium); cursor: pointer;">
-              ${t.icon} ${t.label}
+              ${KairosIcons.get(t.icon, 14)} ${t.label}
             </button>
           `
           ).join('')}
         </div>
 
-        <!-- Tab Content -->
         <div style="flex: 1; overflow-y: auto;">
-          ${renderTabContent(kbs)}
+          ${renderTabContent(stats)}
         </div>
       </div>
     `;
 
-    bindEvents(container, kbs);
+    bindEvents(container);
   }
 
-  function renderTabContent(kbs) {
+  function renderTabContent(stats) {
     switch (_activeTab) {
       case 'collections':
-        return renderCollections(kbs);
+        return renderDocuments();
       case 'search':
         return renderSearch();
       case 'vectordb':
         return renderVectorDB();
       case 'indexer':
-        return renderIndexer(kbs);
+        return renderIndexer(stats);
       default:
         return '';
     }
   }
 
-  function renderCollections(kbs) {
-    const fallback =
-      kbs.length > 0
-        ? kbs
-        : [
-            {
-              name: 'Resume & Career Docs',
-              filesCount: 18,
-              chunksCount: 412,
-              status: 'Active',
-              embeddingsModel: 'NV-Embed-v2',
-              size: '8.2 MB',
-              lastSynced: '2h ago',
-            },
-            {
-              name: 'Technical Projects',
-              filesCount: 11,
-              chunksCount: 284,
-              status: 'Active',
-              embeddingsModel: 'NV-Embed-v2',
-              size: '5.4 MB',
-              lastSynced: '1d ago',
-            },
-            {
-              name: 'Research Papers',
-              filesCount: 8,
-              chunksCount: 731,
-              status: 'Indexing',
-              embeddingsModel: 'NV-Embed-v2',
-              size: '22.1 MB',
-              lastSynced: '3d ago',
-            },
-          ];
+  function renderDocuments() {
+    if (!_documents.length) {
+      return `
+        <div style="text-align: center; padding: var(--sp-8); color: var(--k-t3);">
+          <div style="font-size: 48px; margin-bottom: var(--sp-3);">${KairosIcons.get('library', 48)}</div>
+          <div>${_loaded ? 'No documents indexed yet.' : 'Loading knowledge base…'}</div>
+          ${_loaded ? '<div style="font-size: var(--text-xs); margin-top: var(--sp-2);">Use “+ Index Document” to add a PDF, DOCX, Markdown or JSON file.</div>' : ''}
+        </div>
+      `;
+    }
 
     return `
       <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: var(--sp-4);">
-        ${fallback
-          .map(
-            (kb) => `
+        ${_documents
+          .map((doc) => {
+            const chunks = RAGEngine.indexDocuments([doc]);
+            const words = chunks.reduce((a, c) => a + (c.wordCount || 0), 0);
+            return `
           <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3);">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-              <div>
-                <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1);">📁 ${kb.name}</div>
-                <div style="font-size: var(--text-xs); color: var(--k-t3); margin-top: 2px;">${kb.filesCount} files · ${kb.chunksCount} chunks · ${kb.size}</div>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-2);">
+              <div style="min-width: 0;">
+                <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1); overflow-wrap: anywhere;">${KairosIcons.get('document', 13)} ${escapeHtml(doc.title)}</div>
+                <div style="font-size: var(--text-xs); color: var(--k-t3); margin-top: 2px;">${chunks.length} chunks · ${words} words</div>
               </div>
-              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: ${kb.status === 'Active' ? 'var(--k-success-dim)' : 'var(--k-warn-dim)'}; color: ${kb.status === 'Active' ? 'var(--k-success)' : 'var(--k-warn)'}; font-weight: var(--fw-bold);">${kb.status}</span>
+              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-success-dim); color: var(--k-success); font-weight: var(--fw-bold); white-space: nowrap;">Indexed</span>
             </div>
 
             <div style="font-size: var(--text-xs); color: var(--k-t3);">
-              <span>⚡ <code style="color: var(--k-violet-light);">${kb.embeddingsModel}</code></span>
-              <span style="margin-left: var(--sp-3);">🔄 Synced ${kb.lastSynced}</span>
+              ${KairosIcons.get('clock', 12)} ${escapeHtml(formatIndexedAt(doc.indexed_at))}
             </div>
 
-            <!-- Chunk visualization bar -->
-            <div style="background: var(--k-s2); border-radius: var(--r-full); height: 4px; overflow: hidden;">
-              <div style="height: 100%; width: ${Math.min(100, kb.chunksCount / 8)}%; background: linear-gradient(90deg, var(--k-violet) 0%, var(--k-blue) 100%); border-radius: var(--r-full);"></div>
-            </div>
+            <p style="font-size: var(--text-xs); color: var(--k-t2); line-height: 1.5; margin: 0;">${escapeHtml(snippet(doc.content, 160))}</p>
 
             <div style="display: flex; gap: var(--sp-2);">
-              <button style="flex: 1; padding: 6px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer; font-size: var(--text-xs);">Manage Files</button>
-              <button style="flex: 1; padding: 6px; background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-sm); color: var(--k-violet-light); cursor: pointer; font-size: var(--text-xs);">Re-Index</button>
+              <button class="kb-remove-doc" data-id="${escapeHtml(doc.id)}" style="flex: 1; padding: 6px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer; font-size: var(--text-xs);">Remove</button>
             </div>
           </div>
-        `
-          )
+        `;
+          })
           .join('')}
       </div>
     `;
   }
 
+  function snippet(text, len) {
+    const s = String(text || '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return s.length > len ? s.slice(0, len) + '…' : s;
+  }
+
+  function formatIndexedAt(ts) {
+    if (!ts) return 'Recently indexed';
+    const ms = Number(ts) * (Number(ts) > 1e12 ? 1 : 1000);
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? 'Recently indexed' : `Indexed ${d.toLocaleString()}`;
+  }
+
   function renderSearch() {
+    const empty = !_documents.length;
     return `
       <div style="display: flex; flex-direction: column; gap: var(--sp-4);">
         <div style="display: flex; gap: var(--sp-2);">
-          <input id="rag-search-input" type="text" value="${_searchQuery}" placeholder="Search across all indexed knowledge collections…" style="flex: 1; padding: 10px var(--sp-4); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); color: var(--k-t1); font-size: var(--text-sm);" />
-          <button id="btn-rag-search" style="padding: 10px var(--sp-4); background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-md); font-weight: var(--fw-semi); cursor: pointer;">🔍 Search</button>
+          <input id="rag-search-input" type="text" value="${escapeHtml(_searchQuery)}" placeholder="${empty ? 'Index a document first…' : 'Search the text of your indexed documents…'}" ${empty ? 'disabled' : ''} style="flex: 1; padding: 10px var(--sp-4); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); color: var(--k-t1); font-size: var(--text-sm);" />
+          <button id="btn-rag-search" ${empty ? 'disabled' : ''} style="padding: 10px var(--sp-4); background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-md); font-weight: var(--fw-semi); cursor: ${empty ? 'not-allowed' : 'pointer'};">${KairosIcons.get('search', 13)} Search</button>
         </div>
 
         <div id="rag-results-container" style="display: flex; flex-direction: column; gap: var(--sp-3);">
@@ -201,19 +315,25 @@ const KairosKnowledgeView = (() => {
                   .map(
                     (r, idx) => `
             <div style="background: var(--k-s1); border: 1px solid ${idx === 0 ? 'var(--k-violet)' : 'var(--k-border)'}; border-radius: var(--r-md); padding: var(--sp-3);">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-2);">
-                <span style="font-size: var(--text-xs); font-weight: var(--fw-bold); color: var(--k-violet-light);">[${idx + 1}] ${r.id}</span>
-                <span style="font-size: 10px; padding: 2px 8px; background: var(--k-success-dim); border-radius: var(--r-full); color: var(--k-success);">${Math.round(r.score * 100)}% relevance</span>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-2); gap: var(--sp-2);">
+                <span style="font-size: var(--text-xs); font-weight: var(--fw-bold); color: var(--k-violet-light); overflow-wrap: anywhere;">[${idx + 1}] ${escapeHtml(r.title || 'Document')}</span>
+                <span style="font-size: 10px; padding: 2px 8px; background: var(--k-success-dim); border-radius: var(--r-full); color: var(--k-success); white-space: nowrap;">${Math.round(r.score * 100)}% relevance</span>
               </div>
-              <p style="font-size: var(--text-xs); color: var(--k-t1); line-height: 1.5;">${r.content}</p>
+              <p style="font-size: var(--text-xs); color: var(--k-t1); line-height: 1.5; margin: 0;">${escapeHtml(r.content)}</p>
             </div>
           `
                   )
                   .join('')
               : `
             <div style="text-align: center; padding: var(--sp-8); color: var(--k-t3);">
-              <div style="font-size: 48px; margin-bottom: var(--sp-3);">🔍</div>
-              <div>Enter a query above to search across your indexed knowledge base.</div>
+              <div style="font-size: 48px; margin-bottom: var(--sp-3);">${KairosIcons.get('search', 48)}</div>
+              <div>${
+                empty
+                  ? 'Nothing is indexed yet — add a document to enable search.'
+                  : _searchQuery
+                    ? 'No passages matched that query.'
+                    : 'Enter a query above to search your indexed documents.'
+              }</div>
             </div>
           `
           }
@@ -223,21 +343,26 @@ const KairosKnowledgeView = (() => {
   }
 
   function renderVectorDB() {
-    const adapters = window.RAGEngine ? RAGEngine.getVectorDBAdapters() : [];
+    const adapters =
+      typeof RAGEngine !== 'undefined' && RAGEngine.getVectorDBAdapters
+        ? RAGEngine.getVectorDBAdapters()
+        : [];
     return `
       <div>
-        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold); margin-bottom: var(--sp-4);">Vector Database Adapter Registry</h3>
+        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold); margin-bottom: var(--sp-2);">Vector Database Adapter Registry</h3>
+        <p style="font-size: var(--text-xs); color: var(--k-t3); margin-bottom: var(--sp-4);">
+          Retrieval currently runs on the built-in in-process TF-IDF index. The adapters below are planned integration targets and are not connected.
+        </p>
         <div style="display: flex; flex-direction: column; gap: var(--sp-3);">
           ${adapters
             .map(
               (db) => `
-            <div style="display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md);">
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); gap: var(--sp-3);">
               <div>
-                <div style="font-weight: var(--fw-semi); font-size: var(--text-sm); color: var(--k-t1);">🗄️ ${db.name}</div>
-                <div style="font-size: var(--text-xs); color: var(--k-t3);">${db.type} ${db.defaultPort ? `· Port ${db.defaultPort}` : '· Embedded'}</div>
+                <div style="font-weight: var(--fw-semi); font-size: var(--text-sm); color: var(--k-t1);">${KairosIcons.get('database', 13)} ${escapeHtml(db.name)}</div>
+                <div style="font-size: var(--text-xs); color: var(--k-t3);">${escapeHtml(db.type)} ${db.defaultPort ? `· Port ${escapeHtml(db.defaultPort)}` : '· Embedded'}</div>
               </div>
-              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-success-dim); color: var(--k-success); font-weight: var(--fw-bold);">${db.status}</span>
-              <button style="padding: 4px 12px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer; font-size: var(--text-xs);">Configure</button>
+              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-s2); color: var(--k-t3); font-weight: var(--fw-bold); white-space: nowrap;">${escapeHtml(db.status)}</span>
             </div>
           `
             )
@@ -247,49 +372,52 @@ const KairosKnowledgeView = (() => {
     `;
   }
 
-  function renderIndexer(kbs) {
+  function renderIndexer(stats) {
+    const rows = [
+      { label: 'Documents indexed', value: stats.indexedDocuments },
+      { label: 'Total chunks', value: stats.chunkCount },
+      { label: 'Total words', value: stats.totalWords },
+      { label: 'Average chunk size', value: `${stats.averageChunkWords} words` },
+      { label: 'Chunking', value: `${CHUNK_SIZE} words / ${CHUNK_OVERLAP} overlap` },
+      { label: 'Scoring', value: 'TF-IDF weighted cosine similarity' },
+      {
+        label: 'Storage',
+        value: hasDb() ? 'SQLite (knowledge_base)' : 'In-memory (no database bridge)',
+      },
+    ];
+
     return `
       <div style="display: flex; flex-direction: column; gap: var(--sp-4);">
-        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Real-time Indexing Monitor</h3>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4);">
-          <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4);">
-            <h4 style="font-weight: var(--fw-semi); font-size: var(--text-sm); color: var(--k-t2); margin-bottom: var(--sp-3);">Indexing Queue</h4>
-            ${[
-              'Architecture.md → 24 chunks',
-              'system-design-notes.pdf → queued',
-              'interview-prep.md → queued',
-            ]
-              .map(
-                (item) => `
-              <div style="padding: 6px 0; border-bottom: 1px solid var(--k-border-subtle); font-size: var(--text-xs); color: var(--k-t2);">${item}</div>
-            `
-              )
-              .join('')}
-          </div>
-          <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4);">
-            <h4 style="font-weight: var(--fw-semi); font-size: var(--text-sm); color: var(--k-t2); margin-bottom: var(--sp-3);">Indexing Statistics</h4>
-            ${[
-              { label: 'Total Chunks Processed', value: '1,847' },
-              { label: 'Average Chunk Size', value: '298 words' },
-              { label: 'Embedding Throughput', value: '~22 chunks/s' },
-              { label: 'Last Full Re-Index', value: '2026-07-20' },
-            ]
-              .map(
-                (s) => `
-              <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--k-border-subtle); font-size: var(--text-xs);">
-                <span style="color: var(--k-t3);">${s.label}</span>
-                <span style="color: var(--k-t1); font-weight: var(--fw-medium);">${s.value}</span>
-              </div>
-            `
-              )
-              .join('')}
-          </div>
+        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Indexing Monitor</h3>
+        <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); max-width: 560px;">
+          ${rows
+            .map(
+              (s) => `
+            <div style="display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--k-border-subtle); font-size: var(--text-xs); gap: var(--sp-3);">
+              <span style="color: var(--k-t3);">${s.label}</span>
+              <span style="color: var(--k-t1); font-weight: var(--fw-medium);">${escapeHtml(s.value)}</span>
+            </div>
+          `
+            )
+            .join('')}
         </div>
       </div>
     `;
   }
 
-  function bindEvents(container, kbs) {
+  // ─── Events ───────────────────────────────────────────────────────────────
+
+  function toast(message, kind = 'info') {
+    const tc = document.querySelector('#toast-container');
+    if (!tc) return;
+    const t = document.createElement('div');
+    t.className = `toast toast-${kind}`;
+    t.textContent = message;
+    tc.appendChild(t);
+    setTimeout(() => t.remove(), 3500);
+  }
+
+  function bindEvents(container) {
     container.querySelectorAll('.kb-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         _activeTab = btn.dataset.tab;
@@ -302,12 +430,8 @@ const KairosKnowledgeView = (() => {
     if (btnSearch && searchInput) {
       const runSearch = () => {
         _searchQuery = searchInput.value.trim();
-        if (!_searchQuery || !window.RAGEngine) return;
-        const kbData = kbs.flatMap((kb) => {
-          const text = kb.name + ' ' + (kb.description || '');
-          return RAGEngine.chunkText(text, 50, 5);
-        });
-        _searchResults = RAGEngine.searchChunks(_searchQuery, kbData, 5);
+        // Search the real indexed text, not collection names.
+        _searchResults = _searchQuery ? RAGEngine.searchDocuments(_searchQuery, _documents, 8) : [];
         render(container);
       };
       btnSearch.addEventListener('click', runSearch);
@@ -316,24 +440,66 @@ const KairosKnowledgeView = (() => {
       });
     }
 
-    const btnAdd = container.querySelector('#btn-add-collection');
-    if (btnAdd) {
-      btnAdd.addEventListener('click', () => {
-        const tc = document.querySelector('#toast-container');
-        if (tc) {
-          const t = document.createElement('div');
-          t.className = 'toast toast-info';
-          t.textContent = 'File picker integration coming in v3.1 — drop files to index.';
-          tc.appendChild(t);
-          setTimeout(() => t.remove(), 3500);
+    container.querySelectorAll('.kb-remove-doc').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.id;
+        try {
+          await removeDocument(id);
+          _searchResults = _searchResults.filter((r) => r.documentId !== id);
+          render(container);
+        } catch (e) {
+          _error = e.message;
+          render(container);
+        }
+      });
+    });
+
+    const btnIndex = container.querySelector('#btn-index-document');
+    if (btnIndex) {
+      btnIndex.addEventListener('click', async () => {
+        if (_busy) return;
+        _busy = 'Indexing…';
+        _error = null;
+        render(container);
+        try {
+          const doc = await indexFileFromDialog();
+          _busy = null;
+          render(container);
+          if (doc) toast(`Indexed ${doc.title} (${doc.chunks.length} chunks).`, 'success');
+        } catch (e) {
+          _busy = null;
+          _error = e.message;
+          render(container);
+          toast(e.message, 'error');
         }
       });
     }
   }
 
-  return { render };
+  /** Entry point: paint immediately, then refresh once the corpus is loaded. */
+  function mount(container) {
+    render(container);
+    if (_loaded) return;
+    loadDocuments()
+      .catch((e) => {
+        _error = e.message;
+        _loaded = true;
+      })
+      .finally(() => {
+        if (container.isConnected) render(container);
+      });
+  }
+
+  return {
+    render: mount,
+    // Exposed for tests.
+    _internals: { loadDocuments, indexFileFromDialog, escapeHtml },
+  };
 })();
 
 if (typeof window !== 'undefined') {
-  window.KairosKnowledgeView = { render: (c, s, n) => KairosKnowledgeView.render(c) };
+  window.KairosKnowledgeView = { render: (c) => KairosKnowledgeView.render(c) };
+}
+if (typeof module !== 'undefined') {
+  module.exports = KairosKnowledgeView;
 }

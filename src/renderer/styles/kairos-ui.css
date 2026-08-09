@@ -1,0 +1,1913 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   KAIROS UI — Design Layer v5.0
+   ───────────────────────────────────────────────────────────────────────────
+   Loaded AFTER main.css so it wins on equal specificity. This file is the
+   single source of truth for the *design language*: type rhythm, elevation,
+   motion, focus, state surfaces and the shared component primitives.
+
+   It deliberately does NOT restyle feature-specific classes one by one.
+   Every view already speaks the same vocabulary (.btn, .card, .stat-card,
+   .list-item, .empty-state, .badge …), so upgrading that vocabulary here
+   lifts all 23 views at once and makes drift structurally impossible.
+
+   Structure:
+     1  Tokens        — semantic roles layered over the existing --k-* palette
+     2  Foundations   — reset-level rhythm, focus, motion, selection
+     3  Navigation    — labelled sidebar (the app's biggest UX defect)
+     4  Components    — buttons, cards, inputs, badges, tabs, modals
+     5  States        — loading / empty / error / success
+     6  Motion        — entrance choreography and micro-interactions
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ═══ 1. TOKENS ══════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Semantic surface roles ──────────────────────────────────────────
+     Views were reaching for --k-s1…--k-s5 by number, which encodes no
+     meaning: two cards at the same conceptual depth picked different
+     numbers and drifted apart. These name the *role* instead, so a card
+     is a card in all 12 themes. The numbered vars stay as the source. */
+  --surface-sunken: var(--k-bg);
+  --surface-base: var(--k-s1);
+  --surface-raised: var(--k-s2);
+  --surface-overlay: var(--k-s3);
+  --surface-popover: var(--k-s4);
+  --surface-hover: rgba(255, 255, 255, 0.04);
+  --surface-active: rgba(255, 255, 255, 0.07);
+
+  /* ── Semantic text roles ── */
+  --text-primary: var(--k-t1);
+  --text-secondary: var(--k-t2);
+  --text-tertiary: var(--k-t3);
+  --text-disabled: var(--k-t4);
+
+  /* ── Accent ── */
+  --accent: var(--k-violet);
+  --accent-soft: var(--k-violet-light);
+  --accent-wash: var(--k-violet-dim);
+
+  /* ── Elevation scale ─────────────────────────────────────────────────
+     Six steps, each a real step. Shadows in dark UI read as haze unless
+     they combine a tight contact shadow with a wide ambient one, so every
+     level pairs both plus a 1px top highlight to catch the "light". */
+  --elev-0: none;
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --elev-2:
+    0 2px 4px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+  --elev-3:
+    0 4px 8px rgba(0, 0, 0, 0.5), 0 12px 28px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+  --elev-4:
+    0 8px 16px rgba(0, 0, 0, 0.55), 0 24px 48px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.06);
+  --elev-focus: 0 0 0 3px var(--k-violet-dim), 0 0 0 1px var(--accent);
+
+  /* ── Motion ──────────────────────────────────────────────────────────
+     One rhythm for the whole product. Exit is ~65% of enter so dismissal
+     feels responsive rather than reluctant (Material motion). */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --t-tap: 90ms;
+  --t-enter: 220ms;
+  --t-exit: 140ms;
+  --t-move: 320ms;
+
+  /* ── Layout ── */
+  --sidebar-w: 232px;
+  --sidebar-w-collapsed: 60px;
+  --touch-min: 44px;
+  --content-max: 1280px;
+}
+
+/* Collapsed rail — the grid column follows the same variable. */
+#app.sidebar-collapsed {
+  grid-template-columns: var(--sidebar-w-collapsed) var(--panel-w) 1fr;
+}
+#app.sidebar-collapsed.no-panel {
+  grid-template-columns: var(--sidebar-w-collapsed) 0px 1fr;
+}
+
+/* ═══ 2. FOUNDATIONS ═════════════════════════════════════════════════════ */
+
+/* The stack asked for 'Inter var'; main.css imports the family as 'Inter'.
+   The names never matched, so the product silently rendered in Segoe UI on
+   every Windows machine. Both names are listed now — 'Inter var' for anyone
+   with the variable build installed locally, 'Inter' for the web import —
+   ahead of a system stack that still looks deliberate if the app is offline. */
+:root {
+  --font-sans:
+    'Inter var', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI',
+    system-ui, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', ui-monospace, 'Consolas', monospace;
+}
+
+body {
+  font-family: var(--font-sans);
+  /* Optical sizing + contextual alternates are what make Inter look like
+     Inter rather than a generic grotesque. */
+  font-optical-sizing: auto;
+  font-feature-settings:
+    'cv05' 1,
+    'ss03' 1;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Numbers that change (counters, scores, costs, timers, table columns) must
+   not resize the layout as digits swap. Tabular figures fix the width. */
+.stat-card-value,
+.metric-value,
+.kpi-value,
+.chat-bubble-footer,
+.badge,
+.usage-value,
+td,
+th,
+time,
+.tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ── Type rhythm ─────────────────────────────────────────────────────────
+   Headings were inheriting body line-height (1.5), which makes a 30px title
+   look unset and airy. Display sizes need tighter leading and slightly
+   negative tracking to read as one shape. */
+h1,
+.h1,
+.hero-title,
+.view-title {
+  font-size: clamp(1.75rem, 1.2rem + 1.6vw, 2.25rem);
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+  font-weight: 700;
+}
+h2,
+.h2,
+.section-title {
+  font-size: 1.375rem;
+  line-height: 1.25;
+  letter-spacing: -0.018em;
+  font-weight: 650;
+}
+h3,
+.h3,
+.card-title {
+  font-size: 1rem;
+  line-height: 1.35;
+  letter-spacing: -0.011em;
+  font-weight: 600;
+}
+p,
+.card-body,
+.list-item-description {
+  line-height: 1.6;
+}
+/* Long-form prose stays inside a readable measure even on a 27" monitor. */
+.prose,
+.empty-state-description,
+.hero-subtitle {
+  max-width: 68ch;
+}
+
+/* ── Focus ───────────────────────────────────────────────────────────────
+   One ring, everywhere, keyboard-only. :focus-visible means mouse users
+   never see it, so there is no reason left to remove focus styling. */
+:where(
+  button,
+  a,
+  input,
+  textarea,
+  select,
+  [tabindex],
+  [role='button'],
+  [role='tab']
+):focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+  border-radius: var(--r-md);
+}
+/* Inside dense surfaces an offset ring collides with neighbours; inset it. */
+.sidebar-nav-item:focus-visible,
+.kanban-card:focus-visible,
+.list-item:focus-visible {
+  outline-offset: -2px;
+}
+
+::selection {
+  background: var(--k-violet-dim);
+  color: var(--k-t1);
+}
+
+/* ── Reduced motion ──────────────────────────────────────────────────────
+   main.css had a single reduced-motion rule. Honour the preference across
+   the whole layer: keep state changes instant but never remove *meaning* —
+   opacity endpoints still resolve, elements still appear. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .k-stagger > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* ═══ 3. NAVIGATION ══════════════════════════════════════════════════════
+   The app shipped 22 destinations in a 56px icon-only rail, identified only
+   by hover tooltips. That fails discoverability (you cannot hover what you
+   cannot find), fails touch/pen input, fails screen readers reading 22
+   unlabelled buttons, and made the 40px targets smaller than the 44px
+   minimum. The labels already existed in the markup as .sidebar-tooltip —
+   they were simply positioned off-canvas. This promotes them to real labels
+   and keeps the icon rail available as an explicit collapsed mode. */
+
+.sidebar {
+  align-items: stretch;
+  padding: var(--sp-3) var(--sp-2) var(--sp-2);
+  gap: 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--k-s5) transparent;
+}
+.sidebar::-webkit-scrollbar {
+  width: 6px;
+}
+.sidebar::-webkit-scrollbar-thumb {
+  background: var(--k-s5);
+  border-radius: var(--r-full);
+}
+.sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-nav-item {
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+  justify-content: flex-start;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-3);
+  border-radius: var(--r-md);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: left;
+  letter-spacing: -0.006em;
+  transition:
+    background var(--t-tap) var(--ease-standard),
+    color var(--t-tap) var(--ease-standard);
+}
+.sidebar-nav-item > svg {
+  flex-shrink: 0;
+  transition: transform var(--t-enter) var(--ease-spring);
+}
+/* Hit area padded out to the 44px minimum without inflating the visual row —
+   the row stays 40px tall but claims the 2px gutter either side. */
+.sidebar-nav-item::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+
+/* The label. Was an absolutely-positioned hover tooltip; now it is simply
+   the button's text. */
+.sidebar-tooltip {
+  position: static;
+  transform: none;
+  opacity: 1;
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition: opacity var(--t-exit) var(--ease-standard);
+}
+
+.sidebar-nav-item:hover {
+  background: var(--surface-hover);
+}
+.sidebar-nav-item:active {
+  background: var(--surface-active);
+}
+.sidebar-nav-item.active {
+  background: var(--accent-wash);
+  color: var(--k-violet-light);
+  font-weight: 600;
+}
+.sidebar-nav-item.active > svg {
+  /* Selected destination gets a fractionally heavier icon — reinforces the
+     state with weight as well as colour, for the ~8% who cannot rely on hue. */
+  stroke-width: 2.25;
+}
+/* Active marker: a rail flush to the sidebar edge, not floating at -8px
+   where the old rule put it (it was clipped by overflow:hidden and never
+   actually rendered). */
+.sidebar-nav-item.active::before {
+  left: 0;
+  top: 50%;
+  height: 18px;
+  width: 3px;
+  border-radius: var(--r-full);
+  transform: translateY(-50%);
+}
+
+.nav-group-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-disabled);
+  padding: var(--sp-4) var(--sp-3) var(--sp-1);
+  opacity: 1;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.nav-divider {
+  margin: var(--sp-2) var(--sp-3);
+}
+
+/* ── Collapsed rail ──────────────────────────────────────────────────────
+   Preserved as a deliberate mode for users who know the icons and want the
+   horizontal space back. Tooltips come back only here, where they are the
+   fallback rather than the only affordance. */
+#app.sidebar-collapsed .sidebar-nav-item {
+  justify-content: center;
+  padding: 0;
+}
+#app.sidebar-collapsed .sidebar-tooltip {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--surface-popover);
+  border: 1px solid var(--k-border-2);
+  box-shadow: var(--elev-3);
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  font-size: 0.75rem;
+  opacity: 0;
+  z-index: var(--z-overlay);
+}
+#app.sidebar-collapsed .sidebar-nav-item:hover .sidebar-tooltip,
+#app.sidebar-collapsed .sidebar-nav-item:focus-visible .sidebar-tooltip {
+  opacity: 1;
+}
+#app.sidebar-collapsed .nav-group-label {
+  height: 1px;
+  padding: 0;
+  margin: var(--sp-3) auto;
+  width: 20px;
+  color: transparent;
+  background: var(--k-border);
+  overflow: hidden;
+}
+
+/* Collapse toggle */
+.sidebar-collapse-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  width: 100%;
+  height: 32px;
+  margin-top: var(--sp-2);
+  border: none;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-disabled);
+  cursor: pointer;
+  transition:
+    background var(--t-tap) var(--ease-standard),
+    color var(--t-tap) var(--ease-standard);
+}
+.sidebar-collapse-btn:hover {
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+}
+.sidebar-collapse-btn > svg {
+  transition: transform var(--t-move) var(--ease-spring);
+}
+#app.sidebar-collapsed .sidebar-collapse-btn > svg {
+  transform: rotate(180deg);
+}
+
+/* ═══ 4. COMPONENTS ══════════════════════════════════════════════════════ */
+
+/* ── Buttons ─────────────────────────────────────────────────────────────
+   Press feedback is scale + brightness, never a layout-affecting property,
+   so pressing a button never nudges its neighbours. */
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 36px;
+  font-family: inherit;
+  font-weight: 550;
+  letter-spacing: -0.008em;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  isolation: isolate;
+  transition:
+    background var(--t-tap) var(--ease-standard),
+    border-color var(--t-tap) var(--ease-standard),
+    box-shadow var(--t-tap) var(--ease-standard),
+    transform var(--t-tap) var(--ease-standard),
+    opacity var(--t-tap) var(--ease-standard);
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.btn:disabled,
+.btn[disabled],
+.btn[aria-disabled='true'] {
+  opacity: 0.42;
+  cursor: not-allowed;
+  transform: none;
+  filter: saturate(0.6);
+}
+/* Any button large enough to be a primary action gets a comfortable target. */
+.btn-lg,
+.btn-hero,
+.btn-block {
+  min-height: var(--touch-min);
+}
+.btn-sm {
+  min-height: 30px;
+}
+
+/* Async feedback. Add .is-loading and the label swaps for a spinner in
+   place, so the button never changes width mid-request. */
+.btn.is-loading {
+  color: transparent !important;
+  pointer-events: none;
+}
+.btn.is-loading::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 15px;
+  height: 15px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  color: var(--k-t1);
+  animation: k-spin 620ms linear infinite;
+}
+@keyframes k-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Destructive actions read as destructive before they are clicked, and sit
+   visually apart from the primary path. */
+.btn-danger,
+.btn-destructive {
+  background: var(--k-error-dim);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+.btn-danger:hover:not(:disabled),
+.btn-destructive:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fecaca;
+}
+
+/* ── Cards ───────────────────────────────────────────────────────────────
+   One elevation ladder. Hover lifts by translate (compositor-only), never
+   by changing margins or borders, so hovering a grid cannot reflow it. */
+.card,
+.glass-card,
+.stat-card,
+.kanban-card {
+  border-radius: var(--r-lg);
+  box-shadow: var(--elev-1);
+  transition:
+    transform var(--t-enter) var(--ease-standard),
+    box-shadow var(--t-enter) var(--ease-standard),
+    border-color var(--t-enter) var(--ease-standard),
+    background var(--t-enter) var(--ease-standard);
+  will-change: transform;
+}
+.card-interactive,
+.kanban-card,
+.list-item.card-interactive {
+  cursor: pointer;
+}
+.card-interactive:hover,
+.kanban-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--elev-3);
+  border-color: var(--k-border-2);
+}
+.card-interactive:active,
+.kanban-card:active {
+  transform: translateY(0) scale(0.994);
+  box-shadow: var(--elev-1);
+  transition-duration: var(--t-tap);
+}
+
+/* Stat cards carry the page's headline numbers — give the number real
+   presence and let the label recede, instead of both competing at 14px. */
+.stat-card {
+  position: relative;
+  overflow: hidden;
+}
+.stat-card-value {
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+}
+.stat-card-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  letter-spacing: 0.01em;
+}
+.stat-card-change {
+  font-size: 0.75rem;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.stat-card-change.positive {
+  color: #4ade80;
+}
+.stat-card-change.negative {
+  color: #f87171;
+}
+/* A hairline of accent along the top edge, revealed on hover — enough to
+   register as responsive without another shadow or border colour change. */
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: 0;
+  transition: opacity var(--t-enter) var(--ease-standard);
+}
+.stat-card:hover::after {
+  opacity: 0.9;
+}
+
+/* ── Inputs ──────────────────────────────────────────────────────────── */
+.text-input,
+.chat-textarea,
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='search'],
+input[type='number'],
+textarea,
+select {
+  font-family: inherit;
+  font-size: 0.875rem;
+  border-radius: var(--r-md);
+  transition:
+    border-color var(--t-tap) var(--ease-standard),
+    box-shadow var(--t-tap) var(--ease-standard),
+    background var(--t-tap) var(--ease-standard);
+}
+.text-input:focus,
+.chat-textarea:focus,
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+  outline: none;
+}
+/* Placeholder must not masquerade as a label — hold it well below body
+   contrast so it never reads as filled-in content. */
+::placeholder {
+  color: var(--text-disabled);
+  opacity: 1;
+}
+/* Invalid state pairs colour with a visible ring, never colour alone. */
+.text-input[aria-invalid='true'],
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--k-error);
+  box-shadow: 0 0 0 3px var(--k-error-dim);
+}
+.field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: #fca5a5;
+}
+.field-hint {
+  margin-top: 6px;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+label,
+.field-label {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  color: var(--text-secondary);
+}
+
+/* ── Badges ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.012em;
+  border-radius: var(--r-full);
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+
+/* ── Modals ──────────────────────────────────────────────────────────────
+   Scrim is strong enough to actually isolate the dialog (main.css used a
+   wash that left the board competing for attention behind it) and blurs,
+   which is the platform signal for "the background is dismissable". */
+.modal-overlay,
+.overlay,
+#job-modal {
+  background: rgba(6, 6, 12, 0.62);
+  backdrop-filter: blur(6px) saturate(0.9);
+  -webkit-backdrop-filter: blur(6px) saturate(0.9);
+  animation: k-fade-in var(--t-enter) var(--ease-decelerate);
+}
+.modal,
+.modal-content,
+.modal-panel {
+  box-shadow: var(--elev-4);
+  border-radius: var(--r-xl);
+  /* Grows from slightly small + low, so it reads as arriving from the
+     surface rather than being pasted on top of it. */
+  animation: k-modal-in var(--t-enter) var(--ease-spring);
+}
+@keyframes k-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes k-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ═══ 5. STATES ══════════════════════════════════════════════════════════ */
+
+/* ── Loading: skeletons ──────────────────────────────────────────────────
+   A skeleton that mirrors the shape of the incoming content reserves its
+   space, so arrival does not shove the page down (CLS) and the wait reads
+   as progress rather than as a stall. */
+.skeleton,
+.k-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--k-s3);
+  border-radius: var(--r-md);
+}
+.skeleton::after,
+.k-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.055) 45%,
+    rgba(255, 255, 255, 0.055) 55%,
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: k-shimmer 1.4s var(--ease-standard) infinite;
+}
+@keyframes k-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+.k-skeleton-text {
+  height: 0.75rem;
+  margin-bottom: 8px;
+}
+.k-skeleton-text:last-child {
+  width: 60%;
+  margin-bottom: 0;
+}
+.k-skeleton-title {
+  height: 1.25rem;
+  width: 45%;
+  margin-bottom: 12px;
+}
+.k-skeleton-card {
+  height: 96px;
+}
+.k-skeleton-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-full);
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton::after,
+  .k-skeleton::after {
+    display: none;
+  }
+}
+
+/* Inline spinner for "working…" text */
+.k-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--k-border-2);
+  border-top-color: var(--accent-soft);
+  border-radius: 50%;
+  animation: k-spin 620ms linear infinite;
+  vertical-align: -2px;
+}
+
+/* ── Empty ───────────────────────────────────────────────────────────────
+   Three separate empty-state implementations existed (.empty-state,
+   .ui-empty-state, .chat-empty-state). Unified: icon, what is missing,
+   why it matters, and the action that fixes it. An empty state without an
+   action is a dead end. */
+.empty-state,
+.ui-empty-state,
+.chat-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--sp-2);
+  padding: var(--sp-10) var(--sp-6);
+  animation: k-rise var(--t-move) var(--ease-decelerate) both;
+}
+.empty-state-icon,
+.chat-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: var(--sp-2);
+  border-radius: var(--r-xl);
+  background: var(--k-s3);
+  border: 1px solid var(--k-border);
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+.empty-state-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.empty-state-description {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--text-tertiary);
+  max-width: 46ch;
+}
+.empty-state-action {
+  margin-top: var(--sp-3);
+}
+
+/* ── Error ───────────────────────────────────────────────────────────────
+   Every error surface states the cause and offers a way forward; a bare
+   "Something went wrong" leaves the user with nowhere to go. */
+.k-error-panel {
+  display: flex;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border-radius: var(--r-lg);
+  background: var(--k-error-dim);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #fecaca;
+  animation: k-rise var(--t-enter) var(--ease-decelerate) both;
+}
+.k-error-panel svg {
+  flex-shrink: 0;
+  color: #f87171;
+}
+.k-error-title {
+  font-weight: 600;
+  font-size: 0.875rem;
+  margin-bottom: 2px;
+}
+.k-error-detail {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  opacity: 0.85;
+}
+
+/* ── Success ─────────────────────────────────────────────────────────────
+   A brief, self-cancelling confirmation. Colour is paired with a check mark
+   so the signal survives colour-blindness and greyscale. */
+.k-success-flash {
+  animation: k-success-pulse 900ms var(--ease-standard);
+}
+@keyframes k-success-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+/* ═══ 6. MOTION ══════════════════════════════════════════════════════════ */
+
+/* Content enters from below — the direction encodes "this is arriving",
+   and matching it across every view builds a consistent spatial model. */
+@keyframes k-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.view-container {
+  animation: k-rise var(--t-enter) var(--ease-decelerate) both;
+}
+
+/* Staggered reveal for lists and grids. 40ms apart reads as one wave; all
+   at once reads as a flash, and >60ms reads as slow. Capped at 10 items so
+   a 200-row list does not take 8 seconds to finish appearing. */
+.k-stagger > * {
+  animation: k-rise var(--t-enter) var(--ease-decelerate) both;
+}
+.k-stagger > *:nth-child(1) {
+  animation-delay: 0ms;
+}
+.k-stagger > *:nth-child(2) {
+  animation-delay: 40ms;
+}
+.k-stagger > *:nth-child(3) {
+  animation-delay: 80ms;
+}
+.k-stagger > *:nth-child(4) {
+  animation-delay: 120ms;
+}
+.k-stagger > *:nth-child(5) {
+  animation-delay: 160ms;
+}
+.k-stagger > *:nth-child(6) {
+  animation-delay: 200ms;
+}
+.k-stagger > *:nth-child(7) {
+  animation-delay: 240ms;
+}
+.k-stagger > *:nth-child(8) {
+  animation-delay: 280ms;
+}
+.k-stagger > *:nth-child(9) {
+  animation-delay: 320ms;
+}
+.k-stagger > *:nth-child(n + 10) {
+  animation-delay: 360ms;
+}
+
+/* ── Shared section header ───────────────────────────────────────────────
+   Gives every view the same "you are here" anchor: eyebrow, title,
+   supporting line, actions right-aligned. Consistency at the page level is
+   what makes 23 screens feel like one product. */
+.k-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  padding: var(--sp-6) var(--sp-6) var(--sp-4);
+}
+.k-page-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-soft);
+  margin-bottom: 6px;
+}
+.k-page-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+.k-page-sub {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--text-tertiary);
+  max-width: 68ch;
+}
+.k-page-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+}
+
+/* Section divider with a label — cheaper than a card for grouping, and
+   keeps long scrolling views legible. */
+.k-section {
+  padding: 0 var(--sp-6) var(--sp-6);
+}
+.k-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.k-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+}
+.k-section-title svg {
+  color: var(--text-tertiary);
+}
+
+/* ═══ 7. HOME ════════════════════════════════════════════════════════════
+   The dashboard previously positioned itself with inline margins layered on
+   top of .view-container's own padding, which double-inset the grid and left
+   the hero flush to a different edge than everything below it. Layout now
+   lives here and the view carries no inline geometry. */
+
+.home-view {
+  gap: var(--sp-6);
+}
+
+.home-hero {
+  /* The gradient reads as a single light source falling across the panel,
+     which gives the top of the page somewhere to start. */
+  position: relative;
+  overflow: hidden;
+  padding: var(--sp-8) var(--sp-6);
+  margin-bottom: 0;
+}
+.home-hero::before {
+  /* A soft off-canvas bloom rather than a flat wash — gives the surface depth
+     without another border or shadow competing with the cards below. */
+  content: '';
+  position: absolute;
+  top: -55%;
+  right: -8%;
+  width: 460px;
+  height: 460px;
+  background: radial-gradient(circle, rgba(124, 58, 237, 0.22), transparent 68%);
+  pointer-events: none;
+}
+.hero-content {
+  position: relative;
+}
+.hero-subtitle {
+  margin-top: var(--sp-3);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.hero-subtitle strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.hero-actions {
+  margin-top: var(--sp-5);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+}
+/* The three hero buttons were icon-only with aria-labels: correct for screen
+   readers, invisible to everyone else — you had to guess or hover. They carry
+   text now, so the primary paths out of this screen are legible at a glance. */
+.hero-actions .btn {
+  padding-inline: var(--sp-5);
+}
+
+.home-metrics {
+  margin: 0;
+}
+.stat-card-note {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.home-columns {
+  padding: 0;
+  align-items: start;
+}
+.home-column {
+  min-width: 0;
+}
+
+.home-list {
+  border: 1px solid var(--k-border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  background: var(--surface-base);
+}
+.home-list .list-item {
+  gap: var(--sp-3);
+}
+/* "Edit" / "View" / "Open" were rendered as buttons inside an already-clickable
+   row: two overlapping targets doing the same thing, and a nested control that
+   keyboard users had to tab past. They are now a text affordance on the row
+   itself — one target, one action. */
+.list-item-cta {
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity var(--t-enter) var(--ease-standard),
+    transform var(--t-enter) var(--ease-standard),
+    color var(--t-enter) var(--ease-standard);
+}
+.list-item:hover .list-item-cta,
+.list-item:focus-visible .list-item-cta {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--accent-soft);
+}
+/* Touch and reduced-motion users never trigger hover, so the affordance is
+   permanent for them rather than being revealed. */
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .list-item-cta {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.next-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+}
+.next-step-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--r-md);
+  background: var(--accent-wash);
+  color: var(--accent-soft);
+  margin-bottom: var(--sp-1);
+}
+.next-step .card-body {
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--text-tertiary);
+}
+
+@media (max-width: 900px) {
+  .home-metrics.card-grid-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hero-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* ═══ 8. CHAT ════════════════════════════════════════════════════════════ */
+
+/* Quick-prompt chips. These are suggestions, not commands — they sit below the
+   send button in visual weight so they never compete with the input itself. */
+.chat-quick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.tag-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 var(--sp-3);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  background: var(--surface-raised);
+  border: 1px solid var(--k-border);
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition:
+    color var(--t-tap) var(--ease-standard),
+    border-color var(--t-tap) var(--ease-standard),
+    background var(--t-tap) var(--ease-standard),
+    transform var(--t-tap) var(--ease-standard);
+}
+.tag-btn svg {
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+.tag-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--k-border-3);
+  background: var(--surface-overlay);
+}
+.tag-btn:active {
+  transform: scale(0.97);
+}
+
+/* Message rhythm. Turns need more separation from each other than the lines
+   within a turn, or a long exchange reads as one undifferentiated wall. */
+.chat-bubble-wrap + .chat-bubble-wrap {
+  margin-top: var(--sp-4);
+}
+.chat-bubble-content {
+  line-height: 1.65;
+}
+.chat-bubble-footer {
+  margin-top: var(--sp-2);
+  font-size: 0.6875rem;
+  color: var(--text-disabled);
+}
+/* New messages arrive rather than blink into place, which makes it obvious
+   which bubble is the new one in a long transcript. */
+.chat-bubble-wrap {
+  animation: k-rise var(--t-enter) var(--ease-decelerate) both;
+}
+
+.chat-empty-threads {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-8) var(--sp-4);
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--text-tertiary);
+}
+.chat-empty-threads svg {
+  color: var(--text-disabled);
+  margin-bottom: var(--sp-1);
+}
+.chat-no-results {
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-tertiary);
+}
+
+/* A failed turn must not look like a successful one. The bubble takes a
+   danger-tinted surface, so the failure is legible from the shape of the
+   transcript before a word of it is read. */
+.chat-bubble.chat-bubble-error {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.07);
+}
+.chat-bubble.chat-bubble-error .chat-bubble-sender {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #f87171;
+  font-weight: 650;
+}
+.chat-error-icon {
+  display: inline-flex;
+  flex: none;
+}
+.chat-error-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+/* The way out of the error sits inside the error, not in a sentence pointing
+   at a screen the user then has to go and find. */
+.chat-error-action {
+  min-height: 30px;
+  padding: 0 var(--sp-3);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition:
+    background var(--t-tap) var(--ease-standard),
+    color var(--t-tap) var(--ease-standard);
+}
+.chat-error-action:hover {
+  background: rgba(239, 68, 68, 0.24);
+  color: #fff;
+}
+
+/* Undo affordance for destructive actions. Shared by every view that deletes
+   something reversible; each view only supplies its own anchoring. */
+.k-undo-toast,
+.chat-undo-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 108px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 10px var(--sp-3) 10px var(--sp-4);
+  background: var(--surface-popover);
+  border: 1px solid var(--k-border-2);
+  border-radius: var(--r-full);
+  box-shadow: var(--elev-3);
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  z-index: var(--z-toast);
+  animation: k-rise var(--t-enter) var(--ease-spring) both;
+}
+.k-undo-btn,
+.chat-undo-btn {
+  min-height: 26px;
+  padding: 0 var(--sp-3);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--accent-soft);
+  background: var(--accent-wash);
+  border: none;
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition: background var(--t-tap) var(--ease-standard);
+}
+.k-undo-btn:hover,
+.chat-undo-btn:hover {
+  background: var(--k-violet-glow);
+  color: var(--k-t1);
+}
+/* The toast is positioned against the workspace, so that must be the
+   containing block. */
+.chat-workspace {
+  position: relative;
+}
+
+/* ── Scroll surfaces ─────────────────────────────────────────────────────
+   Thin, self-effacing scrollbars; the content is the interface. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--k-s5) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--k-s5);
+  border-radius: var(--r-full);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--k-border-2);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ═══ 9. JOB TRACKER ═════════════════════════════════════════════════════
+   The board's five stages were previously coloured by hex literals written
+   into the markup, which meant the pipeline never re-themed with the rest of
+   the app, and the same blue appeared as three slightly different blues
+   across the card, the badge and the table row. One source per stage, here. */
+
+:root {
+  --stage-wishlist: #a78bfa;
+  --stage-wishlist-dim: rgba(167, 139, 250, 0.12);
+  --stage-applied: #60a5fa;
+  --stage-applied-dim: rgba(96, 165, 250, 0.12);
+  --stage-interview: #f59e0b;
+  --stage-interview-dim: rgba(245, 158, 11, 0.12);
+  --stage-offer: #34d399;
+  --stage-offer-dim: rgba(52, 211, 153, 0.12);
+  --stage-rejected: #94a3b8;
+  --stage-rejected-dim: rgba(148, 163, 184, 0.12);
+}
+
+/* ── Screen-reader-only ──────────────────────────────────────────────────
+   Content that must exist for assistive tech but must not occupy layout.
+   Clip-based rather than display:none, which would drop it from the
+   accessibility tree along with the layout. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Header ───────────────────────────────────────────────────────────── */
+
+.job-tracker-view .tracker-header p {
+  font-size: 0.8125rem;
+  color: var(--text-tertiary);
+  /* The subtitle is now a live count, so the digits get a fixed advance and
+     the header stops twitching as applications are added. */
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Metrics strip ────────────────────────────────────────────────────── */
+
+/* Three of the four cards are filters. They were divs with a title attribute
+   — invisible to keyboard and to screen readers, despite being the fastest
+   way to slice the board. They are buttons now, and look pressed when they
+   are. */
+.stat-card-mini {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-4);
+  text-align: left;
+  font-family: inherit;
+  border-radius: var(--r-lg);
+  transition:
+    transform var(--t-tap) var(--ease-standard),
+    border-color var(--t-tap) var(--ease-standard),
+    box-shadow var(--t-tap) var(--ease-standard);
+}
+button.stat-card-mini {
+  cursor: pointer;
+}
+button.stat-card-mini:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--elev-2);
+  border-color: var(--k-border-2);
+}
+button.stat-card-mini:active {
+  transform: translateY(0) scale(0.99);
+}
+.stat-card-mini.active-filter {
+  border-color: var(--k-violet);
+}
+/* Active filter is not signalled by border colour alone — a marker rail runs
+   down the leading edge, so the state survives a monochrome reading. */
+.stat-card-mini.active-filter::before {
+  content: '';
+  position: absolute;
+  inset: 12px auto 12px 0;
+  width: 3px;
+  border-radius: var(--r-full);
+  background: var(--k-violet);
+}
+.stat-val-num {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.stat-val-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-tertiary);
+}
+.stat-val-note {
+  position: absolute;
+  right: var(--sp-4);
+  bottom: var(--sp-3);
+  font-size: 0.6875rem;
+  color: var(--k-t3);
+  opacity: 0;
+  transform: translateY(3px);
+  transition:
+    opacity var(--t-enter) var(--ease-decelerate),
+    transform var(--t-enter) var(--ease-decelerate);
+}
+.stat-card-mini:hover .stat-val-note,
+.stat-card-mini:focus-visible .stat-val-note,
+.stat-card-mini.active-filter .stat-val-note {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── First run ────────────────────────────────────────────────────────── */
+
+.kanban-board-empty {
+  display: flex;
+  justify-content: center;
+  padding: var(--sp-6) 0;
+}
+.tracker-first-run {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  max-width: 560px;
+  padding: var(--sp-10) var(--sp-8);
+  text-align: center;
+  border-radius: var(--r-xl);
+  animation: k-rise var(--t-enter) var(--ease-decelerate) both;
+}
+.empty-state-icon-lg {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-xl);
+}
+/* The stage rail teaches the board's vocabulary before there is a single card
+   to infer it from. The shape of the workflow is what a new user needs, not
+   an empty grid of it. */
+.tracker-first-run-stages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  margin: var(--sp-1) 0 var(--sp-2);
+}
+.first-run-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: 0.75rem;
+  font-weight: 550;
+  color: var(--stage-color);
+  background: color-mix(in srgb, var(--stage-color) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--stage-color) 26%, transparent);
+  border-radius: var(--r-full);
+}
+.first-run-arrow {
+  font-size: 0.75rem;
+  color: var(--k-t3);
+}
+
+/* ── Columns ──────────────────────────────────────────────────────────── */
+
+.kanban-column {
+  transition:
+    border-color var(--t-move) var(--ease-standard),
+    opacity var(--t-move) var(--ease-standard);
+}
+.kanban-column-header {
+  position: relative;
+  border-bottom: 1px solid var(--k-border-1);
+}
+/* The stage colour reads as a rail under the column head rather than as five
+   saturated blocks competing with the cards inside them. */
+.kanban-column-header::after {
+  content: '';
+  position: absolute;
+  left: var(--sp-4);
+  right: var(--sp-4);
+  bottom: -1px;
+  height: 2px;
+  border-radius: var(--r-full);
+  background: var(--stage-color);
+  opacity: 0.75;
+}
+.stage-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  color: var(--stage-color);
+  background: var(--stage-bg-dim);
+}
+.stage-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--text-primary);
+}
+.column-count-pill {
+  min-width: 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* Small square control — pad the hit area out to a comfortable target without
+   inflating the 28px visual button. */
+.btn-col-add {
+  position: relative;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: var(--r-sm);
+  transition:
+    background var(--t-tap) var(--ease-standard),
+    color var(--t-tap) var(--ease-standard);
+}
+.btn-col-add::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.btn-col-add:hover {
+  background: var(--stage-bg-dim);
+  color: var(--stage-color);
+}
+
+/* An empty column states what the stage means and offers the one action that
+   fills it, instead of describing a drag gesture the user cannot perform yet
+   — there is nothing to drag. */
+.kanban-empty-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-3);
+  border: 1px dashed var(--k-border-1);
+  border-radius: var(--r-lg);
+  transition:
+    border-color var(--t-enter) var(--ease-standard),
+    background var(--t-enter) var(--ease-standard);
+}
+.kanban-empty-hint {
+  font-size: 0.75rem;
+  color: var(--k-t3);
+}
+.kanban-empty-add {
+  min-height: 26px;
+  padding: 0 10px;
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--stage-color);
+  background: var(--stage-bg-dim);
+  border: none;
+  border-radius: var(--r-full);
+  cursor: pointer;
+  transition: filter var(--t-tap) var(--ease-standard);
+}
+.kanban-empty-add:hover {
+  filter: brightness(1.25);
+}
+
+/* When a search hides every card in a column, dim the column rather than
+   leaving a full-height empty frame that reads as a rendering fault. */
+.kanban-column.column-filtered-empty {
+  opacity: 0.4;
+}
+
+/* Drag: candidate columns lift out of the background so every drop target is
+   legible mid-gesture, instead of only the one under the cursor reacting. */
+.kanban-column.drop-candidate {
+  border-color: color-mix(in srgb, var(--stage-color) 40%, transparent);
+}
+.kanban-column-body.drag-over {
+  background: var(--stage-bg-dim);
+  outline: 2px dashed var(--stage-color);
+  outline-offset: -4px;
+  border-radius: var(--r-lg);
+}
+
+/* ── Cards ────────────────────────────────────────────────────────────── */
+
+.kanban-card {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    transform var(--t-tap) var(--ease-standard),
+    box-shadow var(--t-tap) var(--ease-standard),
+    border-color var(--t-tap) var(--ease-standard);
+}
+.kanban-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--elev-3);
+  border-color: var(--k-border-2);
+}
+.kanban-card:active {
+  transform: translateY(0) scale(0.995);
+}
+.kanban-card.dragging {
+  opacity: 0.45;
+  transform: rotate(1.5deg) scale(1.02);
+  box-shadow: var(--elev-4);
+  cursor: grabbing;
+}
+/* Accent inherits the column's stage variable, so a card that moves picks up
+   its new stage colour with no per-card style attribute. */
+.card-accent-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--stage-color);
+}
+.company-avatar {
+  background: linear-gradient(135deg, var(--stage-color) 0%, var(--k-violet) 100%);
+  color: #0b0b12;
+  font-weight: 700;
+}
+.company-name {
+  font-size: 0.75rem;
+  font-weight: 550;
+  color: var(--text-tertiary);
+}
+.role-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+.match-score-badge {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.card-notes-preview {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-tertiary);
+}
+.job-date-text {
+  font-size: 0.6875rem;
+  color: var(--k-t3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Row actions stay out of the way until the card is engaged. They remain
+   reachable by keyboard at all times — :focus-within, not hover alone, or a
+   tab-only user could never see what they had landed on. */
+.card-actions-group {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transform: translateX(4px);
+  transition:
+    opacity var(--t-enter) var(--ease-decelerate),
+    transform var(--t-enter) var(--ease-decelerate);
+}
+.kanban-card:hover .card-actions-group,
+.kanban-card:focus-visible .card-actions-group,
+.kanban-card:focus-within .card-actions-group {
+  opacity: 1;
+  transform: translateX(0);
+}
+.btn-card-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  min-height: 26px;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: none;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition:
+    background var(--t-tap) var(--ease-standard),
+    color var(--t-tap) var(--ease-standard);
+}
+.btn-card-action::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+.btn-card-action:hover {
+  background: var(--k-s4);
+  color: var(--text-primary);
+}
+/* Destructive action carries the danger colour on hover, so it is
+   distinguishable from Edit before it is pressed rather than after. */
+.btn-card-danger:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+
+/* Confirmation that a save landed: the affected card pulses once. Cheaper for
+   the user than a toast, because it points at the result. */
+@keyframes k-card-saved {
+  0% {
+    box-shadow: 0 0 0 0 var(--k-violet-glow);
+  }
+  40% {
+    box-shadow: 0 0 0 4px var(--k-violet-glow);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+.kanban-card.card-just-saved {
+  animation: k-card-saved 1.4s var(--ease-standard) both;
+  border-color: var(--k-violet);
+}
+
+/* ── Table ────────────────────────────────────────────────────────────── */
+
+.pipeline-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--k-s2);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.pipeline-table .th-num,
+.pipeline-table .td-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pipeline-table .th-actions,
+.pipeline-table .td-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.table-row-interactive {
+  cursor: pointer;
+  transition: background var(--t-tap) var(--ease-standard);
+}
+.table-row-interactive:hover {
+  background: var(--k-s3);
+}
+.stage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  border-radius: var(--r-full);
+  color: var(--stage-color);
+  background: var(--stage-bg-dim);
+  border: 1px solid color-mix(in srgb, var(--stage-color) 22%, transparent);
+}
+.pipeline-table .company-avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 0.6875rem;
+}
+/* Delete-in-a-row needs the danger colour without the filled danger button's
+   weight, which would out-shout every other control in the table. */
+.btn-danger-text {
+  color: #f87171;
+}
+.btn-danger-text:hover {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+}
+.table-empty {
+  padding: var(--sp-8) var(--sp-4);
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--text-tertiary);
+}
+
+/* ── Modal ────────────────────────────────────────────────────────────── */
+
+.stage-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.stage-fieldset legend {
+  padding: 0;
+}
+.stage-picker-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 66px;
+  padding: var(--sp-3) var(--sp-2);
+  text-align: center;
+  border: 1px solid var(--k-border-1);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition:
+    border-color var(--t-tap) var(--ease-standard),
+    background var(--t-tap) var(--ease-standard),
+    transform var(--t-tap) var(--ease-standard);
+}
+.stage-picker-card:hover {
+  border-color: var(--stage-color);
+  transform: translateY(-1px);
+}
+.stage-picker-icon {
+  display: inline-flex;
+  color: var(--stage-color);
+}
+.stage-picker-title {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text-secondary);
+}
+.stage-picker-card.selected {
+  border-color: var(--stage-color);
+  background: color-mix(in srgb, var(--stage-color) 10%, transparent);
+}
+/* Selection is marked by a dot as well as by colour and border, so the chosen
+   stage survives a colour-blind reading of five near-equal cards. */
+.stage-picker-card.selected::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--stage-color);
+}
+.stage-picker-card.selected .stage-picker-title {
+  color: var(--text-primary);
+}
+/* The radio is visually hidden, so the focus ring has to be drawn on the card
+   the user is actually looking at. */
+.stage-picker-card:focus-within {
+  outline: 2px solid var(--k-violet);
+  outline-offset: 2px;
+}
+
+.job-tracker-view .field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* ── Undo toast anchoring ─────────────────────────────────────────────── */
+
+.tracker-undo-toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--sp-6);
+  transform: translateX(-50%);
+}
+
+/* ── Reduced motion ───────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .kanban-card:hover,
+  button.stat-card-mini:hover,
+  .stage-picker-card:hover {
+    transform: none;
+  }
+  .kanban-card.card-just-saved {
+    animation: none;
+  }
+  .card-actions-group,
+  .stat-val-note {
+    transition: none;
+  }
+}

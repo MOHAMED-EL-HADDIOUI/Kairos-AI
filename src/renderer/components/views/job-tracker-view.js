@@ -1,15 +1,55 @@
-// Kairos AI — Job Application Pipeline View (Pro Overhaul v4.5)
-// Senior-grade: Interactive Stats Filtering, Stage Quick-Add, Interactive Stage Pills Modal, Kanban & Table Views, DnD
-// XSS Protection: All user content escaped via _escape() function
-// Last reviewed: 2026-07-26
+// Kairos AI — Job Application Pipeline View (v5.0)
+//
+// UI/UX overhaul. What this pass addresses, in the order the problems mattered:
+//
+//   1. Emoji were doing structural work. The five pipeline stages — the single
+//      most important vocabulary on this screen — were labelled with 🔖 📬 🎤
+//      🎉 📁. Emoji render differently on every OS, are read aloud verbatim by
+//      screen readers ("bookmark tab", "party popper") and cannot inherit
+//      stroke weight or colour. They are now SVG, drawn from the same 24px
+//      stroke set as the rest of the app.
+//   2. "Avg Candidate Match" was dishonest. It divided the sum of match scores
+//      by the total number of applications, counting every unscored row as a
+//      zero — so adding a job you had not scored yet visibly dropped your
+//      average. It now averages only the rows that carry a score, and hides
+//      itself when none do.
+//   3. An empty pipeline showed five columns of "Drop card here or click +".
+//      A first-time user got a scaffold with no explanation and no obvious
+//      first move. There is now a real empty state with one primary action.
+//   4. Destructive delete was a native confirm() — a modal interrupt for an
+//      action that is trivially reversible. Replaced with immediate delete
+//      plus a 6-second Undo toast, matching the Chat view.
+//   5. Validation was an alert(). Errors now appear beneath the field that
+//      caused them, the field is marked aria-invalid, and focus moves to it.
+//   6. Drag-and-drop was the only way to change a stage. Keyboard users could
+//      not move a card at all. Cards now respond to ←/→ to shift stage.
+//
+// XSS: all user content escaped via _escape().
 window.KairosJobTrackerView = {
+  // Stage colours live in kairos-ui.css as --stage-* custom properties so the
+  // board re-themes with the rest of the app instead of pinning five hex
+  // literals into the markup.
   _stages: [
-    { id: 'wishlist',  title: 'Wishlist / Saved',   color: '#a78bfa', icon: '🔖', bgDim: 'rgba(167, 139, 250, 0.1)' },
-    { id: 'applied',   title: 'Applied',            color: '#3b82f6', icon: '📬', bgDim: 'rgba(59, 130, 246, 0.1)' },
-    { id: 'interview', title: 'Interviewing',       color: '#f59e0b', icon: '🎤', bgDim: 'rgba(245, 158, 11, 0.1)' },
-    { id: 'offer',     title: 'Offer Received',     color: '#22c55e', icon: '🎉', bgDim: 'rgba(34, 197, 94, 0.1)' },
-    { id: 'rejected',  title: 'Archived / Closed',  color: '#64748b', icon: '📁', bgDim: 'rgba(100, 116, 139, 0.1)' },
+    { id: 'wishlist', title: 'Wishlist', subtitle: 'Saved for later' },
+    { id: 'applied', title: 'Applied', subtitle: 'Awaiting reply' },
+    { id: 'interview', title: 'Interviewing', subtitle: 'In conversation' },
+    { id: 'offer', title: 'Offer', subtitle: 'Decision time' },
+    { id: 'rejected', title: 'Closed', subtitle: 'Archived' },
   ],
+
+  // Line icons, 24px grid, stroke-based — one visual language with the sidebar
+  // and every other view.
+  _stageIcons: {
+    wishlist: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    applied:
+      '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
+    interview:
+      '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>',
+    offer:
+      '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    rejected:
+      '<path d="M21 8v13H3V8"/><rect x="1" y="3" width="22" height="5" rx="1"/><line x1="10" y1="12" x2="14" y2="12"/>',
+  },
 
   _editingId: null,
   _container: null,
@@ -17,6 +57,12 @@ window.KairosJobTrackerView = {
   _viewMode: 'kanban', // 'kanban' | 'table'
   _searchQuery: '',
   _activeStageFilter: 'all', // 'all' | stageId
+  _lastTrigger: null, // element that opened the modal, so focus can return
+
+  _stageIcon(id, size = 14) {
+    const paths = this._stageIcons[id] || this._stageIcons.applied;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  },
 
   render(container, state, onNavigate) {
     this._container = container;
@@ -27,86 +73,90 @@ window.KairosJobTrackerView = {
     container.innerHTML = `
       <div class="view-container job-tracker-view">
 
-        <!-- ── Top Header Card ────────────────────────────────────── -->
+        <!-- ── Header ─────────────────────────────────────────────── -->
         <div class="tracker-header glass-card">
           <div class="tracker-header-content">
             <div class="tracker-header-title">
               <div class="header-icon-glow">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="2" y="7" width="20" height="14" rx="2"/>
                   <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
                 </svg>
               </div>
               <div>
-                <h2 class="gradient-text-gold">Job Application Pipeline</h2>
-                <p>Track applications, match scores, interview stages, and compensation across target tech companies.</p>
+                <h2 class="gradient-text-gold">Job pipeline</h2>
+                <p>${this._headerSummary(jobs)}</p>
               </div>
             </div>
 
             <div class="tracker-header-actions">
-              <!-- Search bar -->
               <div class="input-with-icon search-box">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"/>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
+                <label class="sr-only" for="job-search">Filter applications</label>
                 <input type="text" class="text-input input-enhanced" id="job-search"
                        placeholder="Filter company or role…" value="${this._escape(this._searchQuery)}" autocomplete="off"/>
               </div>
 
-              <!-- View mode toggle -->
-              <div class="segmented-control">
-                <button class="segmented-btn ${this._viewMode === 'kanban' ? 'active' : ''}" id="btn-view-kanban" title="Kanban Board View">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <!-- Segmented control is a real radiogroup: it is a choice
+                   between two exclusive states, not two independent buttons. -->
+              <div class="segmented-control" role="radiogroup" aria-label="Pipeline layout">
+                <button type="button" role="radio" aria-checked="${this._viewMode === 'kanban'}"
+                        class="segmented-btn ${this._viewMode === 'kanban' ? 'active' : ''}" id="btn-view-kanban">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <rect x="3" y="3" width="7" height="18" rx="1"/>
                     <rect x="14" y="3" width="7" height="11" rx="1"/>
                   </svg>
                   Board
                 </button>
-                <button class="segmented-btn ${this._viewMode === 'table' ? 'active' : ''}" id="btn-view-table" title="Table List View">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <line x1="8" y1="6" x2="21" y2="6"/>
-                    <line x1="8" y1="12" x2="21" y2="12"/>
-                    <line x1="8" y1="18" x2="21" y2="18"/>
-                    <line x1="3" y1="6" x2="3.01" y2="6"/>
-                    <line x1="3" y1="12" x2="3.01" y2="12"/>
-                    <line x1="3" y1="18" x2="3.01" y2="18"/>
+                <button type="button" role="radio" aria-checked="${this._viewMode === 'table'}"
+                        class="segmented-btn ${this._viewMode === 'table' ? 'active' : ''}" id="btn-view-table">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                    <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
                   </svg>
                   Table
                 </button>
               </div>
 
-              <!-- Add Application Button -->
-              <button class="btn btn-gold btn-add-job" id="btn-add-job" aria-label="Add new application">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <button class="btn btn-gold btn-add-job" id="btn-add-job">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
-                <span>Add Application</span>
+                <span>Add application</span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- ── Interactive Metrics Overview Strip ────────────────── -->
-        <div class="tracker-metrics-grid" id="tracker-stats">
+        <!-- ── Metrics ────────────────────────────────────────────── -->
+        <div class="tracker-metrics-grid k-stagger" id="tracker-stats">
           ${this._renderStats(jobs)}
         </div>
 
-        <!-- ── Main Pipeline Area (Kanban or Table) ──────────────── -->
+        <!-- ── Pipeline ───────────────────────────────────────────── -->
         <div class="pipeline-viewport">
-          ${this._viewMode === 'kanban' ? this._renderKanbanBoard(jobs) : this._renderTableView(jobs)}
+          ${
+            jobs.length === 0
+              ? this._renderFirstRun()
+              : this._viewMode === 'kanban'
+                ? this._renderKanbanBoard(jobs)
+                : this._renderTableView(jobs)
+          }
         </div>
 
-        <!-- ── Modal Dialog ──────────────────────────────────────── -->
-        <div class="job-modal-overlay" id="job-modal" hidden>
+        <!-- ── Add / edit dialog ──────────────────────────────────── -->
+        <div class="job-modal-overlay" id="job-modal" hidden aria-hidden="true">
           <div class="job-modal glass-card-elevated" role="dialog" aria-labelledby="job-modal-title" aria-modal="true">
             <div class="job-modal-header">
               <div class="modal-header-info">
-                <h3 id="job-modal-title">Add Job Application</h3>
-                <p class="modal-subtitle">Record role details, compensation, and interview progress.</p>
+                <h3 id="job-modal-title">Add job application</h3>
+                <p class="modal-subtitle">Company and role are all you need. Everything else can wait.</p>
               </div>
-              <button class="btn btn-ghost btn-icon-sm" id="btn-modal-close" aria-label="Close modal">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <button type="button" class="btn btn-ghost btn-icon-sm" id="btn-modal-close" aria-label="Close dialog">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
               </button>
@@ -114,63 +164,74 @@ window.KairosJobTrackerView = {
 
             <form id="job-form" class="job-modal-body" novalidate>
               <div class="form-row form-row-2">
-                <div>
-                  <label class="input-label" for="job-company">Company Name <span class="req">*</span></label>
+                <div class="field">
+                  <label class="input-label" for="job-company">Company <span class="req" aria-hidden="true">*</span></label>
                   <input type="text" id="job-company" class="text-input input-enhanced" required
-                         placeholder="e.g. Google DeepMind" autocomplete="organization"/>
+                         aria-describedby="job-company-error" placeholder="e.g. Google DeepMind" autocomplete="organization"/>
+                  <p class="field-error" id="job-company-error" role="alert" hidden></p>
                 </div>
-                <div>
-                  <label class="input-label" for="job-role">Role Title <span class="req">*</span></label>
+                <div class="field">
+                  <label class="input-label" for="job-role">Role <span class="req" aria-hidden="true">*</span></label>
                   <input type="text" id="job-role" class="text-input input-enhanced" required
-                         placeholder="e.g. Senior AI Engineer"/>
+                         aria-describedby="job-role-error" placeholder="e.g. Senior AI Engineer"/>
+                  <p class="field-error" id="job-role-error" role="alert" hidden></p>
                 </div>
               </div>
 
               <div class="form-row form-row-2">
-                <div>
+                <div class="field">
                   <label class="input-label" for="job-location">Location</label>
                   <input type="text" id="job-location" class="text-input input-enhanced" placeholder="Remote / London / SF"/>
                 </div>
-                <div>
-                  <label class="input-label" for="job-salary">Compensation / Salary</label>
-                  <input type="text" id="job-salary" class="text-input input-enhanced" placeholder="e.g. £120k – £150k + Equity"/>
+                <div class="field">
+                  <label class="input-label" for="job-salary">Compensation</label>
+                  <input type="text" id="job-salary" class="text-input input-enhanced" placeholder="e.g. £120k – £150k + equity"/>
                 </div>
               </div>
 
-              <!-- Interactive Stage Radio Card Picker -->
-              <div class="form-row">
-                <label class="input-label">Pipeline Stage</label>
+              <fieldset class="form-row stage-fieldset">
+                <legend class="input-label">Stage</legend>
                 <div class="stage-picker-grid" id="stage-picker-grid">
-                  ${this._stages.map((s) => `
-                    <label class="stage-picker-card" data-stage="${s.id}">
+                  ${this._stages
+                    .map(
+                      (s) => `
+                    <label class="stage-picker-card" data-stage="${s.id}" style="--stage-color: var(--stage-${s.id});">
                       <input type="radio" name="job-stage-radio" value="${s.id}" class="hidden" />
-                      <span class="stage-picker-icon">${s.icon}</span>
+                      <span class="stage-picker-icon">${this._stageIcon(s.id, 16)}</span>
                       <span class="stage-picker-title">${s.title}</span>
                     </label>
-                  `).join('')}
+                  `
+                    )
+                    .join('')}
                 </div>
-              </div>
+              </fieldset>
 
               <div class="form-row form-row-2">
-                <div>
-                  <label class="input-label" for="job-match">ATS Match Score (%)</label>
-                  <input type="number" id="job-match" class="text-input input-enhanced" min="0" max="100" value="85"/>
+                <div class="field">
+                  <label class="input-label" for="job-match">Match score</label>
+                  <input type="number" id="job-match" class="text-input input-enhanced" min="0" max="100" value="85"
+                         aria-describedby="job-match-hint" inputmode="numeric"/>
+                  <p class="field-hint" id="job-match-hint">How well your CV fits the posting, 0–100.</p>
                 </div>
-                <div>
-                  <label class="input-label" for="job-tags">Tags <span class="hint-text">(comma-separated)</span></label>
-                  <input type="text" id="job-tags" class="text-input input-enhanced" placeholder="AI/LLM, Remote, Staff, React"/>
+                <div class="field">
+                  <label class="input-label" for="job-tags">Tags</label>
+                  <input type="text" id="job-tags" class="text-input input-enhanced"
+                         aria-describedby="job-tags-hint" placeholder="AI/LLM, Remote, Staff"/>
+                  <p class="field-hint" id="job-tags-hint">Separate with commas.</p>
                 </div>
               </div>
 
-              <div class="form-row">
-                <label class="input-label" for="job-notes">Application Notes</label>
+              <div class="form-row field">
+                <label class="input-label" for="job-notes">Notes</label>
                 <textarea id="job-notes" class="text-input input-enhanced" rows="3"
-                          placeholder="Referral contact, key requirements, interview preparation notes…"></textarea>
+                          placeholder="Referral contact, key requirements, prep notes…"></textarea>
               </div>
 
               <div class="job-modal-footer">
                 <button type="button" class="btn btn-secondary" id="btn-modal-cancel">Cancel</button>
-                <button type="submit" class="btn btn-gold" id="btn-modal-save">Save Application</button>
+                <button type="submit" class="btn btn-gold" id="btn-modal-save">
+                  <span class="btn-label">Save application</span>
+                </button>
               </div>
             </form>
           </div>
@@ -182,73 +243,180 @@ window.KairosJobTrackerView = {
     this._bindEvents(container, state, onNavigate);
   },
 
-  // ── Stats Strip Renderer ──────────────────────────────────────────────────
+  // ── Header summary ────────────────────────────────────────────────────────
+  // Replaces a fixed marketing sentence with the state of the pipeline. On an
+  // empty board it says what the screen is for instead of describing features
+  // the user has not reached yet.
+  _headerSummary(jobs) {
+    if (!jobs.length) {
+      return 'Every role you are chasing, on one board — stage, compensation, and what happens next.';
+    }
+    const counts = this._stages.map((s) => ({
+      s,
+      n: jobs.filter((j) => j.stage === s.id).length,
+    }));
+    const live = counts.filter((c) => c.n && c.s.id !== 'rejected');
+    if (!live.length) return `${jobs.length} archived · nothing active`;
+    return live.map((c) => `${c.n} ${c.s.title.toLowerCase()}`).join(' · ');
+  },
+
+  // ── Metrics ───────────────────────────────────────────────────────────────
 
   _renderStats(jobs) {
     const total = jobs.length;
     const interviewing = jobs.filter((j) => j.stage === 'interview').length;
     const offers = jobs.filter((j) => j.stage === 'offer').length;
-    const avgMatch = total
-      ? Math.round(jobs.reduce((s, j) => s + (Number(j.matchScore) || 0), 0) / total)
-      : 0;
 
+    // Only rows that carry a real score participate. Previously an unscored
+    // application was averaged in as a zero, so the headline number fell every
+    // time the user added a job — the opposite of what the action means.
+    const scored = jobs.filter(
+      (j) => j.matchScore !== undefined && j.matchScore !== null && j.matchScore !== ''
+    );
+    const avgMatch = scored.length
+      ? Math.round(scored.reduce((s, j) => s + (Number(j.matchScore) || 0), 0) / scored.length)
+      : null;
+
+    const card = ({ filter, tone, icon, value, label, note }) => {
+      const active = filter && this._activeStageFilter === filter;
+      const tag = filter ? 'button' : 'div';
+      const attrs = filter
+        ? `type="button" data-filter="${filter}" aria-pressed="${active}"`
+        : 'aria-hidden="false"';
+      return `
+        <${tag} class="stat-card-mini glass-card ${active ? 'active-filter' : ''}" ${attrs}>
+          <div class="stat-icon-wrap ${tone}">${icon}</div>
+          <div class="stat-info">
+            <div class="stat-val-num">${value}</div>
+            <div class="stat-val-label">${label}</div>
+          </div>
+          ${note ? `<div class="stat-val-note">${note}</div>` : ''}
+        </${tag}>`;
+    };
+
+    const svg = (paths) =>
+      `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+    return [
+      card({
+        filter: 'all',
+        tone: 'violet',
+        icon: svg(
+          '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'
+        ),
+        value: total,
+        label: total === 1 ? 'Application' : 'Applications',
+        note: this._activeStageFilter === 'all' ? 'Showing all' : 'Show all',
+      }),
+      card({
+        filter: 'interview',
+        tone: 'gold',
+        icon: svg(this._stageIcons.interview),
+        value: interviewing,
+        label: 'Interviewing',
+        note: interviewing ? 'Filter to these' : 'None scheduled',
+      }),
+      card({
+        filter: 'offer',
+        tone: 'green',
+        icon: svg(this._stageIcons.offer),
+        value: offers,
+        label: offers === 1 ? 'Offer' : 'Offers',
+        note: offers ? 'Filter to these' : 'None yet',
+      }),
+      // Suppressed entirely when nothing is scored — a "0%" placeholder reads
+      // as a bad result rather than as missing data.
+      avgMatch === null
+        ? card({
+            tone: 'blue',
+            icon: svg(
+              '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
+            ),
+            value: '—',
+            label: 'Avg match',
+            note: 'Add a score to track',
+          })
+        : card({
+            tone: 'blue',
+            icon: svg(
+              '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
+            ),
+            value: `${avgMatch}%`,
+            label: 'Avg match',
+            note: `Across ${scored.length} scored`,
+          }),
+    ].join('');
+  },
+
+  // ── First run ─────────────────────────────────────────────────────────────
+  // An empty board previously rendered five columns of dashed drop zones. That
+  // is a scaffold, not an onboarding: it shows the machinery before the user
+  // has any reason to care about it.
+  // Keeps the #kanban-board id — the board is still the region being described,
+  // it just has nothing in it yet, and downstream code (and the e2e suite)
+  // treats that id as "the pipeline surface".
+  _renderFirstRun() {
     return `
-      <div class="stat-card-mini glass-card ${this._activeStageFilter === 'all' ? 'active-filter' : ''}" data-filter="all" title="Click to view all applications">
-        <div class="stat-icon-wrap violet">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+      <div id="kanban-board" class="kanban-board-empty">
+      <div class="tracker-first-run glass-card">
+        <div class="empty-state-icon empty-state-icon-lg">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="7" width="20" height="14" rx="2"/>
+            <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
+          </svg>
         </div>
-        <div class="stat-info">
-          <div class="stat-val-num">${total}</div>
-          <div class="stat-val-label">Total Applications</div>
+        <h3 class="empty-state-title">No applications tracked yet</h3>
+        <p class="empty-state-description">
+          Add the first role you are chasing. Cards move left to right as you progress —
+          drag them, or use the arrow keys when a card is focused.
+        </p>
+        <div class="tracker-first-run-stages" aria-hidden="true">
+          ${this._stages
+            .map(
+              (s, i) => `
+            <span class="first-run-stage" style="--stage-color: var(--stage-${s.id});">
+              ${this._stageIcon(s.id, 13)} ${s.title}
+            </span>
+            ${i < this._stages.length - 1 ? '<span class="first-run-arrow">→</span>' : ''}
+          `
+            )
+            .join('')}
         </div>
+        <button class="btn btn-gold btn-lg" id="btn-empty-add-job">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+          Add your first application
+        </button>
       </div>
-
-      <div class="stat-card-mini glass-card ${this._activeStageFilter === 'interview' ? 'active-filter' : ''}" data-filter="interview" title="Click to filter Interviewing applications">
-        <div class="stat-icon-wrap gold">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-        </div>
-        <div class="stat-info">
-          <div class="stat-val-num">${interviewing}</div>
-          <div class="stat-val-label">Interviewing</div>
-        </div>
-      </div>
-
-      <div class="stat-card-mini glass-card ${this._activeStageFilter === 'offer' ? 'active-filter' : ''}" data-filter="offer" title="Click to filter Offers">
-        <div class="stat-icon-wrap green">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-        </div>
-        <div class="stat-info">
-          <div class="stat-val-num">${offers}</div>
-          <div class="stat-val-label">Offers Received</div>
-        </div>
-      </div>
-
-      <div class="stat-card-mini glass-card">
-        <div class="stat-icon-wrap blue">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-        </div>
-        <div class="stat-info">
-          <div class="stat-val-num">${avgMatch}%</div>
-          <div class="stat-val-label">Avg Candidate Match</div>
-        </div>
       </div>
     `;
   },
 
-  // ── Kanban Board Renderer ─────────────────────────────────────────────────
+  // ── Kanban ────────────────────────────────────────────────────────────────
 
-  _renderKanbanBoard(jobs) {
-    const q = this._searchQuery.toLowerCase();
-    const filteredJobs = jobs.filter((j) => {
+  _filter(jobs) {
+    const q = this._searchQuery.toLowerCase().trim();
+    return jobs.filter((j) => {
       if (this._activeStageFilter !== 'all' && j.stage !== this._activeStageFilter) return false;
       if (!q) return true;
       return (
-        j.company.toLowerCase().includes(q) ||
-        j.role.toLowerCase().includes(q) ||
-        (j.location || '').toLowerCase().includes(q) ||
-        (j.tags || []).some((t) => t.toLowerCase().includes(q))
+        String(j.company || '')
+          .toLowerCase()
+          .includes(q) ||
+        String(j.role || '')
+          .toLowerCase()
+          .includes(q) ||
+        String(j.location || '')
+          .toLowerCase()
+          .includes(q) ||
+        (j.tags || []).some((t) => String(t).toLowerCase().includes(q))
       );
     });
+  },
+
+  _renderKanbanBoard(jobs) {
+    const filteredJobs = this._filter(jobs);
 
     return `
       <div class="kanban-board" id="kanban-board">
@@ -256,29 +424,32 @@ window.KairosJobTrackerView = {
           .map((stage) => {
             const stageJobs = filteredJobs.filter((j) => j.stage === stage.id);
             return `
-              <div class="kanban-column glass-card" data-stage="${stage.id}" style="--stage-color: ${stage.color}; --stage-bg-dim: ${stage.bgDim};">
+              <section class="kanban-column glass-card" data-stage="${stage.id}"
+                       style="--stage-color: var(--stage-${stage.id}); --stage-bg-dim: var(--stage-${stage.id}-dim);"
+                       aria-label="${stage.title}, ${stageJobs.length} application${stageJobs.length === 1 ? '' : 's'}">
                 <div class="kanban-column-header">
                   <div class="kanban-column-title">
-                    <span class="stage-icon-badge" style="background: ${stage.bgDim}; color: ${stage.color};">${stage.icon}</span>
+                    <span class="stage-icon-badge">${this._stageIcon(stage.id, 13)}</span>
                     <span class="stage-name">${stage.title}</span>
                     <span class="column-count-pill">${stageJobs.length}</span>
                   </div>
-                  <button class="btn-col-add" data-stage="${stage.id}" title="Add application to ${stage.title}">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                  <button class="btn-col-add" data-stage="${stage.id}"
+                          aria-label="Add application to ${stage.title}" title="Add to ${stage.title}">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                   </button>
                 </div>
 
-                <div class="kanban-column-body" data-stage="${stage.id}">
+                <div class="kanban-column-body k-stagger" data-stage="${stage.id}">
                   ${
                     stageJobs.length === 0
                       ? `<div class="kanban-empty-drop" data-stage="${stage.id}">
-                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4"><path d="M12 5v14M5 12h14"/></svg>
-                          <span>Drop card here or click +</span>
+                          <span class="kanban-empty-hint">${this._escape(stage.subtitle)}</span>
+                          <button type="button" class="kanban-empty-add" data-stage="${stage.id}">Add here</button>
                          </div>`
                       : stageJobs.map((job) => this._renderKanbanCard(job, stage)).join('')
                   }
                 </div>
-              </div>
+              </section>
             `;
           })
           .join('')}
@@ -287,40 +458,57 @@ window.KairosJobTrackerView = {
   },
 
   _renderKanbanCard(job, stage) {
+    const hasScore =
+      job.matchScore !== undefined && job.matchScore !== null && job.matchScore !== '';
     const score = Number(job.matchScore) || 0;
     const scoreClass = score >= 85 ? 'score-high' : score >= 70 ? 'score-mid' : 'score-low';
     const initial = (job.company || 'C').charAt(0).toUpperCase();
+    const stageIndex = this._stages.findIndex((s) => s.id === stage.id);
 
     return `
-      <div class="kanban-card glass-card-elevated" data-id="${job.id}" draggable="true" tabindex="0" role="button" aria-label="${this._escape(job.role)} at ${this._escape(job.company)}">
-        <div class="card-accent-bar" style="background: ${stage.color};"></div>
+      <article class="kanban-card glass-card-elevated" data-id="${job.id}" data-stage-index="${stageIndex}"
+               draggable="true" tabindex="0" role="button"
+               aria-label="${this._escape(job.role)} at ${this._escape(job.company)}, ${stage.title}. Press Enter to edit, left or right arrow to change stage.">
+        <div class="card-accent-bar"></div>
 
         <div class="card-top-row">
           <div class="company-brand">
-            <span class="company-avatar" style="background: linear-gradient(135deg, ${stage.color} 0%, var(--k-violet) 100%);">${initial}</span>
+            <span class="company-avatar" aria-hidden="true">${this._escape(initial)}</span>
             <span class="company-name">${this._escape(job.company)}</span>
           </div>
-          <span class="match-score-badge ${scoreClass}">${score}% Match</span>
+          ${
+            hasScore
+              ? `<span class="match-score-badge ${scoreClass}" title="CV match score">${score}%</span>`
+              : ''
+          }
         </div>
 
         <div class="role-title">${this._escape(job.role)}</div>
 
         <div class="card-details-row">
-          <span class="detail-badge" title="Location">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-            ${this._escape(job.location || 'Remote')}
-          </span>
-          <span class="detail-badge" title="Salary">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-            ${this._escape(job.salary || 'Competitive')}
-          </span>
+          ${
+            job.location
+              ? `<span class="detail-badge">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  ${this._escape(job.location)}
+                </span>`
+              : ''
+          }
+          ${
+            job.salary
+              ? `<span class="detail-badge">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                  ${this._escape(job.salary)}
+                </span>`
+              : ''
+          }
         </div>
 
         ${
           job.notes
-            ? `<div class="card-notes-preview" title="${this._escape(job.notes)}">
-                ${this._escape(job.notes.length > 80 ? job.notes.slice(0, 80) + '…' : job.notes)}
-              </div>`
+            ? `<div class="card-notes-preview">${this._escape(
+                job.notes.length > 80 ? job.notes.slice(0, 80) + '…' : job.notes
+              )}</div>`
             : ''
         }
 
@@ -334,77 +522,79 @@ window.KairosJobTrackerView = {
         }
 
         <div class="card-bottom-row">
-          <span class="job-date-text">${job.date || 'Added recently'}</span>
+          <span class="job-date-text">${this._escape(job.date || 'Recently added')}</span>
           <div class="card-actions-group">
-            <button class="btn-card-action btn-edit-job" data-id="${job.id}" title="Edit Application">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            <button class="btn-card-action btn-edit-job" data-id="${job.id}" aria-label="Edit ${this._escape(job.company)} application">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
             </button>
-            <button class="btn-card-action btn-delete-job" data-id="${job.id}" title="Delete Application">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            <button class="btn-card-action btn-card-danger btn-delete-job" data-id="${job.id}" aria-label="Delete ${this._escape(job.company)} application">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
             </button>
           </div>
         </div>
-      </div>
+      </article>
     `;
   },
 
-  // ── Table View Renderer ───────────────────────────────────────────────────
+  // ── Table ─────────────────────────────────────────────────────────────────
 
   _renderTableView(jobs) {
-    const q = this._searchQuery.toLowerCase();
-    const filteredJobs = jobs.filter((j) => {
-      if (this._activeStageFilter !== 'all' && j.stage !== this._activeStageFilter) return false;
-      if (!q) return true;
-      return (
-        j.company.toLowerCase().includes(q) ||
-        j.role.toLowerCase().includes(q) ||
-        (j.location || '').toLowerCase().includes(q)
-      );
-    });
+    const filteredJobs = this._filter(jobs);
 
     return `
       <div class="table-container glass-card">
         <table class="pipeline-table">
+          <caption class="sr-only">Job applications, ${filteredJobs.length} shown</caption>
           <thead>
             <tr>
-              <th>Company</th>
-              <th>Role Title</th>
-              <th>Stage</th>
-              <th>Location</th>
-              <th>Compensation</th>
-              <th>ATS Match</th>
-              <th>Date</th>
-              <th style="text-align:right;">Actions</th>
+              <th scope="col">Company</th>
+              <th scope="col">Role</th>
+              <th scope="col">Stage</th>
+              <th scope="col">Location</th>
+              <th scope="col">Compensation</th>
+              <th scope="col" class="th-num">Match</th>
+              <th scope="col">Added</th>
+              <th scope="col" class="th-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
             ${
               filteredJobs.length === 0
-                ? `<tr><td colspan="8" class="table-empty">No job applications found matching your criteria.</td></tr>`
+                ? `<tr><td colspan="8" class="table-empty">${
+                    this._searchQuery.trim()
+                      ? `Nothing matches “${this._escape(this._searchQuery)}”. Clear the filter to see all ${jobs.length}.`
+                      : 'No applications in this stage yet.'
+                  }</td></tr>`
                 : filteredJobs
                     .map((job) => {
-                      const stageObj = this._stages.find((s) => s.id === job.stage) || this._stages[1];
+                      const stageObj =
+                        this._stages.find((s) => s.id === job.stage) || this._stages[1];
+                      const hasScore =
+                        job.matchScore !== undefined &&
+                        job.matchScore !== null &&
+                        job.matchScore !== '';
                       const score = Number(job.matchScore) || 0;
-                      const scoreClass = score >= 85 ? 'score-high' : score >= 70 ? 'score-mid' : 'score-low';
+                      const scoreClass =
+                        score >= 85 ? 'score-high' : score >= 70 ? 'score-mid' : 'score-low';
                       return `
-                        <tr class="table-row-interactive btn-edit-job" data-id="${job.id}">
+                        <tr class="table-row-interactive btn-edit-job" data-id="${job.id}" tabindex="0">
                           <td class="td-company">
-                            <span class="company-avatar" style="background: linear-gradient(135deg, ${stageObj.color} 0%, var(--k-violet) 100%);">${(job.company || 'C').charAt(0)}</span>
+                            <span class="company-avatar" style="--stage-color: var(--stage-${stageObj.id});" aria-hidden="true">${this._escape((job.company || 'C').charAt(0).toUpperCase())}</span>
                             <strong>${this._escape(job.company)}</strong>
                           </td>
                           <td class="td-role">${this._escape(job.role)}</td>
                           <td>
-                            <span class="stage-badge" style="background:${stageObj.bgDim};color:${stageObj.color};border:1px solid ${stageObj.color}33;">
-                              ${stageObj.icon} ${stageObj.title}
+                            <span class="stage-badge" style="--stage-color: var(--stage-${stageObj.id}); --stage-bg-dim: var(--stage-${stageObj.id}-dim);">
+                              ${this._stageIcon(stageObj.id, 12)} ${stageObj.title}
                             </span>
                           </td>
-                          <td>${this._escape(job.location || 'Remote')}</td>
-                          <td>${this._escape(job.salary || 'Competitive')}</td>
-                          <td><span class="match-score-badge ${scoreClass}">${score}%</span></td>
-                          <td class="td-date">${job.date || 'Recent'}</td>
-                          <td style="text-align:right;" onclick="event.stopPropagation()">
+                          <td>${this._escape(job.location || '—')}</td>
+                          <td>${this._escape(job.salary || '—')}</td>
+                          <td class="td-num">${hasScore ? `<span class="match-score-badge ${scoreClass}">${score}%</span>` : '—'}</td>
+                          <td class="td-date">${this._escape(job.date || '—')}</td>
+                          <td class="td-actions">
                             <button class="btn btn-ghost btn-xs btn-edit-job" data-id="${job.id}">Edit</button>
-                            <button class="btn btn-ghost btn-xs btn-delete-job" data-id="${job.id}" style="color:#ef4444;">Delete</button>
+                            <button class="btn btn-ghost btn-xs btn-danger-text btn-delete-job" data-id="${job.id}">Delete</button>
                           </td>
                         </tr>
                       `;
@@ -417,69 +607,145 @@ window.KairosJobTrackerView = {
     `;
   },
 
-  // ── Event Binding ─────────────────────────────────────────────────────────
+  // ── Events ────────────────────────────────────────────────────────────────
 
   _bindEvents(container, state, onNavigate) {
-    // View mode switch
+    const rerender = () => this.render(container, Store._state, onNavigate);
+
     container.querySelector('#btn-view-kanban')?.addEventListener('click', () => {
+      if (this._viewMode === 'kanban') return;
       this._viewMode = 'kanban';
-      this.render(container, Store._state, onNavigate);
+      rerender();
     });
 
     container.querySelector('#btn-view-table')?.addEventListener('click', () => {
+      if (this._viewMode === 'table') return;
       this._viewMode = 'table';
-      this.render(container, Store._state, onNavigate);
+      rerender();
     });
 
-    // Stat card filter clicks
+    // Stat cards double as stage filters. Toggling off returns to 'all'.
     container.querySelectorAll('.stat-card-mini[data-filter]').forEach((card) => {
       card.addEventListener('click', () => {
         const filter = card.dataset.filter;
-        this._activeStageFilter = this._activeStageFilter === filter ? 'all' : filter;
-        this.render(container, Store._state, onNavigate);
+        this._activeStageFilter =
+          filter === 'all' || this._activeStageFilter === filter ? 'all' : filter;
+        rerender();
       });
     });
 
-    // Column header '+' button
-    container.querySelectorAll('.btn-col-add').forEach((btn) => {
+    // Every "add" affordance funnels into one modal, pre-seeded with the stage
+    // the user clicked from, so the common case needs no extra choice.
+    const openAdd = (trigger, stage) => {
+      this._editingId = null;
+      this._lastTrigger = trigger || null;
+      this._openModal(null, stage || 'applied');
+    };
+
+    container.querySelectorAll('.btn-col-add, .kanban-empty-add').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const stage = btn.dataset.stage;
-        this._editingId = null;
-        this._openModal(null, stage);
+        openAdd(btn, btn.dataset.stage);
       });
     });
 
-    // Open add modal
-    container.querySelector('#btn-add-job')?.addEventListener('click', () => {
-      this._editingId = null;
-      this._openModal(null);
-    });
+    container
+      .querySelector('#btn-add-job')
+      ?.addEventListener('click', (e) => openAdd(e.currentTarget));
+    container
+      .querySelector('#btn-empty-add-job')
+      ?.addEventListener('click', (e) => openAdd(e.currentTarget));
 
-    // Close modal triggers
-    const closeModal = () => this._closeModal();
+    // ── Modal dismissal ──────────────────────────────────────────────────
+    const closeModal = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      this._closeModal();
+    };
+
     container.querySelector('#btn-modal-close')?.addEventListener('click', closeModal);
     container.querySelector('#btn-modal-cancel')?.addEventListener('click', closeModal);
-    container.querySelector('#job-modal')?.addEventListener('click', (e) => {
-      if (e.target.id === 'job-modal') closeModal();
-    });
 
-    // Form submit
+    const modalEl = container.querySelector('#job-modal');
+    if (modalEl) {
+      modalEl.addEventListener('click', (e) => {
+        if (e.target === modalEl) closeModal(e);
+      });
+    }
+
+    // Escape closes; Tab is trapped inside the dialog so keyboard focus cannot
+    // wander onto the inert page behind the scrim.
+    const onKeyDown = (e) => {
+      const modal = this._container?.querySelector('#job-modal');
+      const isOpen = modal && (modal.classList.contains('is-open') || !modal.hidden);
+      if (!isOpen) return;
+
+      if (e.key === 'Escape' || e.keyCode === 27) {
+        e.preventDefault();
+        this._closeModal();
+        return;
+      }
+
+      if (e.key === 'Tab') {
+        const focusables = [
+          ...modal.querySelectorAll(
+            'button, input:not(.hidden), textarea, select, [tabindex]:not([tabindex="-1"])'
+          ),
+        ].filter((el) => el.offsetParent !== null);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    if (this._modalKeyHandler) {
+      document.removeEventListener('keydown', this._modalKeyHandler);
+    }
+    this._modalKeyHandler = onKeyDown;
+    document.addEventListener('keydown', this._modalKeyHandler);
+
     container.querySelector('#job-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
+      e.stopPropagation();
       this._saveJob(container);
     });
 
-    // Search filter
+    // Clear a field's error the moment the user starts fixing it — leaving it
+    // on screen while they type reads as "still wrong".
+    ['#job-company', '#job-role'].forEach((sel) => {
+      container.querySelector(sel)?.addEventListener('input', (e) => {
+        if (e.target.value.trim()) this._clearFieldError(e.target);
+      });
+    });
+
+    // ── Search ───────────────────────────────────────────────────────────
+    // Filters in place rather than re-rendering: the board keeps its scroll
+    // position and cards do not flash out and back in on every keystroke.
     container.querySelector('#job-search')?.addEventListener('input', (e) => {
       this._searchQuery = e.target.value;
       const q = this._searchQuery.toLowerCase().trim();
 
       if (this._viewMode === 'kanban') {
-        container.querySelectorAll('.kanban-card').forEach((card) => {
-          const company = card.querySelector('.company-name')?.textContent.toLowerCase() || '';
-          const role = card.querySelector('.role-title')?.textContent.toLowerCase() || '';
-          card.style.display = !q || company.includes(q) || role.includes(q) ? '' : 'none';
+        container.querySelectorAll('.kanban-column').forEach((col) => {
+          let visible = 0;
+          col.querySelectorAll('.kanban-card').forEach((card) => {
+            const company = card.querySelector('.company-name')?.textContent.toLowerCase() || '';
+            const role = card.querySelector('.role-title')?.textContent.toLowerCase() || '';
+            const match = !q || company.includes(q) || role.includes(q);
+            card.style.display = match ? '' : 'none';
+            if (match) visible++;
+          });
+          const pill = col.querySelector('.column-count-pill');
+          if (pill) pill.textContent = String(visible);
+          col.classList.toggle('column-filtered-empty', q !== '' && visible === 0);
         });
       } else {
         container.querySelectorAll('.pipeline-table tbody tr').forEach((tr) => {
@@ -496,43 +762,152 @@ window.KairosJobTrackerView = {
   },
 
   _bindCardActions(container) {
-    // Click card to edit
+    const openEdit = (id, trigger) => {
+      const job = (Store._state.jobApplications || []).find((j) => j.id === id);
+      if (!job) return;
+      this._editingId = id;
+      this._lastTrigger = trigger || null;
+      this._openModal(job);
+    };
+
     container.querySelectorAll('.kanban-card').forEach((card) => {
       card.addEventListener('click', (e) => {
         if (e.target.closest('.btn-card-action')) return;
-        const id = card.dataset.id;
-        const job = (Store._state.jobApplications || []).find((j) => j.id === id);
-        if (job) {
-          this._editingId = id;
-          this._openModal(job);
+        openEdit(card.dataset.id, card);
+      });
+
+      // Keyboard parity with drag-and-drop. Without this a keyboard-only user
+      // can read the board but can never advance an application on it.
+      card.addEventListener('keydown', (e) => {
+        if (e.target.closest('.btn-card-action')) return;
+
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openEdit(card.dataset.id, card);
+          return;
         }
+
+        const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!delta) return;
+        e.preventDefault();
+
+        const current = Number(card.dataset.stageIndex);
+        const next = current + delta;
+        if (next < 0 || next >= this._stages.length) return;
+        this._moveJob(card.dataset.id, this._stages[next].id, { refocus: true });
       });
     });
 
-    // Edit action button
-    container.querySelectorAll('.btn-edit-job').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
+    container.querySelectorAll('.btn-edit-job').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (e.target.closest('.btn-delete-job')) return;
         e.stopPropagation();
-        const id = btn.dataset.id;
-        const job = (Store._state.jobApplications || []).find((j) => j.id === id);
-        if (job) {
-          this._editingId = id;
-          this._openModal(job);
-        }
+        openEdit(el.dataset.id, el);
       });
     });
 
-    // Delete action button
+    container.querySelectorAll('.table-row-interactive').forEach((row) => {
+      row.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        openEdit(row.dataset.id, row);
+      });
+    });
+
+    // Destructive, but trivially reversible — so it is reversible rather than
+    // confirmed. A confirm() dialog costs every user a click to protect
+    // against a mistake that Undo already covers.
     container.querySelectorAll('.btn-delete-job').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
+        e.preventDefault();
         const id = btn.dataset.id;
-        if (!confirm('Are you sure you want to remove this application from your pipeline?')) return;
         const s = Store._state;
-        s.jobApplications = (s.jobApplications || []).filter((j) => j.id !== id);
+        const list = s.jobApplications || [];
+        const index = list.findIndex((j) => j.id === id);
+        if (index === -1) return;
+
+        const removed = list[index];
+        s.jobApplications = list.filter((j) => j.id !== id);
         Store.save();
         this.render(container, s, this._onNavigate);
+
+        this._showUndoToast(container, `Removed ${removed.company || 'application'}`, () => {
+          const restored = Store._state.jobApplications || [];
+          restored.splice(Math.min(index, restored.length), 0, removed);
+          Store._state.jobApplications = restored;
+          Store.save();
+          this.render(container, Store._state, this._onNavigate);
+        });
       });
+    });
+  },
+
+  // Single path for every stage change — drag, keyboard, or otherwise — so the
+  // persistence and re-render behaviour cannot drift between them.
+  _moveJob(id, newStage, { refocus = false } = {}) {
+    const job = (Store._state.jobApplications || []).find((j) => j.id === id);
+    if (!job || job.stage === newStage) return;
+
+    if (typeof Store.updateJobStage === 'function') {
+      Store.updateJobStage(id, newStage);
+    } else {
+      job.stage = newStage;
+      Store.save();
+    }
+
+    this.render(this._container, Store._state, this._onNavigate);
+
+    if (refocus) {
+      const moved = this._container?.querySelector(`.kanban-card[data-id="${id}"]`);
+      moved?.focus();
+      this._announce(`Moved to ${this._stages.find((s) => s.id === newStage)?.title || newStage}`);
+    }
+  },
+
+  // Off-screen live region: a card silently jumping columns is invisible to a
+  // screen reader, so the outcome is spoken.
+  _announce(message) {
+    let region = document.getElementById('tracker-live-region');
+    if (!region) {
+      region = document.createElement('div');
+      region.id = 'tracker-live-region';
+      region.className = 'sr-only';
+      region.setAttribute('role', 'status');
+      region.setAttribute('aria-live', 'polite');
+      document.body.appendChild(region);
+    }
+    region.textContent = message;
+  },
+
+  _showUndoToast(container, message, onUndo) {
+    container.querySelector('#tracker-undo-toast')?.remove();
+
+    const toast = document.createElement('div');
+    toast.id = 'tracker-undo-toast';
+    toast.className = 'k-undo-toast tracker-undo-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+
+    const label = document.createElement('span');
+    label.textContent = message;
+
+    const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
+    undoBtn.className = 'k-undo-btn';
+    undoBtn.textContent = 'Undo';
+
+    toast.append(label, undoBtn);
+    container.appendChild(toast);
+
+    const dismiss = () => {
+      clearTimeout(timer);
+      toast.remove();
+    };
+    const timer = setTimeout(dismiss, 6000);
+    undoBtn.addEventListener('click', () => {
+      dismiss();
+      onUndo();
     });
   },
 
@@ -545,12 +920,19 @@ window.KairosJobTrackerView = {
         card.classList.add('dragging');
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', draggedId);
-        setTimeout(() => (card.style.opacity = '0.4'), 0);
+        // Highlight only the columns the card is not already in.
+        container.querySelectorAll('.kanban-column').forEach((col) => {
+          if (col.dataset.stage !== card.closest('.kanban-column')?.dataset.stage) {
+            col.classList.add('drop-candidate');
+          }
+        });
       });
 
       card.addEventListener('dragend', () => {
         card.classList.remove('dragging');
-        card.style.opacity = '';
+        container.querySelectorAll('.kanban-column').forEach((col) => {
+          col.classList.remove('drop-candidate');
+        });
         container.querySelectorAll('.kanban-column-body').forEach((col) => {
           col.classList.remove('drag-over');
         });
@@ -566,9 +948,7 @@ window.KairosJobTrackerView = {
       });
 
       col.addEventListener('dragleave', (e) => {
-        if (!col.contains(e.relatedTarget)) {
-          col.classList.remove('drag-over');
-        }
+        if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over');
       });
 
       col.addEventListener('drop', (e) => {
@@ -577,51 +957,56 @@ window.KairosJobTrackerView = {
         const id = e.dataTransfer.getData('text/plain') || draggedId;
         const newStage = col.dataset.stage;
         if (!id || !newStage) return;
-
-        const job = (Store._state.jobApplications || []).find((j) => j.id === id);
-        if (!job || job.stage === newStage) return;
-
-        if (typeof Store.updateJobStage === 'function') {
-          Store.updateJobStage(id, newStage);
-        } else {
-          job.stage = newStage;
-          Store.save();
-        }
-        this.render(container, Store._state, this._onNavigate);
+        this._moveJob(id, newStage);
       });
     });
   },
 
-  // ── Modal Operations ──────────────────────────────────────────────────────
+  // ── Modal ─────────────────────────────────────────────────────────────────
 
   _openModal(job, defaultStage = 'applied') {
-    const modal = this._container.querySelector('#job-modal');
-    const title = this._container.querySelector('#job-modal-title');
+    const modal = this._container?.querySelector('#job-modal');
+    const title = this._container?.querySelector('#job-modal-title');
     if (!modal) return;
 
-    title.textContent = job ? 'Edit Job Application' : 'Add Job Application';
+    if (title) title.textContent = job ? 'Edit job application' : 'Add job application';
 
-    this._container.querySelector('#job-company').value = job?.company || '';
-    this._container.querySelector('#job-role').value = job?.role || '';
-    this._container.querySelector('#job-location').value = job?.location || '';
-    this._container.querySelector('#job-salary').value = job?.salary || '';
-    this._container.querySelector('#job-match').value = job?.matchScore ?? 85;
-    this._container.querySelector('#job-tags').value = (job?.tags || []).join(', ');
-    this._container.querySelector('#job-notes').value = job?.notes || '';
+    const saveBtn = this._container.querySelector('#btn-modal-save .btn-label');
+    if (saveBtn) saveBtn.textContent = job ? 'Save changes' : 'Save application';
 
-    // Bind Stage Radio Cards
+    const companyEl = this._container.querySelector('#job-company');
+    const roleEl = this._container.querySelector('#job-role');
+    const locationEl = this._container.querySelector('#job-location');
+    const salaryEl = this._container.querySelector('#job-salary');
+    const matchEl = this._container.querySelector('#job-match');
+    const tagsEl = this._container.querySelector('#job-tags');
+    const notesEl = this._container.querySelector('#job-notes');
+
+    if (companyEl) companyEl.value = job?.company || '';
+    if (roleEl) roleEl.value = job?.role || '';
+    if (locationEl) locationEl.value = job?.location || '';
+    if (salaryEl) salaryEl.value = job?.salary || '';
+    if (matchEl) matchEl.value = job?.matchScore ?? 85;
+    if (tagsEl) tagsEl.value = (job?.tags || []).join(', ');
+    if (notesEl) notesEl.value = job?.notes || '';
+
+    [companyEl, roleEl].forEach((el) => el && this._clearFieldError(el));
+
     const targetStage = job?.stage || defaultStage;
     const stageCards = this._container.querySelectorAll('.stage-picker-card');
     stageCards.forEach((card) => {
       const radio = card.querySelector('input[type="radio"]');
+      if (!radio) return;
       const isSelected = radio.value === targetStage;
       radio.checked = isSelected;
       card.classList.toggle('selected', isSelected);
 
-      card.onclick = () => {
+      card.onclick = (e) => {
+        e.preventDefault();
         stageCards.forEach((c) => {
           c.classList.remove('selected');
-          c.querySelector('input[type="radio"]').checked = false;
+          const r = c.querySelector('input[type="radio"]');
+          if (r) r.checked = false;
         });
         card.classList.add('selected');
         radio.checked = true;
@@ -629,30 +1014,114 @@ window.KairosJobTrackerView = {
     });
 
     modal.hidden = false;
-    setTimeout(() => this._container.querySelector('#job-company')?.focus(), 50);
+    modal.removeAttribute('hidden');
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    modal.style.removeProperty('display');
+    if (getComputedStyle(modal).display === 'none') {
+      modal.style.setProperty('display', 'flex', 'important');
+    }
+
+    document.body.style.overflow = 'hidden';
+
+    setTimeout(() => companyEl?.focus(), 50);
   },
 
   _closeModal() {
-    const modal = this._container.querySelector('#job-modal');
-    if (modal) modal.hidden = true;
+    const modal = this._container?.querySelector('#job-modal');
+    if (modal) {
+      modal.hidden = true;
+      modal.setAttribute('hidden', '');
+      modal.classList.remove('is-open');
+      modal.setAttribute('aria-hidden', 'true');
+      modal.style.setProperty('display', 'none', 'important');
+    }
+    const form = this._container?.querySelector('#job-form');
+    if (form) form.reset();
+    ['#job-company', '#job-role'].forEach((sel) => {
+      const el = this._container?.querySelector(sel);
+      if (el) this._clearFieldError(el);
+    });
+    const saveBtn = this._container?.querySelector('#btn-modal-save');
+    saveBtn?.classList.remove('is-loading');
+    saveBtn?.removeAttribute('aria-busy');
+
     this._editingId = null;
+    document.body.style.overflow = '';
+
+    // Focus goes back where it came from, so keyboard users are not dumped at
+    // the top of the document after every save or cancel.
+    const trigger = this._lastTrigger;
+    this._lastTrigger = null;
+    if (trigger && document.body.contains(trigger)) {
+      trigger.focus();
+    } else {
+      this._container?.querySelector('#btn-add-job')?.focus();
+    }
+  },
+
+  // ── Validation ────────────────────────────────────────────────────────────
+
+  _setFieldError(input, message) {
+    if (!input) return;
+    input.setAttribute('aria-invalid', 'true');
+    const msg = this._container?.querySelector(`#${input.id}-error`);
+    if (msg) {
+      msg.textContent = message;
+      msg.hidden = false;
+    }
+  },
+
+  _clearFieldError(input) {
+    if (!input) return;
+    input.removeAttribute('aria-invalid');
+    const msg = this._container?.querySelector(`#${input.id}-error`);
+    if (msg) {
+      msg.textContent = '';
+      msg.hidden = true;
+    }
   },
 
   _saveJob(container) {
-    const company = container.querySelector('#job-company')?.value.trim();
-    const role = container.querySelector('#job-role')?.value.trim();
-    if (!company || !role) {
-      alert('Company Name and Role Title are required.');
+    const companyEl = container.querySelector('#job-company');
+    const roleEl = container.querySelector('#job-role');
+    const company = companyEl?.value.trim();
+    const role = roleEl?.value.trim();
+
+    // Errors sit under the field that caused them and focus moves to the first
+    // one. The previous alert() named the problem but left the user to find it.
+    let firstInvalid = null;
+    if (!company) {
+      this._setFieldError(companyEl, 'Enter the company name.');
+      firstInvalid = firstInvalid || companyEl;
+    } else {
+      this._clearFieldError(companyEl);
+    }
+    if (!role) {
+      this._setFieldError(roleEl, 'Enter the role title.');
+      firstInvalid = firstInvalid || roleEl;
+    } else {
+      this._clearFieldError(roleEl);
+    }
+    if (firstInvalid) {
+      firstInvalid.focus();
       return;
     }
 
-    const location = container.querySelector('#job-location')?.value.trim() || 'Remote';
-    const salary = container.querySelector('#job-salary')?.value.trim() || 'Competitive';
+    const location = container.querySelector('#job-location')?.value.trim() || '';
+    const salary = container.querySelector('#job-salary')?.value.trim() || '';
     const selectedRadio = container.querySelector('input[name="job-stage-radio"]:checked');
     const stage = selectedRadio ? selectedRadio.value : 'applied';
-    const matchScore = Math.min(100, Math.max(0, Number(container.querySelector('#job-match')?.value) || 85));
+    const rawMatch = container.querySelector('#job-match')?.value;
+    const matchScore =
+      rawMatch === '' || rawMatch === undefined || rawMatch === null
+        ? null
+        : Math.min(100, Math.max(0, Number(rawMatch) || 0));
     const tagsRaw = container.querySelector('#job-tags')?.value || '';
-    const tags = tagsRaw.split(',').map((t) => t.trim()).filter(Boolean);
+    const tags = tagsRaw
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
     const notes = container.querySelector('#job-notes')?.value.trim() || '';
 
     const payload = {
@@ -664,38 +1133,54 @@ window.KairosJobTrackerView = {
       matchScore,
       tags,
       notes,
-      date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+      date: new Date().toLocaleDateString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }),
     };
 
-    if (this._editingId) {
+    const isEdit = Boolean(this._editingId);
+    if (isEdit) {
       const job = (Store._state.jobApplications || []).find((j) => j.id === this._editingId);
       if (job) {
         Object.assign(job, payload);
         Store.save();
       }
+    } else if (typeof Store.addJobApplication === 'function') {
+      Store.addJobApplication(payload);
     } else {
-      if (typeof Store.addJobApplication === 'function') {
-        Store.addJobApplication(payload);
-      } else {
-        const s = Store._state;
-        s.jobApplications = s.jobApplications || [];
-        s.jobApplications.push({
-          id: 'job_' + Date.now(),
-          ...payload,
-        });
-        Store.save();
-      }
+      const s = Store._state;
+      s.jobApplications = s.jobApplications || [];
+      s.jobApplications.push({ id: 'job_' + Date.now(), ...payload });
+      Store.save();
     }
 
     this._closeModal();
     this.render(container, Store._state, this._onNavigate);
+
+    // Confirm the write happened. Without this the dialog just vanishes and
+    // the user has to hunt the board for their card to know it worked.
+    this._announce(isEdit ? `${company} updated` : `${company} added to ${stage}`);
+    this._flashNewest(container, company);
+  },
+
+  // Brief highlight on the card that was just written, so the eye is led to
+  // the result instead of scanning five columns for it.
+  _flashNewest(container, company) {
+    const cards = [...container.querySelectorAll('.kanban-card')];
+    const target = cards.find((c) => c.querySelector('.company-name')?.textContent === company);
+    if (!target) return;
+    target.classList.add('card-just-saved');
+    setTimeout(() => target.classList.remove('card-just-saved'), 1400);
   },
 
   _escape(str) {
-    return (str || '')
+    return String(str ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   },
 };

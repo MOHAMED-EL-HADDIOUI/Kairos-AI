@@ -7,7 +7,10 @@ class KairosSettingsRepository extends KairosBaseRepository {
   }
 
   async getSetting(key, defaultValue = null) {
-    const res = await this.db.query('SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL LIMIT 1', [key]);
+    const res = await this.db.query(
+      'SELECT value FROM settings WHERE key = ? AND deleted_at IS NULL LIMIT 1',
+      [key]
+    );
     if (res && res.rows && res.rows.length) {
       try {
         return JSON.parse(res.rows[0].value);
@@ -22,7 +25,10 @@ class KairosSettingsRepository extends KairosBaseRepository {
     const stringVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
     const existing = await this.getSetting(key);
     if (existing !== null) {
-      await this.db.query('UPDATE settings SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?', [stringVal, key]);
+      await this.db.query(
+        'UPDATE settings SET value = ?, updated_at = CURRENT_TIMESTAMP WHERE key = ?',
+        [stringVal, key]
+      );
     } else {
       await this.insert({ key, value: stringVal });
     }

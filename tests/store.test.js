@@ -28,7 +28,14 @@ describe('Store', () => {
   beforeEach(async () => {
     localStorageMock.clear();
     vi.stubGlobal('localStorage', localStorageMock);
-    
+    // store.js persists through `window.cvgenie.dbRun` from inside async
+    // methods. Without a `window` global those fire-and-forget promises reject
+    // with `ReferenceError: window is not defined` and surface as unhandled
+    // errors. An empty object is enough: every persistence path is guarded by
+    // `if (window.cvgenie && window.cvgenie.dbRun)`, so this exercises the
+    // in-memory branch exactly as intended.
+    vi.stubGlobal('window', {});
+
     Store = await loadStore();
     // Reset state
     Store._state = {

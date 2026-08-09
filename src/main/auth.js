@@ -4,13 +4,24 @@
  */
 
 const bcrypt = require('bcryptjs');
-const { safeStorage } = require('electron');
+let safeStorage;
+try {
+  ({ safeStorage } = require('electron'));
+} catch (_error) {
+  // Electron not available (test environment)
+  safeStorage = null;
+}
 
 class AuthService {
-  constructor(database) {
+  constructor(database, mockSafeStorage = null) {
     this.db = database;
     // Map of windowId -> session { id, username, created_at }
     this.sessions = new Map();
+    // Allow injection of safeStorage for testing
+    this.safeStorage = mockSafeStorage || safeStorage;
+    // Session timeout tracking
+    this.sessionTimeouts = new Map();
+    this.SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -38,20 +49,23 @@ class AuthService {
       }
 
       // Check if username already exists
-      const existing = await this.db.query(
-        'SELECT id FROM users WHERE username = ?',
-        [username]
-      );
+      const existing = await this.db.query('SELECT id FROM users WHERE username = ?', [username]);
 
       if (existing.rows.length > 0) {
         return { success: false, error: 'Username already exists' };
       }
 
-      // Hash password if provided
+      // Hash password if provided - enforce complexity
       let passwordHash = null;
       if (password) {
         if (password.length < 8) {
           return { success: false, error: 'Password must be at least 8 characters' };
+        }
+        if (!/[A-Z]/.test(password)) {
+          return { success: false, error: 'Password must contain at least one uppercase letter' };
+        }
+        if (!/[\d$@$!%*#?&]/.test(password)) {
+          return { success: false, error: 'Password must contain at least one number or symbol' };
         }
         passwordHash = await bcrypt.hash(password, 10);
       }
@@ -118,6 +132,7 @@ class AuthService {
 
       // If user has no password, allow access
       if (!user.password_hash && !password) {
+        await this.recordLogin(user.id);
         return { id: user.id, username: user.username };
       }
 
@@ -125,11 +140,7 @@ class AuthService {
       if (user.password_hash && password) {
         const isValid = await bcrypt.compare(password, user.password_hash);
         if (isValid) {
-          // Update last login timestamp
-          await this.db.run(
-            "UPDATE users SET last_login = strftime('%s', 'now') WHERE id = ?",
-            [user.id]
-          );
+          await this.recordLogin(user.id);
           return { id: user.id, username: user.username };
         }
       }
@@ -142,13 +153,24 @@ class AuthService {
   }
 
   /**
+   * Stamp last_login for a successful authentication.
+   * Called for both password and passwordless logins — a passwordless profile
+   * is still a login, and leaving last_login NULL made the field useless for
+   * the profile picker and for any inactivity audit.
+   * @param {number} userId
+   */
+  async recordLogin(userId) {
+    await this.db.run("UPDATE users SET last_login = strftime('%s', 'now') WHERE id = ?", [userId]);
+  }
+
+  /**
    * List all users (without password hashes)
    * @returns {Promise<Array<{id: number, username: string, created_at: number, last_login: number, has_password: boolean}>>}
    */
   async listUsers() {
     try {
       const result = await this.db.query(
-        'SELECT id, username, created_at, last_login, password_hash FROM users WHERE is_active = 1 ORDER BY created_at'
+        'SELECT id, username, created_at, last_login, password_hash FROM users WHERE is_active = 1 AND deleted_at IS NULL ORDER BY created_at'
       );
 
       return result.rows.map((user) => ({
@@ -208,13 +230,16 @@ class AuthService {
         if (newPassword.length < 8) {
           return { success: false, error: 'Password must be at least 8 characters' };
         }
+        if (!/[A-Z]/.test(newPassword)) {
+          return { success: false, error: 'Password must contain at least one uppercase letter' };
+        }
+        if (!/[\d$@$!%*#?&]/.test(newPassword)) {
+          return { success: false, error: 'Password must contain at least one number or symbol' };
+        }
         passwordHash = await bcrypt.hash(newPassword, 10);
       }
 
-      await this.db.run('UPDATE users SET password_hash = ? WHERE id = ?', [
-        passwordHash,
-        userId,
-      ]);
+      await this.db.run('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, userId]);
 
       console.log(`[Auth] Updated password for user id=${userId}`);
       return { success: true };
@@ -245,6 +270,15 @@ class AuthService {
       expires_at: Date.now() + SESSION_TTL,
     });
     console.log(`[Auth] Session created: user=${username} window=${windowId} expires_in=30min`);
+  }
+
+  validateSession(windowId) {
+    const session = this.sessions.get(windowId);
+    if (!session || Date.now() > session.expires_at) {
+      this.clearSession(windowId);
+      return null;
+    }
+    return session;
   }
 
   /**
@@ -306,6 +340,12 @@ class AuthService {
       console.log(`[Auth] Session cleared: user=${session.username} window=${windowId}`);
       this.sessions.delete(windowId);
     }
+
+    // Clear timeout
+    if (this.sessionTimeouts.has(windowId)) {
+      clearTimeout(this.sessionTimeouts.get(windowId));
+      this.sessionTimeouts.delete(windowId);
+    }
   }
 
   /**
@@ -313,6 +353,12 @@ class AuthService {
    */
   clearAllSessions() {
     console.log(`[Auth] Clearing all sessions (${this.sessions.size} active)`);
+
+    // Clear all timeouts
+    for (const timeoutId of this.sessionTimeouts.values()) {
+      clearTimeout(timeoutId);
+    }
+    this.sessionTimeouts.clear();
     this.sessions.clear();
   }
 
@@ -328,25 +374,22 @@ class AuthService {
    */
   async setUserApiKey(userId, apiKey) {
     try {
-      if (!safeStorage.isEncryptionAvailable()) {
-        console.warn('[Auth] Encryption not available, storing API key as base64');
-        // Fallback: simple base64 encoding (not secure, but better than plaintext)
-        const encoded = Buffer.from(apiKey).toString('base64');
-        await this.db.run(
-          'UPDATE user_settings SET api_key_encrypted = ? WHERE user_id = ?',
-          [encoded, userId]
+      // Require secure storage - no fallback to base64
+      if (!this.safeStorage || !this.safeStorage.isEncryptionAvailable()) {
+        console.error('[Auth] Encryption unavailable - API key cannot be stored securely');
+        throw new Error(
+          'Secure storage unavailable. Please ensure Electron safeStorage is properly configured.'
         );
-        return { success: true };
       }
 
       // Encrypt using OS-level encryption
-      const encrypted = safeStorage.encryptString(apiKey);
+      const encrypted = this.safeStorage.encryptString(apiKey);
       const base64 = encrypted.toString('base64');
 
-      await this.db.run(
-        'UPDATE user_settings SET api_key_encrypted = ? WHERE user_id = ?',
-        [base64, userId]
-      );
+      await this.db.run('UPDATE user_settings SET api_key_encrypted = ? WHERE user_id = ?', [
+        base64,
+        userId,
+      ]);
 
       console.log(`[Auth] API key encrypted and saved for user id=${userId}`);
       return { success: true };
@@ -374,14 +417,14 @@ class AuthService {
 
       const base64 = result.rows[0].api_key_encrypted;
 
-      if (!safeStorage.isEncryptionAvailable()) {
+      if (!this.safeStorage || !this.safeStorage.isEncryptionAvailable()) {
         // Fallback: decode base64
         return Buffer.from(base64, 'base64').toString('utf-8');
       }
 
       // Decrypt using OS-level encryption
       const encrypted = Buffer.from(base64, 'base64');
-      const decrypted = safeStorage.decryptString(encrypted);
+      const decrypted = this.safeStorage.decryptString(encrypted);
 
       return decrypted;
     } catch (error) {

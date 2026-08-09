@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS knowledge_base (
 );
 
 CREATE INDEX IF NOT EXISTS idx_knowledge_deleted ON knowledge_base(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_knowledge_user_doc ON knowledge_base(user_id, document_id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_indexed ON knowledge_base(indexed_at DESC);
 
 
 -- ═══════════════════════════════════════════════════════════════
@@ -154,6 +156,8 @@ CREATE TABLE IF NOT EXISTS prompts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_prompts_deleted ON prompts(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_prompts_user_category ON prompts(user_id, category);
+CREATE INDEX IF NOT EXISTS idx_prompts_uses ON prompts(uses DESC);
 
 CREATE TABLE IF NOT EXISTS agents (
   id TEXT PRIMARY KEY,
@@ -172,6 +176,8 @@ CREATE TABLE IF NOT EXISTS agents (
 );
 
 CREATE INDEX IF NOT EXISTS idx_agents_deleted ON agents(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_agents_user_category ON agents(user_id, category);
+CREATE INDEX IF NOT EXISTS idx_agents_pinned ON agents(user_id, pinned DESC, uses DESC);
 
 -- ═══════════════════════════════════════════════════════════════
 -- CAREER HUB DATA
@@ -194,6 +200,8 @@ CREATE TABLE IF NOT EXISTS career_contacts (
 );
 
 CREATE INDEX IF NOT EXISTS idx_contacts_deleted ON career_contacts(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_contacts_user_company ON career_contacts(user_id, company);
+CREATE INDEX IF NOT EXISTS idx_contacts_name ON career_contacts(user_id, name COLLATE NOCASE);
 
 CREATE TABLE IF NOT EXISTS career_interviews (
   id TEXT PRIMARY KEY,
@@ -211,6 +219,9 @@ CREATE TABLE IF NOT EXISTS career_interviews (
 );
 
 CREATE INDEX IF NOT EXISTS idx_interviews_deleted ON career_interviews(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_interviews_user_date ON career_interviews(user_id, date, time);
+CREATE INDEX IF NOT EXISTS idx_interviews_job ON career_interviews(job_application_id);
+CREATE INDEX IF NOT EXISTS idx_interviews_status ON career_interviews(user_id, status);
 
 
 -- ═══════════════════════════════════════════════════════════════
@@ -247,6 +258,9 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_user_done ON tasks(user_id, done);
+CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(user_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_tasks_priority ON tasks(user_id, priority, due_date);
 
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,
@@ -261,6 +275,8 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 
 CREATE INDEX IF NOT EXISTS idx_notifications_deleted ON notifications(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_unread ON notifications(user_id, unread, timestamp DESC);
+CREATE INDEX IF NOT EXISTS idx_notifications_type ON notifications(user_id, type, timestamp DESC);
 
 -- ═══════════════════════════════════════════════════════════════
 -- PROJECTS & FILES
@@ -280,6 +296,8 @@ CREATE TABLE IF NOT EXISTS projects (
 );
 
 CREATE INDEX IF NOT EXISTS idx_projects_deleted ON projects(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_projects_user_status ON projects(user_id, status);
+CREATE INDEX IF NOT EXISTS idx_projects_updated ON projects(user_id, updated_at DESC);
 
 -- ═══════════════════════════════════════════════════════════════
 -- SCHEMA VERSIONING

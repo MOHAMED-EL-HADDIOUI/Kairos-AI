@@ -10,10 +10,11 @@ class BudgetManager {
 
     // Default limits
     this.defaultLimits = {
-      daily: 5.00,      // $5 per day
-      monthly: 100.00,   // $100 per month
-      alertThreshold: 0.8,  // Alert at 80%
-      confirmationThreshold: 0.10 // Confirm if cost > $0.10
+      daily: 5.0, // $5 per day
+      monthly: 100.0, // $100 per month
+      alertThreshold: 0.8, // Alert at 80%
+      confirmationThreshold: 0.1, // Confirm if cost > $0.10
+      enabled: true,
     };
   }
 
@@ -27,7 +28,7 @@ class BudgetManager {
     try {
       // Get user's budget limits
       const limits = await this.getUserLimits(userId);
-      
+
       if (!limits.enabled) {
         return { allowed: true, budgetDisabled: true };
       }
@@ -39,7 +40,7 @@ class BudgetManager {
         allowed: true,
         alerts: [],
         spending: spending,
-        limits: limits
+        limits: limits,
       };
 
       // Check daily budget
@@ -52,7 +53,7 @@ class BudgetManager {
           current: this.round(spending.daily),
           limit: limits.daily,
           remaining: this.round(Math.max(0, limits.daily - spending.daily)),
-          wouldBe: this.round(newDailyTotal)
+          wouldBe: this.round(newDailyTotal),
         };
       }
 
@@ -66,48 +67,60 @@ class BudgetManager {
           current: this.round(spending.monthly),
           limit: limits.monthly,
           remaining: this.round(Math.max(0, limits.monthly - spending.monthly)),
-          wouldBe: this.round(newMonthlyTotal)
+          wouldBe: this.round(newMonthlyTotal),
         };
       }
 
-      // Check for alert thresholds
+      // Check for alert thresholds (only trigger if not already triggered)
       const dailyPercent = newDailyTotal / limits.daily;
       const monthlyPercent = newMonthlyTotal / limits.monthly;
 
+      // Check if alerts were already triggered in this period
+      const existingAlerts = await this.getRecentAlerts(userId);
+      const hasMonthly80 = existingAlerts.some(
+        (a) => a.alert_type === '80_percent' && a.period === 'monthly'
+      );
+      const hasDaily80 = existingAlerts.some(
+        (a) => a.alert_type === '80_percent' && a.period === 'daily'
+      );
+      const hasMonthly50 = existingAlerts.some(
+        (a) => a.alert_type === '50_percent' && a.period === 'monthly'
+      );
+
       // 80% threshold alerts
-      if (monthlyPercent >= 0.8 && spending.monthly / limits.monthly < 0.8) {
+      if (monthlyPercent >= 0.8 && !hasMonthly80) {
         result.alerts.push({
           level: 'warning',
           message: '80% of monthly budget reached',
           type: '80_percent',
           period: 'monthly',
-          percent: Math.round(monthlyPercent * 100)
+          percent: Math.round(monthlyPercent * 100),
         });
 
         // Record alert
         await this.recordAlert(userId, '80_percent', 'monthly', newMonthlyTotal, limits.monthly);
       }
 
-      if (dailyPercent >= 0.8 && spending.daily / limits.daily < 0.8) {
+      if (dailyPercent >= 0.8 && !hasDaily80) {
         result.alerts.push({
           level: 'warning',
           message: '80% of daily budget reached',
           type: '80_percent',
           period: 'daily',
-          percent: Math.round(dailyPercent * 100)
+          percent: Math.round(dailyPercent * 100),
         });
 
         await this.recordAlert(userId, '80_percent', 'daily', newDailyTotal, limits.daily);
       }
 
       // 50% threshold info alerts
-      if (monthlyPercent >= 0.5 && spending.monthly / limits.monthly < 0.5) {
+      if (monthlyPercent >= 0.5 && !hasMonthly50) {
         result.alerts.push({
           level: 'info',
           message: '50% of monthly budget used',
           type: '50_percent',
           period: 'monthly',
-          percent: 50
+          percent: 50,
         });
 
         await this.recordAlert(userId, '50_percent', 'monthly', newMonthlyTotal, limits.monthly);
@@ -126,7 +139,7 @@ class BudgetManager {
       return {
         allowed: false,
         reason: 'Budget check failed',
-        error: error.message
+        error: error.message,
       };
     }
   }
@@ -137,34 +150,40 @@ class BudgetManager {
    */
   async getUserLimits(userId) {
     try {
-      const result = await this.db.query(`
+      const result = await this.db.query(
+        `
         SELECT * FROM budget_limits WHERE user_id = ?
-      `, [userId]);
+      `,
+        [userId]
+      );
 
       if (result.rows.length === 0) {
         // Create default limits for user
-        await this.db.run(`
+        await this.db.run(
+          `
           INSERT INTO budget_limits (
             user_id, daily_limit, monthly_limit, 
             alert_threshold, confirmation_threshold,
             enabled, updated_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?)
-        `, [
-          userId,
-          this.defaultLimits.daily,
-          this.defaultLimits.monthly,
-          this.defaultLimits.alertThreshold,
-          this.defaultLimits.confirmationThreshold,
-          1,
-          Date.now()
-        ]);
+        `,
+          [
+            userId,
+            this.defaultLimits.daily,
+            this.defaultLimits.monthly,
+            this.defaultLimits.alertThreshold,
+            this.defaultLimits.confirmationThreshold,
+            1,
+            Date.now(),
+          ]
+        );
 
         return {
           daily: this.defaultLimits.daily,
           monthly: this.defaultLimits.monthly,
           alertThreshold: this.defaultLimits.alertThreshold,
           confirmationThreshold: this.defaultLimits.confirmationThreshold,
-          enabled: true
+          enabled: true,
         };
       }
 
@@ -174,7 +193,7 @@ class BudgetManager {
         monthly: row.monthly_limit,
         alertThreshold: row.alert_threshold,
         confirmationThreshold: row.confirmation_threshold,
-        enabled: Boolean(row.enabled)
+        enabled: Boolean(row.enabled),
       };
     } catch (error) {
       console.error('[BudgetManager] Error getting user limits:', error);
@@ -193,26 +212,32 @@ class BudgetManager {
       const monthMs = 30 * dayMs;
 
       // Get daily spending
-      const dailyResult = await this.db.query(`
+      const dailyResult = await this.db.query(
+        `
         SELECT SUM(actual_cost) as total
         FROM cost_tracking
         WHERE user_id = ? AND timestamp > ?
-      `, [userId, now - dayMs]);
+      `,
+        [userId, now - dayMs]
+      );
 
       const daily = dailyResult.rows[0]?.total || 0;
 
       // Get monthly spending
-      const monthlyResult = await this.db.query(`
+      const monthlyResult = await this.db.query(
+        `
         SELECT SUM(actual_cost) as total
         FROM cost_tracking
         WHERE user_id = ? AND timestamp > ?
-      `, [userId, now - monthMs]);
+      `,
+        [userId, now - monthMs]
+      );
 
       const monthly = monthlyResult.rows[0]?.total || 0;
 
       return {
         daily: this.round(daily),
-        monthly: this.round(monthly)
+        monthly: this.round(monthly),
       };
     } catch (error) {
       console.error('[BudgetManager] Error getting spending:', error);
@@ -261,17 +286,46 @@ class BudgetManager {
 
       params.push(userId);
 
-      await this.db.run(`
+      await this.db.run(
+        `
         UPDATE budget_limits 
         SET ${updates.join(', ')}
         WHERE user_id = ?
-      `, params);
+      `,
+        params
+      );
 
-      console.log(`[BudgetManager] Updated limits for user ${userId}:`, limits);
+      console.log('[BudgetManager] Updated limits for user %s:', userId, limits);
       return { success: true };
     } catch (error) {
       console.error('[BudgetManager] Error updating limits:', error);
       return { success: false, error: error.message };
+    }
+  }
+
+  /**
+   * Get recent alerts for user (within current period)
+   * @private
+   */
+  async getRecentAlerts(userId) {
+    try {
+      const now = Date.now();
+      const dayMs = 24 * 60 * 60 * 1000;
+      const monthMs = 30 * dayMs;
+
+      const result = await this.db.query(
+        `
+        SELECT * FROM budget_alerts
+        WHERE user_id = ? AND timestamp > ?
+        ORDER BY timestamp DESC
+      `,
+        [userId, now - monthMs]
+      );
+
+      return result.rows || [];
+    } catch (error) {
+      console.error('[BudgetManager] Error getting recent alerts:', error);
+      return [];
     }
   }
 
@@ -281,12 +335,15 @@ class BudgetManager {
    */
   async recordAlert(userId, alertType, period, currentSpending, limitValue) {
     try {
-      await this.db.run(`
+      await this.db.run(
+        `
         INSERT INTO budget_alerts (
           user_id, alert_type, period, 
           current_spending, limit_value, timestamp
         ) VALUES (?, ?, ?, ?, ?, ?)
-      `, [userId, alertType, period, currentSpending, limitValue, Date.now()]);
+      `,
+        [userId, alertType, period, currentSpending, limitValue, Date.now()]
+      );
     } catch (error) {
       console.error('[BudgetManager] Error recording alert:', error);
     }
@@ -299,12 +356,15 @@ class BudgetManager {
    */
   async getUnacknowledgedAlerts(userId) {
     try {
-      const result = await this.db.query(`
+      const result = await this.db.query(
+        `
         SELECT * FROM budget_alerts
         WHERE user_id = ? AND acknowledged = 0
         ORDER BY timestamp DESC
         LIMIT 10
-      `, [userId]);
+      `,
+        [userId]
+      );
 
       return result.rows || [];
     } catch (error) {
@@ -320,11 +380,14 @@ class BudgetManager {
    */
   async acknowledgeAlert(alertId) {
     try {
-      await this.db.run(`
+      await this.db.run(
+        `
         UPDATE budget_alerts 
         SET acknowledged = 1 
         WHERE id = ?
-      `, [alertId]);
+      `,
+        [alertId]
+      );
 
       return { success: true };
     } catch (error) {
@@ -355,14 +418,14 @@ class BudgetManager {
         spending,
         remaining: {
           daily: this.round(dailyRemaining),
-          monthly: this.round(monthlyRemaining)
+          monthly: this.round(monthlyRemaining),
         },
         percentUsed: {
           daily: dailyPercent,
-          monthly: monthlyPercent
+          monthly: monthlyPercent,
         },
         alerts,
-        status: this.getBudgetStatus(dailyPercent, monthlyPercent)
+        status: this.getBudgetStatus(dailyPercent, monthlyPercent),
       };
     } catch (error) {
       console.error('[BudgetManager] Error getting summary:', error);
@@ -372,7 +435,7 @@ class BudgetManager {
         remaining: { daily: this.defaultLimits.daily, monthly: this.defaultLimits.monthly },
         percentUsed: { daily: 0, monthly: 0 },
         alerts: [],
-        status: 'healthy'
+        status: 'healthy',
       };
     }
   }
@@ -404,9 +467,12 @@ class BudgetManager {
    */
   async resetSpending(userId) {
     try {
-      await this.db.run(`
+      await this.db.run(
+        `
         DELETE FROM cost_tracking WHERE user_id = ?
-      `, [userId]);
+      `,
+        [userId]
+      );
 
       console.log(`[BudgetManager] Reset spending for user ${userId}`);
       return { success: true };

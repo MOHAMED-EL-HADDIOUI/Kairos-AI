@@ -52,7 +52,8 @@ const KairosI18nEN = {
   },
   jobTracker: {
     title: 'Job Application Pipeline',
-    subtitle: 'Track applications, match scores, interview stages, and compensation across target tech companies.',
+    subtitle:
+      'Track applications, match scores, interview stages, and compensation across target tech companies.',
     addApplication: 'Add Application',
     board: 'Board',
     table: 'Table',

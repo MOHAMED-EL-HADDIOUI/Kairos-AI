@@ -3,12 +3,16 @@
 
 const fs = require('fs');
 const path = require('path');
+const { sanitizeTrustedBasePath } = require('../main/trusted-path');
 
 class MigrationService {
   constructor(database, userDataPath) {
     this.db = database;
-    this.userDataPath = userDataPath;
-    this.migrationFlagPath = path.join(userDataPath, '.migration_complete_v3.1');
+    // userDataPath comes from Electron's app.getPath('userData'), a trusted
+    // absolute path. Validate it before building any filesystem paths.
+    const normalizedBase = sanitizeTrustedBasePath(userDataPath);
+    this.userDataPath = normalizedBase;
+    this.migrationFlagPath = path.join(normalizedBase, '.migration_complete_v3.1');
   }
 
   /**
@@ -22,10 +26,13 @@ class MigrationService {
    * Mark migration as complete
    */
   markMigrationComplete() {
-    fs.writeFileSync(this.migrationFlagPath, JSON.stringify({
-      version: '3.1',
-      timestamp: new Date().toISOString(),
-    }));
+    fs.writeFileSync(
+      this.migrationFlagPath,
+      JSON.stringify({
+        version: '3.1',
+        timestamp: new Date().toISOString(),
+      })
+    );
   }
 
   /**
@@ -60,7 +67,9 @@ class MigrationService {
 
       // 1. Migrate Job Applications
       if (localStorageData.jobApplications && Array.isArray(localStorageData.jobApplications)) {
-        console.log(`[Migration] Migrating ${localStorageData.jobApplications.length} job applications...`);
+        console.log(
+          `[Migration] Migrating ${localStorageData.jobApplications.length} job applications...`
+        );
         for (const job of localStorageData.jobApplications) {
           const result = this.db.run(
             `INSERT OR IGNORE INTO job_applications 
@@ -77,7 +86,9 @@ class MigrationService {
               job.matchScore || job.match_score || null,
               JSON.stringify(job.tags || []),
               job.notes || null,
-              job.date ? Math.floor(new Date(job.date).getTime() / 1000) : Math.floor(Date.now() / 1000),
+              job.date
+                ? Math.floor(new Date(job.date).getTime() / 1000)
+                : Math.floor(Date.now() / 1000),
             ]
           );
           if (result.success && result.changes > 0) stats.jobApplications++;
@@ -86,7 +97,9 @@ class MigrationService {
 
       // 2. Migrate Chat Conversations and Messages
       if (localStorageData.chatConversations && Array.isArray(localStorageData.chatConversations)) {
-        console.log(`[Migration] Migrating ${localStorageData.chatConversations.length} chat conversations...`);
+        console.log(
+          `[Migration] Migrating ${localStorageData.chatConversations.length} chat conversations...`
+        );
         for (const chat of localStorageData.chatConversations) {
           const chatResult = this.db.run(
             `INSERT OR IGNORE INTO chat_conversations 
@@ -108,12 +121,7 @@ class MigrationService {
               const msgResult = this.db.run(
                 `INSERT INTO chat_messages (conversation_id, role, content, tokens)
                   VALUES (?, ?, ?, ?)`,
-                [
-                  chat.id,
-                  msg.role || 'user',
-                  msg.content || '',
-                  msg.tokens || null,
-                ]
+                [chat.id, msg.role || 'user', msg.content || '', msg.tokens || null]
               );
               if (msgResult.success && msgResult.changes > 0) stats.chatMessages++;
             }
@@ -212,7 +220,9 @@ class MigrationService {
 
       // 7. Migrate Career Contacts
       if (localStorageData.careerContacts && Array.isArray(localStorageData.careerContacts)) {
-        console.log(`[Migration] Migrating ${localStorageData.careerContacts.length} career contacts...`);
+        console.log(
+          `[Migration] Migrating ${localStorageData.careerContacts.length} career contacts...`
+        );
         for (const contact of localStorageData.careerContacts) {
           const result = this.db.run(
             `INSERT OR IGNORE INTO career_contacts 
@@ -255,7 +265,11 @@ class MigrationService {
             settings.autoSave !== undefined ? (settings.autoSave ? 1 : 0) : 1,
             settings.ollamaHost || 'http://localhost:11434',
             settings.animationsEnabled !== undefined ? (settings.animationsEnabled ? 1 : 0) : 1,
-            settings.notificationsEnabled !== undefined ? (settings.notificationsEnabled ? 1 : 0) : 1,
+            settings.notificationsEnabled !== undefined
+              ? settings.notificationsEnabled
+                ? 1
+                : 0
+              : 1,
             JSON.stringify(settings),
           ]
         );
@@ -263,10 +277,10 @@ class MigrationService {
 
       // Mark migration as complete
       this.markMigrationComplete();
-      
+
       console.log('[Migration] Completed successfully!');
       console.log('[Migration] Stats:', stats);
-      
+
       return { success: true, stats };
     } catch (error) {
       console.error('[Migration] Failed:', error);

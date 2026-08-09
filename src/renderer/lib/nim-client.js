@@ -93,7 +93,7 @@ const NIMClient = {
     }
   },
 
-  async generate(cvText, jobTitle, jobDescription, settings) {
+  async generate(cvText, jobTitle, jobDescription, settings, signal) {
     if (!settings.apiKey) {
       throw new Error('NVIDIA NIM API key is required. Get one at https://build.nvidia.com');
     }
@@ -114,6 +114,15 @@ const NIMClient = {
       hasPhoto
     );
 
+    // There is deliberately no prompt-guard call here. This block used to read
+    // `if (window.PromptGuard) { ... }`, but PromptGuard is a main-process class
+    // (src/main/prompt-guard.js, require()d by main.js) and nothing ever assigned
+    // it to `window` — so the condition was always false and the check never ran
+    // once. Removing it does not weaken anything: generate() is only reached
+    // through NIMClientWrapper.generate (app.js and chat-view.js are the only
+    // callers), which screens the same content against the real guard over IPC
+    // via window.PromptGuardClient.validateInput before it gets here.
+
     const body = {
       model,
       messages: [
@@ -130,6 +139,11 @@ const NIMClient = {
     for (let attempt = 1; attempt <= this.MAX_RETRIES; attempt++) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), this.REQUEST_TIMEOUT);
+
+      // Link external signal if provided
+      if (signal) {
+        signal.addEventListener('abort', () => controller.abort());
+      }
 
       try {
         const response = await fetch(`${this.BASE_URL}/chat/completions`, {
@@ -186,6 +200,9 @@ const NIMClient = {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
+          if (controller.signal.aborted) {
+            throw new Error('Request cancelled');
+          }
 
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split('\n');
@@ -209,6 +226,7 @@ const NIMClient = {
             }
           }
 
+          // Emit progress
           if (typeof window._onNimStreamUpdate === 'function') {
             window._onNimStreamUpdate({
               content: content.substring(0, 100) + '...',
@@ -231,10 +249,12 @@ const NIMClient = {
       } catch (e) {
         clearTimeout(timeout);
         if (e.name === 'AbortError') {
-          lastError = new Error(
-            'Request timed out after 30 seconds. Try a shorter CV or different model.'
+          throw new Error(
+            'Request timed out after 30 seconds. Try a shorter CV or different model.',
+            { cause: e }
           );
-        } else if (e.message?.includes('Failed to fetch') || e.message?.includes('NetworkError')) {
+        }
+        if (e.message?.includes('Failed to fetch') || e.message?.includes('NetworkError')) {
           lastError = new Error('Network error. Check your internet connection.');
         } else if (attempt === this.MAX_RETRIES) {
           throw e;
@@ -248,6 +268,179 @@ const NIMClient = {
       }
     }
     throw lastError || new Error('Generation failed after retries');
+  },
+
+  /**
+   * Streaming chat completion.
+   *
+   * @param {{model: string, messages: Array, temperature?: number, maxTokens?: number, apiKey: string}} options
+   * @param {(token: string) => void} onToken - called for each content delta
+   * @param {AbortSignal} [signal] - caller-supplied cancellation
+   * @returns {Promise<{content: string, tokens: number, promptTokens: number, completionTokens: number, cost: number}>}
+   */
+  async streamChat(options = {}, onToken, signal) {
+    const { model, messages, temperature = 0.5, maxTokens = 4096, apiKey } = options;
+
+    if (!apiKey) {
+      throw new Error('NVIDIA NIM API key is required. Get one at https://build.nvidia.com');
+    }
+    if (!model) throw new Error('A model must be selected in Settings.');
+    if (!Array.isArray(messages) || messages.length === 0) {
+      throw new Error('At least one message is required.');
+    }
+
+    const emit = typeof onToken === 'function' ? onToken : () => {};
+
+    const body = {
+      model,
+      messages,
+      temperature,
+      max_tokens: maxTokens,
+      top_p: 0.9,
+      stream: true,
+    };
+
+    let lastError;
+    for (let attempt = 1; attempt <= this.MAX_RETRIES; attempt++) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), this.REQUEST_TIMEOUT);
+      const onAbort = () => controller.abort();
+      if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener('abort', onAbort, { once: true });
+      }
+
+      try {
+        const response = await fetch(`${this.BASE_URL}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+
+        // Transient failures are retried; the stream has not started yet, so
+        // no tokens have reached the caller.
+        if (response.status === 429 || response.status >= 500) {
+          const errText = await response.text().catch(() => '');
+          lastError = new Error(`NIM API error ${response.status}: ${errText.substring(0, 200)}`);
+          if (attempt < this.MAX_RETRIES) {
+            clearTimeout(timeout);
+            if (signal) signal.removeEventListener('abort', onAbort);
+            await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** (attempt - 1), 8000)));
+            continue;
+          }
+          throw lastError;
+        }
+
+        if (!response.ok) {
+          const text = await response.text().catch(() => '');
+          let errMsg;
+          try {
+            const err = JSON.parse(text);
+            errMsg = err.error?.message || err.message || text;
+          } catch {
+            errMsg = text.substring(0, 300);
+          }
+          if (response.status === 404) {
+            throw new Error(
+              `Model "${model}" not found (404). Go to Settings, click Refresh to reload available models.`
+            );
+          }
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(`Auth failed (${response.status}). Check your API key.`);
+          }
+          throw new Error(`NIM API error ${response.status}: ${errMsg}`);
+        }
+
+        if (!response.body || typeof response.body.getReader !== 'function') {
+          throw new Error('NIM API returned a non-streaming response.');
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let content = '';
+        let promptTokens = 0;
+        let completionTokens = 0;
+        let buffer = '';
+        let finished = false;
+
+        while (!finished) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (controller.signal.aborted) throw new Error('Request cancelled');
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('data:')) continue;
+            const data = trimmed.slice(5).trim();
+            if (data === '[DONE]') {
+              finished = true;
+              break;
+            }
+
+            try {
+              const chunk = JSON.parse(data);
+              const delta = chunk.choices?.[0]?.delta?.content;
+              if (delta) {
+                content += delta;
+                emit(delta);
+              }
+              if (chunk.usage) {
+                promptTokens = chunk.usage.prompt_tokens || promptTokens;
+                completionTokens = chunk.usage.completion_tokens || completionTokens;
+              }
+            } catch {
+              // Skip malformed frames rather than aborting a live stream.
+            }
+          }
+        }
+
+        // Providers do not always send a usage frame; fall back to an estimate
+        // so cost tracking never silently records zero.
+        const promptChars = messages.reduce(
+          (n, m) => n + (typeof m.content === 'string' ? m.content.length : 0),
+          0
+        );
+        const pt = promptTokens || Math.floor(promptChars / 4);
+        const ct = completionTokens || Math.floor(content.length / 4);
+
+        return {
+          content,
+          tokens: pt + ct,
+          promptTokens: pt,
+          completionTokens: ct,
+          cost: this._estimateCost(model, pt, ct),
+        };
+      } catch (e) {
+        if (e.name === 'AbortError') {
+          if (signal && signal.aborted) throw new Error('Request cancelled', { cause: e });
+          throw new Error(`Request timed out after ${this.REQUEST_TIMEOUT / 1000} seconds.`, {
+            cause: e,
+          });
+        }
+        if (
+          attempt < this.MAX_RETRIES &&
+          (e.message?.includes('Failed to fetch') || e.message?.includes('NetworkError'))
+        ) {
+          lastError = new Error('Network error. Check your internet connection.');
+          await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** (attempt - 1), 8000)));
+          continue;
+        }
+        throw e;
+      } finally {
+        clearTimeout(timeout);
+        if (signal) signal.removeEventListener('abort', onAbort);
+      }
+    }
+
+    throw lastError || new Error('Streaming failed after retries');
   },
 
   buildUserPrompt(cvText, jobTitle, jobDescription, template, lang, hasPhoto = false) {
@@ -305,3 +498,13 @@ const NIMClient = {
     return clean + (provider ? ` (${provider})` : '');
   },
 };
+
+// Same trap as store.js: `const NIMClient` is a script-scoped binding, so the
+// views that reference the bare identifier resolve it fine while `window
+// .NIMClient` stayed undefined. nim-client-wrapper.js reaches for it the second
+// way — `window.NIMClient.generate(...)` and `window.NIMClient.streamChat(...)`
+// — with no optional chaining, so every request routed through the wrapper died
+// on `Cannot read properties of undefined`. Publish it explicitly.
+if (typeof window !== 'undefined') {
+  window.NIMClient = NIMClient;
+}

@@ -134,7 +134,7 @@
     showSecurityAlert(message, severity = 'high') {
       // Show toast notification
       const type = severity === 'critical' ? 'error' : 'warning';
-      
+
       if (window.showToast) {
         window.showToast(message, type);
       }
@@ -191,7 +191,9 @@
    * Automatically validate inputs on form submissions
    * Can be enabled globally or per-form
    */
-  window.PromptGuardClient.enableAutoValidation = function (selector = 'textarea, input[type="text"]') {
+  window.PromptGuardClient.enableAutoValidation = function (
+    selector = 'textarea, input[type="text"]'
+  ) {
     document.addEventListener(
       'submit',
       async (e) => {

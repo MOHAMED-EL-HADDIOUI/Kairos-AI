@@ -2,7 +2,7 @@
 // Universal document suite for 15+ professional document types with multi-format export.
 // XSS Protection: All user content escaped via _escape() function
 // Last reviewed: 2026-07-26
-/* global Store, NIMClient, Blob, URL */
+/* global Store, NIMClientWrapper, Blob, URL, KairosIcons */
 
 const DocumentStudioView = (() => {
   let _activeDocType = 'resume';
@@ -13,98 +13,98 @@ const DocumentStudioView = (() => {
     {
       id: 'resume',
       name: 'Executive Resume',
-      icon: '📄',
+      icon: 'document',
       category: 'Career',
       desc: 'ATS-tailored LaTeX / MD resume',
     },
     {
       id: 'cover-letter',
       name: 'Cover Letter',
-      icon: '✉️',
+      icon: 'mail',
       category: 'Career',
       desc: 'Personalized application cover letter',
     },
     {
       id: 'portfolio',
       name: 'Developer Portfolio',
-      icon: '🎨',
+      icon: 'palette',
       category: 'Career',
       desc: 'Project case study & showcase',
     },
     {
       id: 'linkedin',
       name: 'LinkedIn Profile',
-      icon: '🔗',
+      icon: 'link',
       category: 'Career',
       desc: 'Headline & About section optimization',
     },
     {
       id: 'rec-letter',
       name: 'Recommendation Letter',
-      icon: '📜',
+      icon: 'scroll',
       category: 'Career',
       desc: 'Professional endorsement draft',
     },
     {
       id: 'motivation',
       name: 'Motivation Letter',
-      icon: '🎯',
+      icon: 'target',
       category: 'Career',
       desc: 'Academic / Fellowship statement',
     },
     {
       id: 'proposal',
       name: 'Project Proposal',
-      icon: '💼',
+      icon: 'briefcase',
       category: 'Business',
       desc: 'Client proposal & deliverables scope',
     },
     {
       id: 'business-plan',
       name: 'Business Plan',
-      icon: '📊',
+      icon: 'chart',
       category: 'Business',
       desc: 'Executive summary & market strategy',
     },
     {
       id: 'tech-doc',
       name: 'Technical Spec',
-      icon: '⚙️',
+      icon: 'settings',
       category: 'Engineering',
       desc: 'Architecture & technical design doc',
     },
     {
       id: 'api-doc',
       name: 'API Reference',
-      icon: '🔌',
+      icon: 'plug',
       category: 'Engineering',
       desc: 'Endpoint schemas & code examples',
     },
     {
       id: 'readme',
       name: 'GitHub README',
-      icon: '🐙',
+      icon: 'github',
       category: 'Engineering',
       desc: 'Open-source project README.md',
     },
     {
       id: 'presentation',
       name: 'Slide Presentation',
-      icon: '🖥️',
+      icon: 'monitor',
       category: 'Business',
       desc: 'Markdown / Marp slide outline',
     },
     {
       id: 'meeting-notes',
       name: 'Meeting Notes',
-      icon: '📝',
+      icon: 'edit',
       category: 'Productivity',
       desc: 'Structured summary & action items',
     },
     {
       id: 'reports',
       name: 'Status Report',
-      icon: '📈',
+      icon: 'trendUp',
       category: 'Productivity',
       desc: 'Weekly progress & KPI summary',
     },
@@ -124,7 +124,7 @@ const DocumentStudioView = (() => {
             ${DOC_TYPES.map(
               (dt) => `
               <div class="doc-type-item ${dt.id === _activeDocType ? 'active' : ''}" data-doc-type="${dt.id}" style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: var(--r-md); cursor: pointer; background: ${dt.id === _activeDocType ? 'var(--k-s3)' : 'transparent'}; border: 1px solid ${dt.id === _activeDocType ? 'var(--k-violet)' : 'transparent'}; transition: all 0.15s ease;">
-                <span style="font-size: 18px;">${dt.icon}</span>
+                <span class="doc-type-icon">${KairosIcons.get(dt.icon, 18)}</span>
                 <div style="flex: 1; overflow: hidden;">
                   <div style="font-weight: var(--fw-semi); font-size: var(--text-sm); color: var(--k-t1);">${dt.name}</div>
                   <div style="font-size: var(--text-2xs); color: var(--k-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${dt.desc}</div>
@@ -140,7 +140,7 @@ const DocumentStudioView = (() => {
           <!-- Form Inputs -->
           <section class="doc-form-panel" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-3); overflow-y: auto;">
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span style="font-size: 24px;">${getActiveDocType().icon}</span>
+              <span class="doc-active-icon">${KairosIcons.get(getActiveDocType().icon, 24)}</span>
               <div>
                 <h2 style="font-size: var(--text-md); font-weight: var(--fw-bold);">${getActiveDocType().name}</h2>
                 <p style="font-size: var(--text-2xs); color: var(--k-t3);">${getActiveDocType().desc}</p>
@@ -168,7 +168,7 @@ const DocumentStudioView = (() => {
             </div>
 
             <button class="btn-hub-action" id="btn-ds-generate" style="margin-top: auto; padding: 10px; background: linear-gradient(135deg, var(--k-violet) 0%, var(--k-gold) 100%); color: #fff; font-weight: var(--fw-semi); border: none; border-radius: var(--r-md); cursor: pointer;">
-              ✨ Generate ${getActiveDocType().name}
+              ${KairosIcons.get('sparkle', 14)} Generate ${getActiveDocType().name}
             </button>
           </section>
 
@@ -177,8 +177,8 @@ const DocumentStudioView = (() => {
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-3); border-bottom: 1px solid var(--k-border); padding-bottom: var(--sp-2);">
               <span style="font-size: var(--text-xs); font-weight: var(--fw-semi); color: var(--k-t3);">Live Studio Preview</span>
               <div style="display: flex; gap: 8px;">
-                <button class="btn-contact-action" id="btn-ds-copy" style="padding: 4px 10px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer;">📋 Copy</button>
-                <button class="btn-contact-action" id="btn-ds-download" style="padding: 4px 10px; background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-sm); color: var(--k-violet-light); cursor: pointer;">📥 Export File</button>
+                <button class="btn-contact-action" id="btn-ds-copy" style="padding: 4px 10px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer;">${KairosIcons.get('clipboard', 13)} Copy</button>
+                <button class="btn-contact-action" id="btn-ds-download" style="padding: 4px 10px; background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-sm); color: var(--k-violet-light); cursor: pointer;">${KairosIcons.get('download', 13)} Export File</button>
               </div>
             </div>
 
@@ -262,7 +262,10 @@ Instructions:
     _generatedContent = '';
 
     try {
-      await NIMClient.streamChat(
+      // Routed through the wrapper so this path is rate-limited, budget-checked
+      // and cost-tracked like every other inference call.
+      await NIMClientWrapper.streamChat(
+        'documentStudio',
         {
           model: settings.model,
           messages: [{ role: 'user', content: prompt }],
@@ -276,6 +279,7 @@ Instructions:
       );
     } catch (e) {
       showToast(`Error: ${e.message}`, 'error');
+      if (body && !_generatedContent) body.textContent = `Error: ${e.message}`;
     } finally {
       _streaming = false;
     }

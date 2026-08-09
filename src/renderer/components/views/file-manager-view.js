@@ -6,6 +6,17 @@
 const FileManagerView = (() => {
   const _currentPath = '/';
 
+  // XSS Protection: document records come from the Store (user-uploaded titles,
+  // types, sizes), so every interpolated field is escaped before rendering.
+  function _escape(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function render(container) {
     const documents = Store.get('documents') || [];
 
@@ -52,11 +63,11 @@ const FileManagerView = (() => {
                     (doc) => `
                   <tr style="border-bottom: 1px solid var(--k-border-subtle);">
                     <td style="padding: var(--sp-2); display: flex; align-items: center; gap: 8px;">
-                      <span>📄</span> <strong>${doc.title}</strong>
+                      <span>📄</span> <strong>${_escape(doc.title)}</strong>
                     </td>
-                    <td style="padding: var(--sp-2); color: var(--k-t3);">${doc.type}</td>
-                    <td style="padding: var(--sp-2); color: var(--k-t3);">${doc.size}</td>
-                    <td style="padding: var(--sp-2); color: var(--k-t3);">${doc.updatedAt}</td>
+                    <td style="padding: var(--sp-2); color: var(--k-t3);">${_escape(doc.type)}</td>
+                    <td style="padding: var(--sp-2); color: var(--k-t3);">${_escape(doc.size)}</td>
+                    <td style="padding: var(--sp-2); color: var(--k-t3);">${_escape(doc.updatedAt)}</td>
                     <td style="padding: var(--sp-2);">
                       <button class="btn-contact-action" style="padding: 2px 8px;">Open</button>
                     </td>
@@ -74,3 +85,10 @@ const FileManagerView = (() => {
 
   return { render };
 })();
+
+// Published on window because app.js dispatches through `if (window.FileManagerView)`.
+// `const FileManagerView` alone is a script-scoped binding, so that guard was always
+// false and selecting this tab silently left the previous view on screen.
+if (typeof window !== 'undefined') {
+  window.FileManagerView = FileManagerView;
+}

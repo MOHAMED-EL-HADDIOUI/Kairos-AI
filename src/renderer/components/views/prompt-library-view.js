@@ -33,9 +33,13 @@ window.KairosPromptLibraryView = {
             <button class="tab">Business</button>
           </div>
 
-          ${prompts.length > 0 ? `
+          ${
+            prompts.length > 0
+              ? `
             <div class="card-grid card-grid-2">
-              ${prompts.map((p) => `
+              ${prompts
+                .map(
+                  (p) => `
                 <div class="card card-interactive">
                   <div class="card-header">
                     <span class="badge badge-violet">${this._escape(p.category)}</span>
@@ -55,9 +59,12 @@ window.KairosPromptLibraryView = {
                     <button class="btn btn-primary btn-sm btn-use-prompt" data-template="${this._escape(p.template)}">Use</button>
                   </div>
                 </div>
-              `).join('')}
+              `
+                )
+                .join('')}
             </div>
-          ` : `
+          `
+              : `
             <div class="empty-state">
               <div class="empty-state-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -66,7 +73,8 @@ window.KairosPromptLibraryView = {
               <div class="empty-state-description">Create your first custom prompt to build your library.</div>
               <button class="btn btn-primary empty-state-action" id="btn-create-prompt-empty">+ Create Prompt</button>
             </div>
-          `}
+          `
+          }
         </div>
       </div>
     `;

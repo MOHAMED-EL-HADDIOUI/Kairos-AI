@@ -4,6 +4,16 @@
 /* global Store */
 
 const TeamView = (() => {
+  // XSS Protection: all interpolated member/doc/activity fields are escaped so
+  // the view stays safe even if the mock roster is later wired to real data.
+  function _escape(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
   const MOCK_MEMBERS = [
     {
       id: 'm-1',
@@ -96,12 +106,12 @@ const TeamView = (() => {
                       <div class="team-status-dot team-status-${m.status}"></div>
                     </div>
                     <div class="team-member-info">
-                      <div class="team-member-name">${m.name} ${m.id === 'm-1' ? '<span class="team-you-badge">You</span>' : ''}</div>
-                      <div class="team-member-role">${m.role}</div>
-                      <div class="team-member-last">Last active: ${m.lastActive}</div>
+                      <div class="team-member-name">${_escape(m.name)} ${m.id === 'm-1' ? '<span class="team-you-badge">You</span>' : ''}</div>
+                      <div class="team-member-role">${_escape(m.role)}</div>
+                      <div class="team-member-last">Last active: ${_escape(m.lastActive)}</div>
                     </div>
                     <div class="team-member-contribs">
-                      <div class="team-contrib-count">${m.contributions}</div>
+                      <div class="team-contrib-count">${_escape(m.contributions)}</div>
                       <div class="team-contrib-label">actions</div>
                     </div>
                   </div>
@@ -122,12 +132,12 @@ const TeamView = (() => {
                   <div class="team-shared-doc">
                     <div class="team-doc-icon">📄</div>
                     <div class="team-doc-info">
-                      <div class="team-doc-name">${doc.name}</div>
-                      <div class="team-doc-meta">Shared by ${doc.sharedBy} · ${doc.date}</div>
+                      <div class="team-doc-name">${_escape(doc.name)}</div>
+                      <div class="team-doc-meta">Shared by ${_escape(doc.sharedBy)} · ${_escape(doc.date)}</div>
                     </div>
                     <div class="team-doc-comments">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                      ${doc.comments}
+                      ${_escape(doc.comments)}
                     </div>
                   </div>
                 `
@@ -203,11 +213,11 @@ const TeamView = (() => {
       <div class="team-activity-item">
         <div class="team-activity-icon">${a.icon}</div>
         <div class="team-activity-text">
-          <span class="team-activity-actor">${a.actor}</span>
-          <span class="team-activity-action"> ${a.action} </span>
-          <span class="team-activity-target">${a.target}</span>
+          <span class="team-activity-actor">${_escape(a.actor)}</span>
+          <span class="team-activity-action"> ${_escape(a.action)} </span>
+          <span class="team-activity-target">${_escape(a.target)}</span>
         </div>
-        <div class="team-activity-time">${a.time}</div>
+        <div class="team-activity-time">${_escape(a.time)}</div>
       </div>
     `
       )
@@ -225,8 +235,8 @@ const TeamView = (() => {
         (g) => `
       <div class="team-goal">
         <div class="team-goal-header">
-          <span class="team-goal-label">${g.label}</span>
-          <span class="team-goal-fraction">${g.current}/${g.total}</span>
+          <span class="team-goal-label">${_escape(g.label)}</span>
+          <span class="team-goal-fraction">${_escape(g.current)}/${_escape(g.total)}</span>
         </div>
         <div class="team-goal-track">
           <div class="team-goal-fill" style="width:${g.progress}%"></div>
@@ -264,3 +274,10 @@ const TeamView = (() => {
 
   return { render };
 })();
+
+// Published on window because app.js dispatches through `if (window.TeamView)`.
+// `const TeamView` alone is a script-scoped binding, so that guard was always
+// false and selecting this tab silently left the previous view on screen.
+if (typeof window !== 'undefined') {
+  window.TeamView = TeamView;
+}

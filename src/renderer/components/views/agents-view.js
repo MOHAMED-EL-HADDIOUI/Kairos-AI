@@ -272,9 +272,26 @@ const AgentsView = (() => {
 
     const promptSize = messages.map((m) => m.content).join(' ').length;
 
-    // ── RATE LIMITING & BUDGET CHECK ──────────────────────────────────────
+    // ── PROMPT GUARD, RATE LIMITING & BUDGET CHECK ────────────────────────
     try {
       const userId = Store.getCurrentUserId();
+
+      // Screen for prompt injection before anything is spent. This view calls
+      // NIMClient directly rather than going through NIMClientWrapper, so it
+      // has to run the guard itself — the agent's system prompt is included
+      // because a stored agent definition is as much an injection vector as
+      // the message just typed.
+      if (window.PromptGuardClient) {
+        const validation = await window.PromptGuardClient.validateInput(
+          messages.map((m) => m.content).join('\n'),
+          { userId, operation: 'agentChat' }
+        );
+        if (validation.blocked) {
+          const message = await window.PromptGuardClient.getUserMessage(validation.violations);
+          showToast(message, 'error');
+          return;
+        }
+      }
 
       // Check rate limits
       const rateLimitCheck = await window.cvgenie.rateLimit.check(userId, 'agentChat');
@@ -356,7 +373,7 @@ const AgentsView = (() => {
     const startTime = Date.now();
 
     try {
-      await NIMClient.streamChat(
+      const stream = await NIMClient.streamChat(
         {
           model: agent.defaultModel,
           messages,
@@ -371,11 +388,11 @@ const AgentsView = (() => {
         _abortController.signal
       );
 
-      // Calculate actual cost
+      // Calculate actual cost from the token counts the API reported.
       const duration = Date.now() - startTime;
       const userId = Store.getCurrentUserId();
-      const inputTokens = Math.floor(promptSize / 4);
-      const outputTokens = Math.floor(accumulated.length / 4);
+      const inputTokens = stream.promptTokens || Math.floor(promptSize / 4);
+      const outputTokens = stream.completionTokens || Math.floor(accumulated.length / 4);
       const totalTokens = inputTokens + outputTokens;
 
       const costDetails = await window.cvgenie.cost.calculateActual(inputTokens, outputTokens, {
@@ -428,3 +445,10 @@ const AgentsView = (() => {
 
   return { render };
 })();
+
+// Published on window because app.js dispatches through `if (window.AgentsView)`.
+// `const AgentsView` alone is a script-scoped binding, so that guard was always
+// false and selecting this tab silently left the previous view on screen.
+if (typeof window !== 'undefined') {
+  window.AgentsView = AgentsView;
+}

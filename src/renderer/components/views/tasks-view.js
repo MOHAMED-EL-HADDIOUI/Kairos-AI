@@ -225,3 +225,10 @@ const TasksView = (() => {
 
   return { render };
 })();
+
+// Published on window because app.js dispatches through `if (window.TasksView)`.
+// `const TasksView` alone is a script-scoped binding, so that guard was always
+// false and selecting this tab silently left the previous view on screen.
+if (typeof window !== 'undefined') {
+  window.TasksView = TasksView;
+}

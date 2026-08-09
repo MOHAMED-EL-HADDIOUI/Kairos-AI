@@ -33,7 +33,9 @@ class KairosChatRepository extends KairosBaseRepository {
       [msgId, conversationId, role, content, tokens, model]
     );
     // Touch parent conversation updated_at
-    await this.db.query('UPDATE ai_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [conversationId]);
+    await this.db.query('UPDATE ai_conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', [
+      conversationId,
+    ]);
     return { id: msgId, conversationId, role, content, tokens, model };
   }
 }

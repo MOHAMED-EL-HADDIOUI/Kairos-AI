@@ -1,7 +1,7 @@
 // Kairos AI — Portfolio Builder View v3.0
 // XSS Protection: All user content escaped via _escape() function
 // Last reviewed: 2026-07-26
-/* global Store, NIMClient */
+/* global Store, NIMClientWrapper */
 
 const PortfolioView = (() => {
   let _activeProject = null;
@@ -233,7 +233,10 @@ Write in first-person, active voice. Be specific about technical decisions and m
     _generatedCase = '';
 
     try {
-      await NIMClient.streamChat(
+      // Routed through the wrapper so this path is rate-limited, budget-checked
+      // and cost-tracked like every other inference call.
+      await NIMClientWrapper.streamChat(
+        'portfolioCase',
         {
           model: settings.model,
           messages: [{ role: 'user', content: prompt }],
@@ -304,3 +307,10 @@ Write in first-person, active voice. Be specific about technical decisions and m
 
   return { render };
 })();
+
+// Published on window because app.js dispatches through `if (window.PortfolioView)`.
+// `const PortfolioView` alone is a script-scoped binding, so that guard was always
+// false and selecting this tab silently left the previous view on screen.
+if (typeof window !== 'undefined') {
+  window.PortfolioView = PortfolioView;
+}

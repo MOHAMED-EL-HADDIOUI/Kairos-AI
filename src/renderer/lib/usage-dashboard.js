@@ -77,19 +77,27 @@
               ${this._buildRateLimitBar('Per Day', rateLimit.day, 500, rateLimit.percentUsed.day)}
             </div>
 
-            ${rateLimit.byOperation?.length > 0 ? `
+            ${
+              rateLimit.byOperation?.length > 0
+                ? `
               <div class="operation-breakdown">
                 <h5>Usage by Operation (Last 24h)</h5>
                 <div class="operation-list">
-                  ${rateLimit.byOperation.map(op => `
+                  ${rateLimit.byOperation
+                    .map(
+                      (op) => `
                     <div class="operation-item">
                       <span class="operation-name">${this._formatOperation(op.operation)}</span>
                       <span class="operation-count">${op.count} requests</span>
                     </div>
-                  `).join('')}
+                  `
+                    )
+                    .join('')}
                 </div>
               </div>
-            ` : ''}
+            `
+                : ''
+            }
           </div>
 
           <!-- Spending Section -->
@@ -114,11 +122,15 @@
               </div>
             </div>
 
-            ${spending.byOperation?.length > 0 ? `
+            ${
+              spending.byOperation?.length > 0
+                ? `
               <div class="operation-breakdown">
                 <h5>Spending by Operation</h5>
                 <div class="operation-list">
-                  ${spending.byOperation.map(op => `
+                  ${spending.byOperation
+                    .map(
+                      (op) => `
                     <div class="operation-item">
                       <div class="operation-info">
                         <span class="operation-name">${this._formatOperation(op.operation)}</span>
@@ -126,16 +138,25 @@
                       </div>
                       <span class="operation-cost">$${(op.cost || 0).toFixed(4)}</span>
                     </div>
-                  `).join('')}
+                  `
+                    )
+                    .join('')}
                 </div>
               </div>
-            ` : ''}
+            `
+                : ''
+            }
 
-            ${spending.topCosts?.length > 0 ? `
+            ${
+              spending.topCosts?.length > 0
+                ? `
               <div class="operation-breakdown">
                 <h5>Most Expensive Requests</h5>
                 <div class="operation-list">
-                  ${spending.topCosts.slice(0, 5).map(req => `
+                  ${spending.topCosts
+                    .slice(0, 5)
+                    .map(
+                      (req) => `
                     <div class="operation-item">
                       <div class="operation-info">
                         <span class="operation-name">${this._formatOperation(req.operation)}</span>
@@ -143,10 +164,14 @@
                       </div>
                       <span class="operation-cost">$${(req.cost || 0).toFixed(4)}</span>
                     </div>
-                  `).join('')}
+                  `
+                    )
+                    .join('')}
                 </div>
               </div>
-            ` : ''}
+            `
+                : ''
+            }
           </div>
 
           <!-- Budget Configuration Section -->
@@ -361,7 +386,9 @@
           try {
             const daily = parseFloat(container.querySelector('#budget-daily-limit').value);
             const monthly = parseFloat(container.querySelector('#budget-monthly-limit').value);
-            const threshold = parseFloat(container.querySelector('#budget-confirm-threshold').value);
+            const threshold = parseFloat(
+              container.querySelector('#budget-confirm-threshold').value
+            );
             const enabled = container.querySelector('#budget-enabled').checked;
 
             const result = await window.cvgenie.budget.updateLimits(userId, {

@@ -9,14 +9,18 @@ const zlib = require('zlib');
 const os = require('os');
 const schedule = require('node-schedule');
 const { app } = require('electron');
+const { sanitizeTrustedBasePath } = require('./trusted-path');
 
 class BackupService {
   constructor(database, userDataPath) {
     this.db = database;
-    this.userDataPath = userDataPath;
-    this.backupDir = path.join(userDataPath, 'backups');
+    // userDataPath comes from Electron's app.getPath('userData'), a trusted
+    // absolute path. Validate it before building any filesystem paths.
+    const normalizedBase = sanitizeTrustedBasePath(userDataPath);
+    this.userDataPath = normalizedBase;
+    this.backupDir = path.join(normalizedBase, 'backups');
     this.scheduledJob = null;
-    
+
     this.config = {
       enabled: true,
       frequency: 'daily', // 'daily', 'weekly'
@@ -66,7 +70,7 @@ class BackupService {
           break; // File exists
         } catch {
           retries++;
-          await new Promise(resolve => setTimeout(resolve, 50));
+          await new Promise((resolve) => setTimeout(resolve, 50));
         }
       }
 
@@ -102,14 +106,13 @@ class BackupService {
       };
 
       // Save metadata
-      const metaPath = path.join(
-        this.backupDir,
-        `backup_${dateStr}_${timeStr}.meta.json`
-      );
+      const metaPath = path.join(this.backupDir, `backup_${dateStr}_${timeStr}.meta.json`);
       await fs.promises.writeFile(metaPath, JSON.stringify(meta, null, 2));
 
       console.log(`[Backup] Created successfully: ${compressedFilename}`);
-      console.log(`[Backup] Size: ${this._formatBytes(databaseSize)} → ${this._formatBytes(compressedStats.size)} (${meta.compression_ratio} saved)`);
+      console.log(
+        `[Backup] Size: ${this._formatBytes(databaseSize)} → ${this._formatBytes(compressedStats.size)} (${meta.compression_ratio} saved)`
+      );
 
       // Cleanup old backups
       await this._cleanupOldBackups();
@@ -159,7 +162,7 @@ class BackupService {
               });
             }
           } catch (error) {
-            console.warn(`[Backup] Failed to read metadata: ${file}`, error);
+            console.warn('[Backup] Failed to read metadata: %s', file, error);
           }
         }
       }
@@ -286,7 +289,7 @@ class BackupService {
         // Create temp uncompressed backup
         const tempPath = path.join(os.tmpdir(), `kairos-export-${Date.now()}.db`);
         const backupResult = await this.db.backup(tempPath);
-        
+
         if (!backupResult.success) {
           throw new Error(backupResult.error || 'Backup failed');
         }
@@ -304,7 +307,7 @@ class BackupService {
               error.cause = accessError;
               throw error;
             }
-            await new Promise(resolve => setTimeout(resolve, 50));
+            await new Promise((resolve) => setTimeout(resolve, 50));
           }
         }
 
@@ -415,9 +418,7 @@ class BackupService {
       }
     });
 
-    console.log(
-      `[Backup] Scheduled ${this.config.frequency} backups at ${this.config.time}`
-    );
+    console.log(`[Backup] Scheduled ${this.config.frequency} backups at ${this.config.time}`);
   }
 
   /**
@@ -445,11 +446,7 @@ class BackupService {
       const input = fs.createReadStream(inputPath);
       const output = fs.createWriteStream(outputPath);
 
-      input
-        .pipe(gzip)
-        .pipe(output)
-        .on('finish', resolve)
-        .on('error', reject);
+      input.pipe(gzip).pipe(output).on('finish', resolve).on('error', reject);
     });
   }
 
@@ -463,11 +460,7 @@ class BackupService {
       const input = fs.createReadStream(inputPath);
       const output = fs.createWriteStream(outputPath);
 
-      input
-        .pipe(gunzip)
-        .pipe(output)
-        .on('finish', resolve)
-        .on('error', reject);
+      input.pipe(gunzip).pipe(output).on('finish', resolve).on('error', reject);
     });
   }
 
@@ -498,7 +491,7 @@ class BackupService {
         const result = await this.db.query(`SELECT COUNT(*) as count FROM ${table}`);
         counts[table] = result.rows[0].count;
       } catch (error) {
-        console.warn(`[Backup] Failed to count ${table}:`, error.message);
+        console.warn('[Backup] Failed to count %s:', table, error.message);
         counts[table] = 0;
       }
     }
@@ -531,7 +524,7 @@ class BackupService {
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + ' ' + sizes[i];
   }
 
   /**

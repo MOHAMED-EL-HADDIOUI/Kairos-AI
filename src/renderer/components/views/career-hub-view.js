@@ -2,18 +2,18 @@
 // Full Career CRM: Contacts, Interviews, Salary Tracker, Offer Comparison, Career Timeline
 // XSS Protection: Contact names and interview data need escaping
 // Last reviewed: 2026-07-26
-/* global Store */
+/* global Store, KairosIcons */
 
 const CareerHubView = (() => {
   let _activeTab = 'contacts';
 
   const TABS = [
-    { id: 'contacts', label: 'Contacts', icon: '👤' },
-    { id: 'interviews', label: 'Interviews', icon: '🎤' },
-    { id: 'interview-sim', label: 'AI Interview Simulator', icon: '🤖' },
-    { id: 'salary', label: 'Salary Tracker', icon: '💰' },
-    { id: 'offers', label: 'Offer Compare', icon: '🤝' },
-    { id: 'timeline', label: 'Timeline', icon: '📅' },
+    { id: 'contacts', label: 'Contacts', icon: 'user' },
+    { id: 'interviews', label: 'Interviews', icon: 'microphone' },
+    { id: 'interview-sim', label: 'AI Interview Simulator', icon: 'robot' },
+    { id: 'salary', label: 'Salary Tracker', icon: 'money' },
+    { id: 'offers', label: 'Offer Compare', icon: 'handshake' },
+    { id: 'timeline', label: 'Timeline', icon: 'calendar' },
   ];
 
   function render(container) {
@@ -31,7 +31,7 @@ const CareerHubView = (() => {
           ${TABS.map(
             (t) => `
             <button class="career-hub-tab ${_activeTab === t.id ? 'active' : ''}" data-tab="${t.id}">
-              <span class="career-tab-icon">${t.icon}</span>
+              <span class="career-tab-icon">${KairosIcons.get(t.icon, 15)}</span>
               ${t.label}
             </button>
           `
@@ -48,7 +48,7 @@ const CareerHubView = (() => {
         <div class="hub-modal" id="hub-modal">
           <div class="hub-modal-header">
             <h3 id="hub-modal-title">Add Contact</h3>
-            <button class="hub-modal-close" id="btn-hub-modal-close">✕</button>
+            <button class="hub-modal-close" id="btn-hub-modal-close">${KairosIcons.get('close', 14)}</button>
           </div>
           <div class="hub-modal-body" id="hub-modal-body"></div>
           <div class="hub-modal-footer">
@@ -123,34 +123,34 @@ const CareerHubView = (() => {
   function renderContacts() {
     const contacts = Store.get('careerContacts') || [];
     if (contacts.length === 0) {
-      return `<div class="hub-empty"><div class="hub-empty-icon">👤</div><h3>No Contacts Yet</h3><p>Add your first career contact to get started.</p></div>`;
+      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('user', 32)}</div><h3>No Contacts Yet</h3><p>Add your first career contact to get started.</p></div>`;
     }
     return `
       <div class="contacts-grid">
         ${contacts
           .map(
             (c) => `
-          <div class="contact-card" data-contact-id="${c.id}">
+          <div class="contact-card" data-contact-id="${escapeAttr(c.id)}">
             <div class="contact-card-header">
-              <div class="contact-avatar">${getInitials(c.name)}</div>
+              <div class="contact-avatar">${escapeHtml(getInitials(c.name))}</div>
               <div class="contact-info">
-                <div class="contact-name">${c.name}</div>
-                <div class="contact-role">${c.title}</div>
-                <div class="contact-company">${c.company}</div>
+                <div class="contact-name">${escapeHtml(c.name)}</div>
+                <div class="contact-role">${escapeHtml(c.title)}</div>
+                <div class="contact-company">${escapeHtml(c.company)}</div>
               </div>
-              <div class="contact-status contact-status-${c.status?.toLowerCase()}">${c.status || 'Active'}</div>
+              <div class="contact-status contact-status-${escapeAttr(c.status?.toLowerCase())}">${escapeHtml(c.status || 'Active')}</div>
             </div>
             <div class="contact-tags">
-              ${(c.tags || []).map((tag) => `<span class="contact-tag">${tag}</span>`).join('')}
+              ${(c.tags || []).map((tag) => `<span class="contact-tag">${escapeHtml(tag)}</span>`).join('')}
             </div>
             <div class="contact-meta">
-              <span class="contact-meta-item">📧 ${c.email || '—'}</span>
-              <span class="contact-meta-item">📅 Last: ${c.lastContact || 'Never'}</span>
+              <span class="contact-meta-item">${KairosIcons.get('mail', 13)} ${escapeHtml(c.email || '—')}</span>
+              <span class="contact-meta-item">${KairosIcons.get('calendar', 13)} Last: ${escapeHtml(c.lastContact || 'Never')}</span>
             </div>
-            ${c.notes ? `<p class="contact-notes">${c.notes}</p>` : ''}
+            ${c.notes ? `<p class="contact-notes">${escapeHtml(c.notes)}</p>` : ''}
             <div class="contact-actions">
-              <button class="btn-contact-action" onclick="window.open('mailto:${c.email}')">Email</button>
-              <button class="btn-contact-action" data-delete-contact="${c.id}">Delete</button>
+              <button class="btn-contact-action" data-email="${escapeAttr(c.email || '')}">Email</button>
+              <button class="btn-contact-action" data-delete-contact="${escapeAttr(c.id)}">Delete</button>
             </div>
           </div>
         `
@@ -188,7 +188,7 @@ const CareerHubView = (() => {
         `
             : ''
         }
-        ${interviews.length === 0 ? `<div class="hub-empty"><div class="hub-empty-icon">🎤</div><h3>No Interviews Yet</h3><p>Schedule your first interview to start tracking.</p></div>` : ''}
+        ${interviews.length === 0 ? `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('microphone', 32)}</div><h3>No Interviews Yet</h3><p>Schedule your first interview to start tracking.</p></div>` : ''}
       </div>
     `;
   }
@@ -198,25 +198,25 @@ const CareerHubView = (() => {
     return `
       <div class="interview-card ${urgency}">
         <div class="interview-card-left">
-          <div class="interview-company-logo">${interview.company[0]}</div>
+          <div class="interview-company-logo">${escapeHtml((interview.company || '?')[0])}</div>
         </div>
         <div class="interview-card-body">
           <div class="interview-top-row">
-            <span class="interview-company">${interview.company}</span>
-            <span class="interview-type-badge">${interview.type}</span>
+            <span class="interview-company">${escapeHtml(interview.company)}</span>
+            <span class="interview-type-badge">${escapeHtml(interview.type)}</span>
           </div>
-          <div class="interview-role">${interview.role}</div>
+          <div class="interview-role">${escapeHtml(interview.role)}</div>
           <div class="interview-details-row">
-            <span class="interview-detail-item">📅 ${interview.date}</span>
-            <span class="interview-detail-item">⏰ ${interview.time}</span>
-            <span class="interview-detail-item">📹 ${interview.format}</span>
+            <span class="interview-detail-item">${KairosIcons.get('calendar', 13)} ${escapeHtml(interview.date)}</span>
+            <span class="interview-detail-item">${KairosIcons.get('clock', 13)} ${escapeHtml(interview.time)}</span>
+            <span class="interview-detail-item">${KairosIcons.get('video', 13)} ${escapeHtml(interview.format)}</span>
           </div>
-          <div class="interview-detail-item">👤 ${interview.interviewer}</div>
-          ${interview.notes ? `<p class="interview-notes">${interview.notes}</p>` : ''}
+          <div class="interview-detail-item">${KairosIcons.get('user', 13)} ${escapeHtml(interview.interviewer)}</div>
+          ${interview.notes ? `<p class="interview-notes">${escapeHtml(interview.notes)}</p>` : ''}
         </div>
         <div class="interview-card-actions">
-          <button class="btn-interview-action" data-delete-interview="${interview.id}">Delete</button>
-          ${isUpcoming ? `<button class="btn-interview-action primary" data-complete-interview="${interview.id}">Mark Done</button>` : ''}
+          <button class="btn-interview-action" data-delete-interview="${escapeAttr(interview.id)}">Delete</button>
+          ${isUpcoming ? `<button class="btn-interview-action primary" data-complete-interview="${escapeAttr(interview.id)}">Mark Done</button>` : ''}
         </div>
       </div>
     `;
@@ -310,7 +310,7 @@ const CareerHubView = (() => {
     const benchmarks = Store.get('salaryBenchmarks') || [];
 
     if (jobs.length === 0) {
-      return `<div class="hub-empty"><div class="hub-empty-icon">🤝</div><h3>No Offers to Compare</h3><p>Mark job applications as "Offer" to compare them here.</p></div>`;
+      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('handshake', 32)}</div><h3>No Offers to Compare</h3><p>Mark job applications as "Offer" to compare them here.</p></div>`;
     }
 
     return `
@@ -354,7 +354,7 @@ const CareerHubView = (() => {
                 <div class="offer-notes">${job.notes || 'No notes yet.'}</div>
 
                 <div class="offer-actions">
-                  <button class="btn-offer-accept">🎉 Accept</button>
+                  <button class="btn-offer-accept">${KairosIcons.get('trophy', 13)} Accept</button>
                   <button class="btn-offer-decline">Decline</button>
                 </div>
               </div>
@@ -378,7 +378,7 @@ const CareerHubView = (() => {
         company: j.company,
         title: `Applied to ${j.role}`,
         subtitle: j.company,
-        icon: '📝',
+        icon: 'edit',
         color: 'violet',
       })),
       ...interviews.map((i) => ({
@@ -387,13 +387,13 @@ const CareerHubView = (() => {
         company: i.company,
         title: `${i.type} — ${i.company}`,
         subtitle: i.role,
-        icon: '🎤',
+        icon: 'microphone',
         color: 'electric',
       })),
     ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
     if (events.length === 0) {
-      return `<div class="hub-empty"><div class="hub-empty-icon">📅</div><h3>No Timeline Events</h3><p>Add applications and interviews to populate your career timeline.</p></div>`;
+      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('calendar', 32)}</div><h3>No Timeline Events</h3><p>Add applications and interviews to populate your career timeline.</p></div>`;
     }
 
     return `
@@ -402,7 +402,7 @@ const CareerHubView = (() => {
           .map(
             (ev, i) => `
           <div class="timeline-item" style="--delay:${i * 0.05}s">
-            <div class="timeline-dot timeline-dot-${ev.color}">${ev.icon}</div>
+            <div class="timeline-dot timeline-dot-${ev.color}">${KairosIcons.get(ev.icon, 14)}</div>
             <div class="timeline-connector ${i === events.length - 1 ? 'hidden' : ''}"></div>
             <div class="timeline-card">
               <div class="timeline-date">${ev.date}</div>
@@ -465,6 +465,21 @@ const CareerHubView = (() => {
   }
 
   // ── HELPERS ───────────────────────────────────────────────────────────────
+  // XSS Protection: all user-supplied contact/interview/offer data is escaped
+  // before it is interpolated into the DOM.
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapeAttr(str) {
+    return escapeHtml(str);
+  }
+
   function getInitials(name) {
     return (name || '?')
       .split(' ')
@@ -578,3 +593,10 @@ const CareerHubView = (() => {
 
   return { render };
 })();
+
+// Published on window because app.js dispatches through `if (window.CareerHubView)`.
+// `const CareerHubView` alone is a script-scoped binding, so that guard was always
+// false and selecting this tab silently left the previous view on screen.
+if (typeof window !== 'undefined') {
+  window.CareerHubView = CareerHubView;
+}

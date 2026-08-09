@@ -37,8 +37,9 @@
   padding: 0;
   max-width: 500px;
   width: 90%;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5),
-              0 0 1px rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 20px 60px rgba(0, 0, 0, 0.5),
+    0 0 1px rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.1);
   transform: scale(0.9);
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -185,10 +186,14 @@
     transition: opacity 0.2s;
     transform: none !important;
   }
-  
+
   @keyframes modalSlideIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 }
 
@@ -228,7 +233,8 @@
 }
 
 @keyframes pulse {
-  0%, 100% {
+  0%,
+  100% {
     opacity: 0.5;
   }
   50% {
@@ -242,11 +248,11 @@
     width: 95%;
     max-width: none;
   }
-  
+
   .crash-recovery-modal .modal-actions {
     flex-direction: column;
   }
-  
+
   .crash-recovery-modal .btn {
     width: 100%;
   }

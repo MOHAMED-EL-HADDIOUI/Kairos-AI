@@ -56,7 +56,7 @@
         this.errorQueue.push(errorData);
 
         // Report to main process (async, non-blocking)
-        this.reportErrors().catch(err => {
+        this.reportErrors().catch((err) => {
           console.error('[ErrorBoundary] Failed to report error:', err);
         });
 
@@ -89,11 +89,13 @@
           url: window.location.href,
           userAgent: navigator.userAgent,
           timestamp: new Date().toISOString(),
-          memory: performance.memory ? {
-            used: performance.memory.usedJSHeapSize,
-            total: performance.memory.totalJSHeapSize,
-            limit: performance.memory.jsHeapSizeLimit,
-          } : null,
+          memory: performance.memory
+            ? {
+                used: performance.memory.usedJSHeapSize,
+                total: performance.memory.totalJSHeapSize,
+                limit: performance.memory.jsHeapSizeLimit,
+              }
+            : null,
         }),
         timestamp: Date.now(),
       };
@@ -111,7 +113,7 @@
       try {
         while (this.errorQueue.length > 0) {
           const errorData = this.errorQueue.shift();
-          
+
           if (window.cvgenie && window.cvgenie.error) {
             await window.cvgenie.error.report(errorData);
           }
@@ -130,7 +132,7 @@
     showErrorToast(error) {
       try {
         const message = this.getUserFriendlyMessage(error);
-        
+
         // Create toast element
         const toast = document.createElement('div');
         toast.className = 'error-toast';

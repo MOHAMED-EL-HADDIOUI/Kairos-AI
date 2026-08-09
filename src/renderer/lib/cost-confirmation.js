@@ -88,9 +88,12 @@
       const monthlyRemaining = budgetInfo.remaining?.monthly || 0;
 
       // Determine warning level
-      const warningLevel = 
-        dailyPercent >= 80 || monthlyPercent >= 80 ? 'high' :
-        dailyPercent >= 50 || monthlyPercent >= 50 ? 'medium' : 'low';
+      const warningLevel =
+        dailyPercent >= 80 || monthlyPercent >= 80
+          ? 'high'
+          : dailyPercent >= 50 || monthlyPercent >= 50
+            ? 'medium'
+            : 'low';
 
       return `
         <div class="cost-modal-content">

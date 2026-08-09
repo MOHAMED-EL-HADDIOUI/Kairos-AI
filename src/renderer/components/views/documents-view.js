@@ -33,7 +33,9 @@ window.KairosDocumentsView = {
             <button class="tab" data-filter="pdf">PDF</button>
           </div>
 
-          ${docs.length > 0 ? `
+          ${
+            docs.length > 0
+              ? `
             <div class="table-container">
               <table class="table">
                 <thead>
@@ -47,7 +49,9 @@ window.KairosDocumentsView = {
                   </tr>
                 </thead>
                 <tbody>
-                  ${docs.map((doc) => `
+                  ${docs
+                    .map(
+                      (doc) => `
                     <tr>
                       <td>
                         <div style="display: flex; align-items: center; gap: var(--sp-2);">
@@ -63,11 +67,14 @@ window.KairosDocumentsView = {
                         <button class="btn btn-ghost btn-sm btn-open-doc">Open</button>
                       </td>
                     </tr>
-                  `).join('')}
+                  `
+                    )
+                    .join('')}
                 </tbody>
               </table>
             </div>
-          ` : `
+          `
+              : `
             <div class="empty-state">
               <div class="empty-state-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
@@ -76,7 +83,8 @@ window.KairosDocumentsView = {
               <div class="empty-state-description">Import or create your first document to get started.</div>
               <button class="btn btn-primary empty-state-action" id="btn-new-doc-empty">+ Create Document</button>
             </div>
-          `}
+          `
+          }
         </div>
       </div>
     `;
@@ -85,7 +93,9 @@ window.KairosDocumentsView = {
       btn.addEventListener('click', () => onNavigate('cv'));
     });
 
-    container.querySelector('#btn-new-doc-empty')?.addEventListener('click', () => onNavigate('cv'));
+    container
+      .querySelector('#btn-new-doc-empty')
+      ?.addEventListener('click', () => onNavigate('cv'));
   },
 
   _escape(str) {

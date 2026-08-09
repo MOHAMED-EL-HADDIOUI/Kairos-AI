@@ -4,11 +4,29 @@
 const KairosI18nEngine = (() => {
   let _currentLang = 'en';
 
-  const DICTIONARIES = {
-    en: typeof KairosI18nEN !== 'undefined' ? KairosI18nEN : {},
-    fr: typeof KairosI18nFR !== 'undefined' ? KairosI18nFR : {},
-    ar: typeof KairosI18nAR !== 'undefined' ? KairosI18nAR : {},
-  };
+  // Use Object.create(null) to prevent prototype pollution
+  const DICTIONARIES = Object.create(null);
+  DICTIONARIES.en = typeof KairosI18nEN !== 'undefined' ? KairosI18nEN : Object.create(null);
+  DICTIONARIES.fr = typeof KairosI18nFR !== 'undefined' ? KairosI18nFR : Object.create(null);
+  DICTIONARIES.ar = typeof KairosI18nAR !== 'undefined' ? KairosI18nAR : Object.create(null);
+
+  /**
+   * Read an own property of an object, or return undefined.
+   *
+   * Guard against prototype pollution: the key can never resolve to an
+   * inherited property (__proto__, constructor, hasOwnProperty, ...) because
+   * it is only honored when it is an own property of the object itself.
+   *
+   * @param {unknown} obj - Object to read from (dictionaries are Object.create(null)).
+   * @param {string} key - Own property key to look up.
+   * @returns {unknown} The own-property value, or undefined when absent.
+   */
+  function getOwnProperty(obj, key) {
+    if (obj && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key)) {
+      return obj[key];
+    }
+    return undefined;
+  }
 
   return {
     init(lang = 'en') {
@@ -57,21 +75,25 @@ const KairosI18nEngine = (() => {
       const dict = DICTIONARIES[_currentLang] || DICTIONARIES.en;
       let val = dict;
 
-      for (const k of keys) {
-        if (val && typeof val === 'object' && k in val) {
-          val = val[k];
-        } else {
-          // Fallback to English dictionary
+      // Own-property traversal only (see getOwnProperty): translation keys can
+      // never resolve to inherited/prototype properties, and the dictionaries
+      // themselves are Object.create(null), so prototype pollution is not
+      // possible.
+      for (let i = 0; i < keys.length; i++) {
+        const next = getOwnProperty(val, keys[i]);
+        if (next === undefined) {
+          // Fallback to the English dictionary for the whole path
           let fallbackDict = DICTIONARIES.en;
-          for (const fk of keys) {
-            if (fallbackDict && typeof fallbackDict === 'object' && fk in fallbackDict) {
-              fallbackDict = fallbackDict[fk];
-            } else {
+          for (let j = 0; j < keys.length; j++) {
+            const fb = getOwnProperty(fallbackDict, keys[j]);
+            if (fb === undefined) {
               return fallback || keyPath;
             }
+            fallbackDict = fb;
           }
           return fallbackDict || fallback || keyPath;
         }
+        val = next;
       }
 
       return typeof val === 'string' ? val : fallback || keyPath;

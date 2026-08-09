@@ -20,9 +20,13 @@ window.KairosProjectsView = {
         </div>
 
         <div class="view-body">
-          ${projects.length > 0 ? `
+          ${
+            projects.length > 0
+              ? `
             <div class="card-grid card-grid-3">
-              ${projects.map((p) => `
+              ${projects
+                .map(
+                  (p) => `
                 <div class="card card-interactive">
                   <div class="card-header">
                     <span class="badge badge-neutral">${this._escape(p.category)}</span>
@@ -42,14 +46,23 @@ window.KairosProjectsView = {
 
                   <div class="card-footer">
                     <div style="display: flex; gap: var(--sp-1);">
-                      ${(p.members || []).slice(0, 3).map((m) => `<div class="avatar avatar-sm avatar-violet" style="margin-left: -8px; border: 2px solid var(--k-s2);">${m.substring(0, 2).toUpperCase()}</div>`).join('')}
+                      ${(p.members || [])
+                        .slice(0, 3)
+                        .map(
+                          (m) =>
+                            `<div class="avatar avatar-sm avatar-violet" style="margin-left: -8px; border: 2px solid var(--k-s2);">${m.substring(0, 2).toUpperCase()}</div>`
+                        )
+                        .join('')}
                     </div>
                     <span style="font-size: var(--text-xs); color: var(--k-t3);">${p.updatedAt}</span>
                   </div>
                 </div>
-              `).join('')}
+              `
+                )
+                .join('')}
             </div>
-          ` : `
+          `
+              : `
             <div class="empty-state">
               <div class="empty-state-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
@@ -58,7 +71,8 @@ window.KairosProjectsView = {
               <div class="empty-state-description">Create your first project workspace to organize your documents and applications.</div>
               <button class="btn btn-primary empty-state-action" id="btn-new-project-empty">+ Create Project</button>
             </div>
-          `}
+          `
+          }
         </div>
       </div>
     `;

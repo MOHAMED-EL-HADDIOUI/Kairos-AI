@@ -188,9 +188,26 @@ Instructions:
 - Do NOT include placeholder text like [Your Name] — write it as a polished draft
 - Format with proper paragraphs, no headers`;
 
-    // ── RATE LIMITING & BUDGET CHECK ──────────────────────────────────────
+    // ── PROMPT GUARD, RATE LIMITING & BUDGET CHECK ────────────────────────
     try {
       const userId = Store.getCurrentUserId();
+
+      // Screen for prompt injection before anything is spent. This view calls
+      // NIMClient directly rather than going through NIMClientWrapper, so it
+      // has to run the guard itself. The whole assembled prompt is screened,
+      // not just one field — the job description is pasted from an external
+      // posting and is the most likely carrier here.
+      if (window.PromptGuardClient) {
+        const validation = await window.PromptGuardClient.validateInput(prompt, {
+          userId,
+          operation: 'coverLetter',
+        });
+        if (validation.blocked) {
+          const message = await window.PromptGuardClient.getUserMessage(validation.violations);
+          showToast(message, 'error');
+          return;
+        }
+      }
 
       // Check rate limits
       const rateLimitCheck = await window.cvgenie.rateLimit.check(userId, 'coverLetter');
@@ -261,7 +278,7 @@ Instructions:
     const startTime = Date.now();
 
     try {
-      await NIMClient.streamChat(
+      const stream = await NIMClient.streamChat(
         {
           model: settings.model,
           messages: [{ role: 'user', content: prompt }],
@@ -274,11 +291,11 @@ Instructions:
         }
       );
 
-      // Calculate actual cost
+      // Calculate actual cost from the token counts the API reported.
       const duration = Date.now() - startTime;
       const userId = Store.getCurrentUserId();
-      const inputTokens = Math.floor(prompt.length / 4);
-      const outputTokens = Math.floor(_output.length / 4);
+      const inputTokens = stream.promptTokens || Math.floor(prompt.length / 4);
+      const outputTokens = stream.completionTokens || Math.floor(_output.length / 4);
       const totalTokens = inputTokens + outputTokens;
 
       const costDetails = await window.cvgenie.cost.calculateActual(inputTokens, outputTokens, {
@@ -323,3 +340,10 @@ Instructions:
 
   return { render };
 })();
+
+// Published on window because app.js dispatches through `if (window.CoverLetterView)`.
+// `const CoverLetterView` alone is a script-scoped binding, so that guard was always
+// false and selecting this tab silently left the previous view on screen.
+if (typeof window !== 'undefined') {
+  window.CoverLetterView = CoverLetterView;
+}

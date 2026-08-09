@@ -35,7 +35,9 @@ window.KairosCvBuilderView = {
           </div>
 
           <!-- CV Status Card (when file uploaded) -->
-          ${state.cvFile ? `
+          ${
+            state.cvFile
+              ? `
           <div class="cv-status-card">
             <div class="cv-status-icon">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -53,7 +55,9 @@ window.KairosCvBuilderView = {
               </svg>
             </button>
           </div>
-          ` : ''}
+          `
+              : ''
+          }
 
           <!-- Job Form -->
           <div class="form-group" style="margin-top:var(--sp-5)">

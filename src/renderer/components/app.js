@@ -2,7 +2,16 @@
 (function () {
   'use strict';
 
-  const state = Store.load();
+  // Store.load() is async, so this used to bind `state` to a *Promise* for the
+  // whole session: `state.activeView`, `state.settings` and `state.chatConversations`
+  // were all undefined, and every view that reads its `state` argument was handed
+  // a Promise. The visible symptoms were the last-open view never being restored
+  // (switchTab always fell through to 'home') and the chat thread list painting
+  // empty on first render regardless of what was in the database.
+  //
+  // Store._state is the live object the loader fills in place, so holding it
+  // directly gives views real data once init() below awaits Store.load().
+  const state = Store._state;
   let currentPdfPath = null;
   let photoBase64 = null; // base64-encoded profile photo (jpeg/png)
 
@@ -92,15 +101,29 @@
 
   // Map view name → i18n key
   const VIEW_I18N_KEY = {
-    home: 'nav.home', chat: 'nav.chat', agents: 'nav.agents',
-    'career-hub': 'nav.careerHub', cv: 'nav.cv', 'cover-letter': 'nav.coverLetter',
-    portfolio: 'nav.portfolio', 'doc-studio': 'nav.docStudio',
-    productivity: 'nav.productivity', 'job-tracker': 'nav.jobTracker',
-    projects: 'nav.projects', documents: 'nav.documents',
-    tasks: 'nav.tasks', 'file-manager': 'nav.fileManager',
-    team: 'nav.team', prompts: 'nav.prompts', knowledge: 'nav.knowledge',
-    models: 'nav.models', analytics: 'nav.analytics', reports: 'nav.reports',
-    marketplace: 'nav.marketplace', settings: 'nav.settings', help: 'nav.help',
+    home: 'nav.home',
+    chat: 'nav.chat',
+    agents: 'nav.agents',
+    'career-hub': 'nav.careerHub',
+    cv: 'nav.cv',
+    'cover-letter': 'nav.coverLetter',
+    portfolio: 'nav.portfolio',
+    'doc-studio': 'nav.docStudio',
+    productivity: 'nav.productivity',
+    'job-tracker': 'nav.jobTracker',
+    projects: 'nav.projects',
+    documents: 'nav.documents',
+    tasks: 'nav.tasks',
+    'file-manager': 'nav.fileManager',
+    team: 'nav.team',
+    prompts: 'nav.prompts',
+    knowledge: 'nav.knowledge',
+    models: 'nav.models',
+    analytics: 'nav.analytics',
+    reports: 'nav.reports',
+    marketplace: 'nav.marketplace',
+    settings: 'nav.settings',
+    help: 'nav.help',
   };
 
   function applyI18n() {
@@ -157,9 +180,11 @@
     switchTab(state.activeView || 'home');
 
     showToast(
-      lang === 'fr' ? 'Langue changée : Français' :
-      lang === 'ar' ? 'تم تغيير اللغة إلى العربية' :
-      'Language changed: English',
+      lang === 'fr'
+        ? 'Langue changée : Français'
+        : lang === 'ar'
+          ? 'تم تغيير اللغة إلى العربية'
+          : 'Language changed: English',
       'success'
     );
   }
@@ -174,7 +199,7 @@
 
     // Check authentication first
     const currentUser = await window.cvgenie.auth.getCurrentUser();
-    
+
     if (!currentUser) {
       // Not authenticated, show auth view
       console.log('[App] No authenticated user, showing login screen');
@@ -186,7 +211,11 @@
     // User is authenticated, set current user in store and proceed
     console.log('[App] User authenticated:', currentUser.username);
     Store.setCurrentUser(currentUser.id);
-    
+    // Views need the identity, not just the id — the home dashboard was
+    // hardcoded to greet "Alex" because the signed-in user was never put
+    // anywhere a view could read it.
+    Store._state.currentUser = currentUser;
+
     // Load store data for this user
     await Store.load();
     const state = Store.getState(); // Get the loaded state
@@ -197,7 +226,7 @@
       await autoSaveManager.init();
       window.autoSaveManager = autoSaveManager; // Make globally accessible
       console.log('[App] Auto-save manager initialized');
-      
+
       // Add auto-save indicator to UI
       const indicator = document.createElement('div');
       indicator.id = 'autosave-indicator';
@@ -205,7 +234,7 @@
       indicator.textContent = 'Auto-saving...';
       document.body.appendChild(indicator);
     }
-    
+
     await loadSecureApiKey();
     if (window.ThemeEngine) {
       window.ThemeEngine.applyTheme(state.settings.theme || 'kairos-dark');
@@ -445,6 +474,36 @@
       item.addEventListener('click', () => switchTab(item.dataset.tab));
     });
 
+    // Sidebar collapse. The rail carries 22 destinations, so labels are on by
+    // default — this lets someone who has learned the icons reclaim the width.
+    // Persisted to localStorage rather than the store: it is a per-machine
+    // window-chrome preference, not user data worth syncing.
+    const sidebarToggle = $('#btn-sidebar-collapse');
+    const appRoot = $('#app');
+    const applySidebarState = (collapsed) => {
+      appRoot?.classList.toggle('sidebar-collapsed', collapsed);
+      if (sidebarToggle) {
+        sidebarToggle.setAttribute('aria-expanded', String(!collapsed));
+        const label = collapsed ? 'Expand navigation' : 'Collapse navigation';
+        sidebarToggle.setAttribute('aria-label', label);
+        sidebarToggle.setAttribute('title', label);
+      }
+    };
+    try {
+      applySidebarState(localStorage.getItem('kairos:sidebarCollapsed') === '1');
+    } catch {
+      /* localStorage unavailable — start expanded, which is the safe default. */
+    }
+    sidebarToggle?.addEventListener('click', () => {
+      const collapsed = !appRoot?.classList.contains('sidebar-collapsed');
+      applySidebarState(collapsed);
+      try {
+        localStorage.setItem('kairos:sidebarCollapsed', collapsed ? '1' : '0');
+      } catch {
+        /* Preference is cosmetic; failing to persist it must not break nav. */
+      }
+    });
+
     // Language Switcher Dropdown
     if (dom.btnLangToggle && dom.langDropdown) {
       dom.btnLangToggle.addEventListener('click', (e) => {
@@ -613,7 +672,7 @@
 
       const latex = LaTeXTemplates.fixCommonIssues(result.latex, { hasPhoto: !!photoBase64 });
       Store.set('latexCode', latex);
-      
+
       // Use actual cost from wrapper if available
       const actualCost = result.costInfo?.actual || result.cost || 0.0001;
       const actualTokens = result.costInfo?.tokens || result.tokens || 140;
@@ -630,7 +689,7 @@
         setStatus('Generation cancelled');
         return;
       }
-      
+
       // For rate limit and budget errors, the wrapper already showed a toast
       // Just update status and log
       if (e.message.includes('Rate limit') || e.message.includes('Budget')) {
@@ -638,7 +697,7 @@
         setStatus('Generation blocked', 'error');
         return;
       }
-      
+
       // Other errors
       showToast('Generation failed: ' + e.message, 'error');
       setStatus('Generation failed', 'error');
@@ -711,9 +770,10 @@
     const latexCode = Store.get('latexCode');
     if (!latexCode) return;
     try {
-      const path = await window.cvgenie?.saveTex?.('kairos-resume.tex');
+      // The save dialog and the file write both happen in main: the renderer
+      // supplies content only, never a destination path.
+      const path = await window.cvgenie?.saveTex?.('kairos-resume.tex', latexCode);
       if (path) {
-        await window.cvgenie.writeFile(path, latexCode);
         showToast('LaTeX saved to ' + path, 'success');
       }
     } catch (e) {
@@ -727,10 +787,9 @@
       return;
     }
     try {
-      const dest = await window.cvgenie?.savePDF?.('kairos-resume.pdf');
+      // Main reads the compiled PDF and writes it to the user-chosen location.
+      const dest = await window.cvgenie?.savePDF?.('kairos-resume.pdf', currentPdfPath);
       if (dest) {
-        const base64 = await window.cvgenie.getPdfBase64(currentPdfPath);
-        await window.cvgenie.writeFile(dest, base64, 'base64');
         showToast('PDF downloaded to ' + dest, 'success');
       }
     } catch (e) {

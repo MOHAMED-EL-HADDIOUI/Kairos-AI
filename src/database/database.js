@@ -38,7 +38,7 @@ class KairosDatabase {
 
       // Enable foreign keys
       this.db.pragma('foreign_keys = ON');
-      
+
       // Performance optimizations
       this.db.pragma('journal_mode = WAL');
       this.db.pragma('synchronous = NORMAL');
@@ -89,8 +89,9 @@ class KairosDatabase {
         return;
       }
 
-      const migrationFiles = fs.readdirSync(migrationsDir)
-        .filter(f => f.endsWith('.sql'))
+      const migrationFiles = fs
+        .readdirSync(migrationsDir)
+        .filter((f) => f.endsWith('.sql'))
         .sort();
 
       if (migrationFiles.length === 0) {
@@ -120,41 +121,78 @@ class KairosDatabase {
     }
   }
 
-
   /**
-   * Execute SELECT query
+   * Execute SELECT query with retry logic for SQLITE_BUSY
    */
   query(sql, params = []) {
     if (!this.isInitialized) this.init();
 
-    try {
-      const stmt = this.db.prepare(sql);
-      const rows = stmt.all(...params);
-      return { success: true, rows };
-    } catch (error) {
-      console.error('[Database] Query error:', error.message);
-      return { success: false, error: error.message, rows: [] };
+    const MAX_RETRIES = 3;
+    const RETRY_DELAY_MS = 100;
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const stmt = this.db.prepare(sql);
+        const rows = stmt.all(...params);
+        return { success: true, rows };
+      } catch (error) {
+        // Handle SQLITE_BUSY and SQLITE_LOCKED
+        if (error.code === 'SQLITE_BUSY' || error.code === 'SQLITE_LOCKED') {
+          if (attempt < MAX_RETRIES) {
+            const delay = RETRY_DELAY_MS * Math.pow(2, attempt);
+            console.warn(
+              `[Database] SQLITE_BUSY attempt ${attempt + 1}/${MAX_RETRIES}, retrying in ${delay}ms`
+            );
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+            continue;
+          }
+        }
+
+        console.error('[Database] Query error:', error.message);
+        return { success: false, error: error.message, rows: [] };
+      }
     }
+
+    return { success: false, error: 'Query failed after retries', rows: [] };
   }
 
   /**
-   * Execute INSERT, UPDATE, DELETE
+   * Execute INSERT, UPDATE, DELETE with retry logic
    */
   run(sql, params = []) {
     if (!this.isInitialized) this.init();
 
-    try {
-      const stmt = this.db.prepare(sql);
-      const info = stmt.run(...params);
-      return {
-        success: true,
-        changes: info.changes,
-        lastInsertRowid: info.lastInsertRowid,
-      };
-    } catch (error) {
-      console.error('[Database] Run error:', error.message);
-      return { success: false, error: error.message, changes: 0 };
+    const MAX_RETRIES = 3;
+    const RETRY_DELAY_MS = 100;
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        const stmt = this.db.prepare(sql);
+        const info = stmt.run(...params);
+        return {
+          success: true,
+          changes: info.changes,
+          lastInsertRowid: info.lastInsertRowid,
+        };
+      } catch (error) {
+        // Handle SQLITE_BUSY and SQLITE_LOCKED
+        if (error.code === 'SQLITE_BUSY' || error.code === 'SQLITE_LOCKED') {
+          if (attempt < MAX_RETRIES) {
+            const delay = RETRY_DELAY_MS * Math.pow(2, attempt);
+            console.warn(
+              `[Database] SQLITE_BUSY attempt ${attempt + 1}/${MAX_RETRIES}, retrying in ${delay}ms`
+            );
+            Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+            continue;
+          }
+        }
+
+        console.error('[Database] Run error:', error.message);
+        return { success: false, error: error.message, changes: 0 };
+      }
     }
+
+    return { success: false, error: 'Operation failed after retries', changes: 0 };
   }
 
   /**
@@ -167,9 +205,8 @@ class KairosDatabase {
       const results = [];
       for (const op of operations) {
         const stmt = this.db.prepare(op.sql);
-        const result = op.type === 'query' 
-          ? stmt.all(...(op.params || []))
-          : stmt.run(...(op.params || []));
+        const result =
+          op.type === 'query' ? stmt.all(...(op.params || [])) : stmt.run(...(op.params || []));
         results.push(result);
       }
       return results;
@@ -204,13 +241,19 @@ class KairosDatabase {
   }
 
   /**
-   * Backup database to file
+   * Backup database to file.
+   *
+   * Uses better-sqlite3's online backup API, which is WAL-safe — a plain file
+   * copy of the .db would miss anything still sitting in the -wal file. Note
+   * that `db.backup()` is asynchronous: it MUST be awaited, or this returns
+   * success before a single page has been written and any real failure escapes
+   * as an unhandled rejection instead of `{ success: false }`.
    */
-  backup(destPath) {
+  async backup(destPath) {
     if (!this.isInitialized) this.init();
-    
+
     try {
-      this.db.backup(destPath);
+      await this.db.backup(destPath);
       console.log(`[Database] Backup created at ${destPath}`);
       this.path = this.dbPath; // Ensure path is accessible
       return { success: true, path: destPath };

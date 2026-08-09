@@ -29,9 +29,9 @@ const CVParser = {
     }
 
     try {
+      // Worker path is set in pdf-loader.js
       if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-          '../../node_modules/pdfjs-dist/build/pdf.worker.min.js';
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/vendor/pdf.worker.min.mjs';
       }
       const binaryData = this.base64ToUint8Array(base64Data);
       const pdf = await pdfjsLib.getDocument({ data: binaryData, useWorkerFetch: true }).promise;

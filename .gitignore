@@ -17,10 +17,15 @@ out/
 .env.*
 !.env.example
 
+# Local IDE/agent configuration (may contain secrets)
+.claude/
+
 # OS files
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+CLAUDE.md
 
 # IDE
 .vscode/
@@ -31,3 +36,8 @@ Desktop.ini
 # Logs
 *.log
 npm-debug.log*
+
+# Test/scan artifacts
+playwright-report/
+test-results/
+semgrep-results*.json

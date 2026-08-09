@@ -3,18 +3,27 @@ const {
   BrowserWindow,
   ipcMain,
   dialog,
-  safeStorage,
+  session,
+  shell,
   Tray,
   Menu,
   Notification,
 } = require('electron');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
-const Store = require('electron-store');
 
-const store = new Store({ name: 'kairos-secure' });
+// Redirect every piece of per-user state — database, migrations, backups,
+// electron-store — to a throwaway directory when KAIROS_USER_DATA is set.
+// End-to-end tests drive the real app, so without this they would create users
+// and job applications in the installed profile's kairos.db and permanently
+// mutate real data. This must run before anything reads app.getPath('userData'),
+// which is why it sits above the Store construction and the requires below.
+if (process.env.KAIROS_USER_DATA) {
+  app.setPath('userData', process.env.KAIROS_USER_DATA);
+}
 
 // ─── Database Initialization ─────────────────────────────────
 const KairosDatabase = require('../database/database');
@@ -46,14 +55,103 @@ let migrationComplete = false;
 
 // ─── Security: Allowed paths for IPC file operations ─────────
 function isPathAllowed(filePath) {
-  // Reject null bytes
+  // Reject null bytes and suspicious inputs
+  if (filePath === null || filePath === undefined) return false;
+  if (typeof filePath !== 'string') return false;
   if (filePath.includes('\0')) return false;
+  if (filePath.length > 2048) return false; // Prevent DoS via huge paths
 
-  const resolved = path.resolve(filePath);
+  // Normalize path (resolve ., .., symlinks, mixed separators)
+  let normalized;
+  try {
+    normalized = path.normalize(filePath);
+  } catch (e) {
+    console.error('[Security] Path normalization failed:', e);
+    return false;
+  }
+
+  // Resolve to absolute path
+  let resolved;
+  try {
+    // nosemgrep: path-join-resolve-traversal
+    resolved = path.resolve(normalized);
+  } catch (e) {
+    console.error('[Security] Path resolution failed:', e);
+    return false;
+  }
+
+  // Define allowed base directory
   const tempDir = path.resolve(path.join(os.tmpdir(), 'kairos-ai'));
+  const allowedDirs = [tempDir];
 
-  // Must be inside temp directory (with path separator to prevent prefix attacks)
-  return resolved.startsWith(tempDir + path.sep) || resolved === tempDir;
+  // Check if resolved path is within any allowed directory
+  const isAllowed = allowedDirs.some((allowed) => {
+    const allowedNormalized = path.normalize(allowed);
+    // nosemgrep: path-join-resolve-traversal
+    const allowedResolved = path.resolve(allowedNormalized);
+
+    // Ensure allowed directory is absolute
+    if (!path.isAbsolute(allowedResolved)) return false;
+
+    // Check containment: resolved must start with allowedResolved + separator
+    const allowedWithSep = allowedResolved + path.sep;
+    return resolved === allowedResolved || resolved.startsWith(allowedWithSep);
+  });
+
+  if (!isAllowed) {
+    console.warn(`[Security] Path traversal attempt blocked: ${filePath} -> ${resolved}`);
+  }
+
+  return isAllowed;
+}
+
+/**
+ * Where a renderer-requested database backup may be written.
+ *
+ * Wider than isPathAllowed() by exactly one directory: the app's own
+ * userData/backups folder, which is where BackupService already writes and
+ * where a renderer-initiated backup legitimately belongs. Everything else —
+ * including the user's Documents folder or a network share — is refused,
+ * because the file being copied contains password hashes.
+ */
+function isBackupDestAllowed(destPath) {
+  if (typeof destPath !== 'string') return false;
+  if (destPath.includes('\0')) return false;
+  if (destPath.length > 2048) return false;
+
+  let resolved;
+  try {
+    // nosemgrep: path-join-resolve-traversal
+    resolved = path.resolve(path.normalize(destPath));
+  } catch (e) {
+    console.error('[Security] Backup path resolution failed:', e);
+    return false;
+  }
+
+  // nosemgrep: path-join-resolve-traversal
+  const backupsDir = path.resolve(path.join(app.getPath('userData'), 'backups'));
+  const withinBackups = resolved !== backupsDir && resolved.startsWith(backupsDir + path.sep);
+
+  if (!withinBackups && !isPathAllowed(destPath)) {
+    console.warn(`[Security] Backup destination blocked: ${destPath} -> ${resolved}`);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Resolve the authenticated user for a renderer window, refreshing the session
+ * sliding window on every call. Returns null when unauthenticated.
+ *
+ * Prefer this over trusting renderer-supplied userId parameters: the main
+ * process is the identity authority, and no renderer argument can substitute
+ * for it.
+ */
+function sessionUserId(event) {
+  const session = authService.validateSession(event.sender.id);
+  if (!session) return null;
+  authService.refreshSession(event.sender.id);
+  return session.id;
 }
 
 function createTray() {
@@ -89,7 +187,10 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      plugins: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      plugins: false,
     },
     backgroundColor: '#0a0a0f',
   });
@@ -97,19 +198,55 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   mainWindow.setMenuBarVisibility(false);
 
-  // Open DevTools automatically to debug
-  mainWindow.webContents.openDevTools();
-
-  // Auto-login default user immediately
-  mainWindow.webContents.on('did-finish-load', () => {
-    // Create session for default user automatically
-    authService.setSession(mainWindow.id, 1, 'default');
+  // Security: deny popups/new windows entirely. External links are handed to
+  // the OS through shell.openExternal (scheme-validated in preload); a new
+  // BrowserWindow would inherit the preload bridge and grant any remote origin
+  // full IPC authority, so it is never allowed.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        shell.openExternal(parsed.toString());
+      }
+    } catch {
+      // Malformed URL — deny and move on.
+    }
+    return { action: 'deny' };
   });
+
+  // Security: block top-level navigation away from the app's own index.html.
+  // A bare file:// prefix check would let a crafted <a href="file://..."> or
+  // window.location assignment load an arbitrary local HTML file into this
+  // window — which then inherits the preload bridge. Only the exact packaged
+  // entry page is allowed.
+  const indexHtmlUrl = pathToFileURL(path.join(__dirname, '..', 'renderer', 'index.html')).href;
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url.split('#')[0] !== indexHtmlUrl) event.preventDefault();
+  });
+
+  // DevTools is a development affordance, not a shipping one. This used to run
+  // unconditionally, so the packaged app greeted every user with an open
+  // inspector; it also raced the e2e harness, which sometimes attached to the
+  // DevTools window instead of the app. Opt in explicitly with KAIROS_DEVTOOLS=1
+  // when debugging a packaged build.
+  const wantsDevTools =
+    process.env.KAIROS_DEVTOOLS === '1' || (!app.isPackaged && process.env.NODE_ENV !== 'test');
+
+  if (wantsDevTools) {
+    mainWindow.webContents.openDevTools();
+  }
+
+  // Remove auto-login for default user
+  // mainWindow.webContents.on('did-finish-load', () => {
+  //   // Create session for default user automatically
+  //   // authService.setSession(mainWindow.id, 1, 'default');
+  // });
 
   createTray();
 }
 
-ipcMain.handle('notify:show', async (_, { title, body }) => {
+ipcMain.handle('notify:show', async (event, { title, body }) => {
+  if (!sessionUserId(event)) return false;
   if (Notification.isSupported()) {
     new Notification({ title: title || 'Kairos AI', body: body || '' }).show();
     return true;
@@ -125,6 +262,39 @@ app.whenReady().then(async () => {
     console.log('[App] Error handlers initialized');
   } catch (error) {
     console.error('[App] Error handler setup failed:', error);
+  }
+
+  // Security headers for any http(s) content the app ever loads. (The local
+  // file:// page is governed by the CSP meta tag in index.html; Electron's
+  // webRequest API does not intercept the file: scheme.)
+  try {
+    const CSP = [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob:",
+      "connect-src 'self' https://integrate.api.nvidia.com https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://api.deepseek.com https://api.x.ai https://openrouter.ai https://api.cohere.com https://api.mistral.ai https://api.together.xyz https://api.fireworks.ai https://api-inference.huggingface.co http://localhost:11434 http://localhost:1234 http://localhost:8080 http://localhost:8000 http://localhost:4891 http://localhost:1337",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "form-action 'self'",
+      'frame-src blob: data:',
+      "worker-src 'self' blob:",
+    ].join('; ');
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      try {
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            'Content-Security-Policy': [CSP],
+          },
+        });
+      } catch {
+        callback({ responseHeaders: details.responseHeaders });
+      }
+    });
+  } catch (error) {
+    console.warn('[App] Failed to register CSP response headers:', error);
   }
 
   // Initialize database
@@ -179,22 +349,19 @@ app.whenReady().then(async () => {
         if (localStorageData) {
           console.log('[App] Starting migration...');
           const result = await migrationService.migrateFromLocalStorage(localStorageData);
-          
+
           if (result.success) {
             console.log('[App] Migration completed successfully');
             if (result.stats) {
               console.log('[App] Migration stats:', result.stats);
             }
             migrationComplete = true;
-            
+
             // Notify renderer that migration is complete
             mainWindow.webContents.send('migration:complete', result);
           } else {
             console.error('[App] Migration failed:', result.error);
-            dialog.showErrorBox(
-              'Migration Error',
-              `Failed to migrate data: ${result.error}`
-            );
+            dialog.showErrorBox('Migration Error', `Failed to migrate data: ${result.error}`);
           }
         } else {
           console.log('[App] No localStorage data found to migrate');
@@ -223,7 +390,7 @@ app.on('activate', () => {
 app.on('before-quit', async () => {
   // Stop auto-save service
   autoSaveService.stop();
-  
+
   // Create backup on quit if enabled
   const config = backupService.getConfig();
   if (config.backupOnQuit) {
@@ -235,13 +402,13 @@ app.on('before-quit', async () => {
       console.error('[App] Backup on quit failed:', error);
     }
   }
-  
+
   // Cancel scheduled backups
   backupService.cancelScheduledBackups();
-  
+
   // Clear all auth sessions
   authService.clearAllSessions();
-  
+
   // Mark clean shutdown (for crash detection)
   try {
     const currentUser = authService.getCurrentUser(mainWindow.id);
@@ -256,12 +423,47 @@ app.on('before-quit', async () => {
   } catch (error) {
     console.error('[App] Failed to mark clean shutdown:', error);
   }
-  
+
   // Close database connection
   db.close();
 });
 
 // ─── Database IPC Handlers ──────────────────────────────────
+
+/**
+ * Classify a renderer-supplied SQL string as a read or a write.
+ *
+ * better-sqlite3's `prepare()` happily accepts DDL and pragmas, so the only
+ * thing standing between the renderer and `DROP TABLE users` / `ATTACH
+ * DATABASE` is this allowlist. Anything that is not recognisably one of the
+ * seven CRUD verbs is rejected outright rather than passed through.
+ *
+ * @returns {'read'|'write'|null} null when the statement is not allowed
+ */
+/**
+ * Tables that must never be reachable through the generic db:* IPC.
+ *
+ * The main process already exposes purpose-built, session-gated accessors
+ * (auth:*, backup:*) for the data behind them; the renderer has no legitimate
+ * business selecting user rows, sessions, or key blobs through the raw SQL
+ * channel. Blocking them here keeps password hashes, encrypted API-key blobs
+ * and session state out of reach of any renderer-side compromise.
+ */
+const SENSITIVE_TABLE_RE = /(^|[^a-zA-Z_])(users|sessions|api_keys)([^a-zA-Z_]|$)/i;
+
+function isSensitiveSql(sql) {
+  return typeof sql === 'string' && SENSITIVE_TABLE_RE.test(sql);
+}
+
+function classifySql(sql) {
+  if (typeof sql !== 'string') return null;
+  if (isSensitiveSql(sql)) return null; // Crown-jewel tables are denied outright
+  const trimmed = sql.trim().toUpperCase();
+  if (trimmed.startsWith('SELECT')) return 'read';
+  return ['INSERT', 'UPDATE', 'DELETE', 'REPLACE'].some((op) => trimmed.startsWith(op))
+    ? 'write'
+    : null;
+}
 
 /**
  * Execute SELECT query (with session validation)
@@ -270,15 +472,18 @@ app.on('before-quit', async () => {
 ipcMain.handle('db:query', async (event, sql, params = []) => {
   try {
     // Validate session
-    const session = authService.getSession(event.sender.id);
+    const session = authService.validateSession(event.sender.id);
     if (!session) {
       return { success: false, error: 'Not authenticated', rows: [] };
     }
 
-    // Basic SQL injection prevention - only allow SELECT
+    // Basic SQL injection prevention - only allow SELECT, never on sensitive tables
     const trimmed = sql.trim().toUpperCase();
     if (!trimmed.startsWith('SELECT')) {
       return { success: false, error: 'Only SELECT queries allowed in db:query', rows: [] };
+    }
+    if (isSensitiveSql(sql)) {
+      return { success: false, error: 'Table not accessible via db:query', rows: [] };
     }
 
     // Security: Refresh session activity on each request
@@ -298,7 +503,7 @@ ipcMain.handle('db:query', async (event, sql, params = []) => {
 ipcMain.handle('db:run', async (event, sql, params = []) => {
   try {
     // Validate session
-    const session = authService.getSession(event.sender.id);
+    const session = authService.validateSession(event.sender.id);
     if (!session) {
       return { success: false, error: 'Not authenticated', changes: 0 };
     }
@@ -306,10 +511,17 @@ ipcMain.handle('db:run', async (event, sql, params = []) => {
     // Validate SQL operation type
     const trimmed = sql.trim().toUpperCase();
     const allowed = ['INSERT', 'UPDATE', 'DELETE', 'REPLACE'];
-    const isAllowed = allowed.some(op => trimmed.startsWith(op));
+    const isAllowed = allowed.some((op) => trimmed.startsWith(op));
 
     if (!isAllowed) {
-      return { success: false, error: 'Only INSERT/UPDATE/DELETE/REPLACE allowed in db:run', changes: 0 };
+      return {
+        success: false,
+        error: 'Only INSERT/UPDATE/DELETE/REPLACE allowed in db:run',
+        changes: 0,
+      };
+    }
+    if (isSensitiveSql(sql)) {
+      return { success: false, error: 'Table not accessible via db:run', changes: 0 };
     }
 
     // Security: Refresh session activity on each request
@@ -327,19 +539,52 @@ ipcMain.handle('db:run', async (event, sql, params = []) => {
  * operations: [{ sql: string, params: array, type: 'query'|'run' }]
  * Returns: { success: boolean, results: Array, error?: string }
  */
-ipcMain.handle('db:transaction', async (_, operations) => {
+ipcMain.handle('db:transaction', async (event, operations) => {
   try {
+    // This handler used to accept `(_, operations)` — no session check and no
+    // statement allowlist, while db:query and db:run directly above it had
+    // both. Since KairosDatabase.transaction() calls `prepare()` on whatever
+    // string it is handed, that made this the one channel through which an
+    // unauthenticated renderer could run arbitrary SQL: DDL, pragmas, or a
+    // SELECT over the bcrypt hashes in `users`. It is brought in line here.
+    const session = authService.validateSession(event.sender.id);
+    if (!session) {
+      return { success: false, error: 'Not authenticated', results: [] };
+    }
+
     if (!Array.isArray(operations)) {
       return { success: false, error: 'Operations must be an array', results: [] };
     }
-    
+
     // Validate each operation
     for (const op of operations) {
-      if (!op.sql || !op.type) {
+      if (!op || !op.sql || !op.type) {
         return { success: false, error: 'Each operation must have sql and type', results: [] };
       }
+      if (op.type !== 'query' && op.type !== 'run') {
+        return { success: false, error: `Invalid operation type: ${op.type}`, results: [] };
+      }
+      // `type` decides between stmt.all() and stmt.run(); it must agree with
+      // the statement itself, or a write could be smuggled in as a 'query'.
+      const kind = classifySql(op.sql);
+      if (kind === null) {
+        return {
+          success: false,
+          error: 'Only SELECT/INSERT/UPDATE/DELETE/REPLACE allowed in db:transaction',
+          results: [],
+        };
+      }
+      if ((op.type === 'query') !== (kind === 'read')) {
+        return {
+          success: false,
+          error: `Operation type "${op.type}" does not match its statement`,
+          results: [],
+        };
+      }
     }
-    
+
+    authService.refreshSession(event.sender.id);
+
     return db.transaction(operations);
   } catch (error) {
     console.error('[IPC] db:transaction error:', error);
@@ -351,15 +596,31 @@ ipcMain.handle('db:transaction', async (_, operations) => {
  * Backup database to specified path
  * Returns: { success: boolean, path?: string, error?: string }
  */
-ipcMain.handle('db:backup', async (_, destPath) => {
+ipcMain.handle('db:backup', async (event, destPath) => {
   try {
+    // kairos.db holds every user's bcrypt hash alongside their data, and this
+    // handler previously took any renderer-supplied path, created the parent
+    // directory for it, and wrote the whole database there — unauthenticated.
+    // That is an arbitrary-location credential dump, so it now requires a
+    // session and confines the destination the same way the file handlers do.
+    const session = authService.validateSession(event.sender.id);
+    if (!session) {
+      return { success: false, error: 'Not authenticated' };
+    }
+
+    if (!isBackupDestAllowed(destPath)) {
+      return { success: false, error: 'Destination path not allowed' };
+    }
+
+    authService.refreshSession(event.sender.id);
+
     // Validate destination path
     const destDir = path.dirname(destPath);
     if (!fs.existsSync(destDir)) {
       await fs.promises.mkdir(destDir, { recursive: true });
     }
-    
-    return db.backup(destPath);
+
+    return await db.backup(destPath);
   } catch (error) {
     console.error('[IPC] db:backup error:', error);
     return { success: false, error: error.message };
@@ -372,8 +633,12 @@ ipcMain.handle('db:backup', async (_, destPath) => {
  * Create new user profile
  * Returns: { success: boolean, userId?: number, error?: string }
  */
-ipcMain.handle('auth:createUser', async (_, { username, password }) => {
+ipcMain.handle('auth:createUser', async (event, { username, password }) => {
   try {
+    // Profile creation is a pre-login action; refuse while a session is active.
+    if (authService.getSession(event.sender.id)) {
+      return { success: false, error: 'Log out before creating another profile' };
+    }
     return await authService.createUser(username, password);
   } catch (error) {
     console.error('[IPC] auth:createUser error:', error);
@@ -388,15 +653,15 @@ ipcMain.handle('auth:createUser', async (_, { username, password }) => {
 ipcMain.handle('auth:login', async (event, { username, password }) => {
   try {
     const user = await authService.validateUser(username, password);
-    
+
     if (user) {
       authService.setSession(event.sender.id, user.id, user.username);
-      return { 
-        success: true, 
-        user: { id: user.id, username: user.username } 
+      return {
+        success: true,
+        user: { id: user.id, username: user.username },
       };
     }
-    
+
     return { success: false, error: 'Invalid credentials' };
   } catch (error) {
     console.error('[IPC] auth:login error:', error);
@@ -449,8 +714,16 @@ ipcMain.handle('auth:listUsers', async () => {
  * Delete user profile and all associated data
  * Returns: { success: boolean, error?: string }
  */
-ipcMain.handle('auth:deleteUser', async (_, userId) => {
+ipcMain.handle('auth:deleteUser', async (event, userId) => {
   try {
+    const session = authService.validateSession(event.sender.id);
+    if (!session) {
+      return { success: false, error: 'Not authenticated' };
+    }
+    if (session.id === userId) {
+      return { success: false, error: 'Cannot delete the active profile' };
+    }
+    authService.refreshSession(event.sender.id);
     return await authService.deleteUser(userId);
   } catch (error) {
     console.error('[IPC] auth:deleteUser error:', error);
@@ -524,8 +797,9 @@ ipcMain.handle('auth:getApiKey', async (event) => {
  * Create manual backup
  * Returns: { success: boolean, path?: string, metadata?: object, error?: string }
  */
-ipcMain.handle('backup:create', async () => {
+ipcMain.handle('backup:create', async (event) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     return await backupService.createBackup('manual', { trigger: 'user' });
   } catch (error) {
     console.error('[IPC] backup:create error:', error);
@@ -537,8 +811,9 @@ ipcMain.handle('backup:create', async () => {
  * List all available backups
  * Returns: Array<{ filename: string, path: string, metadata: object }>
  */
-ipcMain.handle('backup:list', async () => {
+ipcMain.handle('backup:list', async (event) => {
   try {
+    if (!sessionUserId(event)) return [];
     return await backupService.listBackups();
   } catch (error) {
     console.error('[IPC] backup:list error:', error);
@@ -550,8 +825,10 @@ ipcMain.handle('backup:list', async () => {
  * Restore from backup
  * Returns: { success: boolean, error?: string }
  */
-ipcMain.handle('backup:restore', async (_, backupPath) => {
+ipcMain.handle('backup:restore', async (event, backupPath) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
+    if (!isBackupDestAllowed(backupPath)) return { success: false, error: 'Path not allowed' };
     return await backupService.restoreFromBackup(backupPath);
   } catch (error) {
     console.error('[IPC] backup:restore error:', error);
@@ -563,8 +840,10 @@ ipcMain.handle('backup:restore', async (_, backupPath) => {
  * Delete specific backup
  * Returns: { success: boolean, error?: string }
  */
-ipcMain.handle('backup:delete', async (_, backupPath) => {
+ipcMain.handle('backup:delete', async (event, backupPath) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
+    if (!isBackupDestAllowed(backupPath)) return { success: false, error: 'Path not allowed' };
     return await backupService.deleteBackup(backupPath);
   } catch (error) {
     console.error('[IPC] backup:delete error:', error);
@@ -576,8 +855,12 @@ ipcMain.handle('backup:delete', async (_, backupPath) => {
  * Export database to user-chosen location
  * Returns: { success: boolean, path?: string, error?: string }
  */
-ipcMain.handle('backup:export', async (_, { destPath, compress }) => {
+ipcMain.handle('backup:export', async (event, { destPath, compress }) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
+    if (typeof destPath !== 'string' || !isBackupDestAllowed(destPath)) {
+      return { success: false, error: 'Path not allowed' };
+    }
     return await backupService.exportDatabase(destPath, compress);
   } catch (error) {
     console.error('[IPC] backup:export error:', error);
@@ -589,8 +872,10 @@ ipcMain.handle('backup:export', async (_, { destPath, compress }) => {
  * Import database from file
  * Returns: { success: boolean, error?: string }
  */
-ipcMain.handle('backup:import', async (_, sourcePath) => {
+ipcMain.handle('backup:import', async (event, sourcePath) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
+    if (!isBackupDestAllowed(sourcePath)) return { success: false, error: 'Path not allowed' };
     return await backupService.importDatabase(sourcePath);
   } catch (error) {
     console.error('[IPC] backup:import error:', error);
@@ -602,8 +887,9 @@ ipcMain.handle('backup:import', async (_, sourcePath) => {
  * Get backup configuration
  * Returns: { enabled: boolean, frequency: string, time: string, keepCount: number, backupOnQuit: boolean }
  */
-ipcMain.handle('backup:getConfig', async () => {
+ipcMain.handle('backup:getConfig', async (event) => {
   try {
+    if (!sessionUserId(event)) return backupService.config;
     return backupService.getConfig();
   } catch (error) {
     console.error('[IPC] backup:getConfig error:', error);
@@ -615,8 +901,9 @@ ipcMain.handle('backup:getConfig', async () => {
  * Update backup configuration
  * Returns: { success: boolean }
  */
-ipcMain.handle('backup:setConfig', async (_, config) => {
+ipcMain.handle('backup:setConfig', async (event, config) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     return backupService.setConfig(config);
   } catch (error) {
     console.error('[IPC] backup:setConfig error:', error);
@@ -630,9 +917,32 @@ ipcMain.handle('backup:setConfig', async (_, config) => {
  * Report error from renderer process
  * Returns: { success: boolean }
  */
-ipcMain.handle('error:report', async (_, errorData) => {
+/**
+ * Strip control characters and cap length of renderer-supplied strings before
+ * they are persisted (log-injection hardening for error:report).
+ */
+const sanitizeErrorField = (value, maxLen = 4096) => {
+  if (typeof value !== 'string') return value;
+  // Strip C0 control characters and DEL without a control-char regex literal
+  // (avoids no-control-regex while still preserving printable Unicode).
+  let out = '';
+  for (const ch of value) {
+    const code = ch.codePointAt(0);
+    if (code < 32 || code === 127) continue;
+    out += ch;
+  }
+  return out.slice(0, maxLen);
+};
+
+ipcMain.handle('error:report', async (event, errorData) => {
   try {
-    return await errorHandler.handleRendererError(errorData);
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
+    // Sanitize every string field of the renderer-supplied payload.
+    const safeData = {};
+    for (const [key, value] of Object.entries(errorData || {})) {
+      safeData[key] = typeof value === 'string' ? sanitizeErrorField(value) : value;
+    }
+    return await errorHandler.handleRendererError(safeData);
   } catch (error) {
     console.error('[IPC] error:report error:', error);
     return { success: false, error: error.message };
@@ -643,8 +953,9 @@ ipcMain.handle('error:report', async (_, errorData) => {
  * Get recent errors
  * Returns: Array of error objects
  */
-ipcMain.handle('error:getRecent', async (_, limit = 50, unresolvedOnly = false) => {
+ipcMain.handle('error:getRecent', async (event, limit = 50, unresolvedOnly = false) => {
   try {
+    if (!sessionUserId(event)) return [];
     return await errorHandler.getRecentErrors(limit, unresolvedOnly);
   } catch (error) {
     console.error('[IPC] error:getRecent error:', error);
@@ -656,8 +967,9 @@ ipcMain.handle('error:getRecent', async (_, limit = 50, unresolvedOnly = false) 
  * Mark error as resolved
  * Returns: { success: boolean }
  */
-ipcMain.handle('error:markResolved', async (_, errorId) => {
+ipcMain.handle('error:markResolved', async (event, errorId) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     return await errorHandler.markErrorResolved(errorId);
   } catch (error) {
     console.error('[IPC] error:markResolved error:', error);
@@ -669,8 +981,9 @@ ipcMain.handle('error:markResolved', async (_, errorId) => {
  * Get error statistics
  * Returns: { total, unresolved, byCategory, last24Hours }
  */
-ipcMain.handle('error:getStats', async () => {
+ipcMain.handle('error:getStats', async (event) => {
   try {
+    if (!sessionUserId(event)) return { total: 0, unresolved: 0, byCategory: [], last24Hours: 0 };
     return await errorHandler.getErrorStats();
   } catch (error) {
     console.error('[IPC] error:getStats error:', error);
@@ -682,8 +995,9 @@ ipcMain.handle('error:getStats', async () => {
  * Save recovery state
  * Returns: { success: boolean }
  */
-ipcMain.handle('autosave:saveState', async (_, state) => {
+ipcMain.handle('autosave:saveState', async (event, state) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     return await autoSaveService.saveRecoveryState(state);
   } catch (error) {
     console.error('[IPC] autosave:saveState error:', error);
@@ -695,8 +1009,10 @@ ipcMain.handle('autosave:saveState', async (_, state) => {
  * Check for crash and get recovery data
  * Returns: { crashed: boolean, recoveryData?: object }
  */
-ipcMain.handle('autosave:checkCrash', async (_, userId) => {
+ipcMain.handle('autosave:checkCrash', async (event) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { crashed: false };
     return await autoSaveService.checkForCrash(userId);
   } catch (error) {
     console.error('[IPC] autosave:checkCrash error:', error);
@@ -708,8 +1024,9 @@ ipcMain.handle('autosave:checkCrash', async (_, userId) => {
  * Mark recovery as completed
  * Returns: { success: boolean }
  */
-ipcMain.handle('autosave:markRecovered', async (_, recoveryId) => {
+ipcMain.handle('autosave:markRecovered', async (event, recoveryId) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     return await autoSaveService.markAsRecovered(recoveryId);
   } catch (error) {
     console.error('[IPC] autosave:markRecovered error:', error);
@@ -721,8 +1038,9 @@ ipcMain.handle('autosave:markRecovered', async (_, recoveryId) => {
  * Discard recovery state
  * Returns: { success: boolean }
  */
-ipcMain.handle('autosave:discardRecovery', async (_, recoveryId) => {
+ipcMain.handle('autosave:discardRecovery', async (event, recoveryId) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     return await autoSaveService.discardRecovery(recoveryId);
   } catch (error) {
     console.error('[IPC] autosave:discardRecovery error:', error);
@@ -734,8 +1052,10 @@ ipcMain.handle('autosave:discardRecovery', async (_, recoveryId) => {
  * Start auto-save service
  * Returns: { success: boolean }
  */
-ipcMain.handle('autosave:start', async (_, userId) => {
+ipcMain.handle('autosave:start', async (event) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { success: false, error: 'Not authenticated' };
     autoSaveService.start(userId);
     return { success: true };
   } catch (error) {
@@ -748,8 +1068,9 @@ ipcMain.handle('autosave:start', async (_, userId) => {
  * Stop auto-save service
  * Returns: { success: boolean }
  */
-ipcMain.handle('autosave:stop', async () => {
+ipcMain.handle('autosave:stop', async (event) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     autoSaveService.stop();
     return { success: true };
   } catch (error) {
@@ -762,8 +1083,9 @@ ipcMain.handle('autosave:stop', async () => {
  * Get auto-save status
  * Returns: { isRunning: boolean, interval: number, currentUserId: number }
  */
-ipcMain.handle('autosave:getStatus', async () => {
+ipcMain.handle('autosave:getStatus', async (event) => {
   try {
+    if (!sessionUserId(event)) return { isRunning: false, interval: 30000, currentUserId: null };
     return autoSaveService.getStatus();
   } catch (error) {
     console.error('[IPC] autosave:getStatus error:', error);
@@ -777,8 +1099,10 @@ ipcMain.handle('autosave:getStatus', async () => {
  * Check rate limit for operation
  * Returns: { allowed: boolean, reason?, retryAfter? }
  */
-ipcMain.handle('rateLimit:check', async (_, userId, operation) => {
+ipcMain.handle('rateLimit:check', async (event, _userId, operation) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { allowed: false, reason: 'Not authenticated' };
     return await rateLimiter.checkLimit(userId, operation);
   } catch (error) {
     console.error('[IPC] rateLimit:check error:', error);
@@ -790,8 +1114,10 @@ ipcMain.handle('rateLimit:check', async (_, userId, operation) => {
  * Record API usage
  * Returns: { success: boolean }
  */
-ipcMain.handle('rateLimit:record', async (_, userId, operation) => {
+ipcMain.handle('rateLimit:record', async (event, _userId, operation) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { success: false, error: 'Not authenticated' };
     return await rateLimiter.recordUsage(userId, operation);
   } catch (error) {
     console.error('[IPC] rateLimit:record error:', error);
@@ -803,8 +1129,11 @@ ipcMain.handle('rateLimit:record', async (_, userId, operation) => {
  * Get rate limit statistics
  * Returns: { minute, hour, day, byOperation, remaining, percentUsed }
  */
-ipcMain.handle('rateLimit:getStats', async (_, userId) => {
+ipcMain.handle('rateLimit:getStats', async (event, _userId) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null)
+      return { minute: 0, hour: 0, day: 0, byOperation: [], remaining: {}, percentUsed: {} };
     return await rateLimiter.getStats(userId);
   } catch (error) {
     console.error('[IPC] rateLimit:getStats error:', error);
@@ -816,8 +1145,10 @@ ipcMain.handle('rateLimit:getStats', async (_, userId) => {
  * Reset rate limits for user (admin function)
  * Returns: { success: boolean }
  */
-ipcMain.handle('rateLimit:reset', async (_, userId) => {
+ipcMain.handle('rateLimit:reset', async (event, _userId) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { success: false, error: 'Not authenticated' };
     return await rateLimiter.resetLimits(userId);
   } catch (error) {
     console.error('[IPC] rateLimit:reset error:', error);
@@ -855,8 +1186,10 @@ ipcMain.handle('cost:calculateActual', async (_, inputTokens, outputTokens, opti
  * Record cost in database
  * Returns: { success: boolean }
  */
-ipcMain.handle('cost:record', async (_, userId, operation, estimate, actual) => {
+ipcMain.handle('cost:record', async (event, _userId, operation, estimate, actual) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { success: false, error: 'Not authenticated' };
     return await costEstimator.recordCost(userId, operation, estimate, actual);
   } catch (error) {
     console.error('[IPC] cost:record error:', error);
@@ -868,8 +1201,10 @@ ipcMain.handle('cost:record', async (_, userId, operation, estimate, actual) => 
  * Get spending statistics
  * Returns: { total, today, month, byOperation, topCosts }
  */
-ipcMain.handle('cost:getStats', async (_, userId) => {
+ipcMain.handle('cost:getStats', async (event, _userId) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { total: {}, today: {}, month: {}, byOperation: [], topCosts: [] };
     return await costEstimator.getSpendingStats(userId);
   } catch (error) {
     console.error('[IPC] cost:getStats error:', error);
@@ -881,8 +1216,10 @@ ipcMain.handle('cost:getStats', async (_, userId) => {
  * Check budget before operation
  * Returns: { allowed: boolean, reason?, alerts?, requiresConfirmation? }
  */
-ipcMain.handle('budget:check', async (_, userId, estimatedCost) => {
+ipcMain.handle('budget:check', async (event, _userId, estimatedCost) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { allowed: false, reason: 'Not authenticated' };
     return await budgetManager.checkBudget(userId, estimatedCost);
   } catch (error) {
     console.error('[IPC] budget:check error:', error);
@@ -894,8 +1231,10 @@ ipcMain.handle('budget:check', async (_, userId, estimatedCost) => {
  * Get user's budget limits
  * Returns: { daily, monthly, alertThreshold, confirmationThreshold, enabled }
  */
-ipcMain.handle('budget:getLimits', async (_, userId) => {
+ipcMain.handle('budget:getLimits', async (event, _userId) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return budgetManager.defaultLimits;
     return await budgetManager.getUserLimits(userId);
   } catch (error) {
     console.error('[IPC] budget:getLimits error:', error);
@@ -907,8 +1246,10 @@ ipcMain.handle('budget:getLimits', async (_, userId) => {
  * Update user's budget limits
  * Returns: { success: boolean }
  */
-ipcMain.handle('budget:updateLimits', async (_, userId, limits) => {
+ipcMain.handle('budget:updateLimits', async (event, _userId, limits) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return { success: false, error: 'Not authenticated' };
     return await budgetManager.updateLimits(userId, limits);
   } catch (error) {
     console.error('[IPC] budget:updateLimits error:', error);
@@ -920,12 +1261,29 @@ ipcMain.handle('budget:updateLimits', async (_, userId, limits) => {
  * Get budget summary
  * Returns: { limits, spending, remaining, percentUsed, alerts, status }
  */
-ipcMain.handle('budget:getSummary', async (_, userId) => {
+ipcMain.handle('budget:getSummary', async (event, _userId) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null)
+      return {
+        limits: {},
+        spending: {},
+        remaining: {},
+        percentUsed: {},
+        alerts: [],
+        status: 'unknown',
+      };
     return await budgetManager.getSummary(userId);
   } catch (error) {
     console.error('[IPC] budget:getSummary error:', error);
-    return { limits: {}, spending: {}, remaining: {}, percentUsed: {}, alerts: [], status: 'unknown' };
+    return {
+      limits: {},
+      spending: {},
+      remaining: {},
+      percentUsed: {},
+      alerts: [],
+      status: 'unknown',
+    };
   }
 });
 
@@ -933,8 +1291,10 @@ ipcMain.handle('budget:getSummary', async (_, userId) => {
  * Get unacknowledged budget alerts
  * Returns: Array of alert objects
  */
-ipcMain.handle('budget:getAlerts', async (_, userId) => {
+ipcMain.handle('budget:getAlerts', async (event, _userId) => {
   try {
+    const userId = sessionUserId(event);
+    if (userId === null) return [];
     return await budgetManager.getUnacknowledgedAlerts(userId);
   } catch (error) {
     console.error('[IPC] budget:getAlerts error:', error);
@@ -946,8 +1306,9 @@ ipcMain.handle('budget:getAlerts', async (_, userId) => {
  * Acknowledge budget alert
  * Returns: { success: boolean }
  */
-ipcMain.handle('budget:acknowledgeAlert', async (_, alertId) => {
+ipcMain.handle('budget:acknowledgeAlert', async (event, alertId) => {
   try {
+    if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
     return await budgetManager.acknowledgeAlert(alertId);
   } catch (error) {
     console.error('[IPC] budget:acknowledgeAlert error:', error);
@@ -955,16 +1316,24 @@ ipcMain.handle('budget:acknowledgeAlert', async (_, alertId) => {
   }
 });
 
-// ─── Prompt Guard (Security) ─────────────────────────────────────────────────
+// ─── Prompt Guard (Security) - Centralized Enforcement ─────────────────────────────────────────────────
 
 /**
  * Validate user input for prompt injection attacks
  * Parameters: { input: string, context?: { userId, operation } }
  * Returns: { safe: boolean, violations: [], sanitized: string, severity: string, blocked: boolean }
  */
-ipcMain.handle('promptGuard:validate', async (_, { input, context }) => {
+ipcMain.handle('promptGuard:validate', async (event, { input, context }) => {
   try {
-    return promptGuard.validate(input, context || {});
+    // Attribute the check to the session that owns this renderer rather than to
+    // a renderer-supplied userId. The screening itself runs either way — an
+    // unauthenticated caller still gets its prompt inspected — but the identity
+    // written into the violation log is one the renderer cannot choose.
+    const session = authService.validateSession(event.sender.id);
+    return promptGuard.validate(input, {
+      ...(context || {}),
+      userId: session ? session.id : null,
+    });
   } catch (error) {
     console.error('[IPC] promptGuard:validate error:', error);
     return {
@@ -976,6 +1345,30 @@ ipcMain.handle('promptGuard:validate', async (_, { input, context }) => {
     };
   }
 });
+
+// ─── Where AI request enforcement actually happens ───────────────────────────
+//
+// There is deliberately no `ai:*` IPC channel and no main-process middleware
+// wrapping model calls. Inference is issued from the renderer straight to the
+// provider's HTTPS endpoint, so a request never crosses into main and main has
+// no point at which it could intercept one.
+//
+// Enforcement therefore lives in the renderer, in NIMClientWrapper.streamChat
+// (src/renderer/lib/nim-client-wrapper.js), which runs the full pipeline —
+// prompt guard, rate limit, cost estimate, budget check, spend recording — over
+// the `promptGuard:*`, `rateLimit:*`, `cost:*` and `budget:*` handlers above.
+// A previous revision of this file carried a `validateAIRequest()` helper
+// documented as "the centralized enforcement point for all AI operations". It
+// was never called by anything and could not have been, given the above; it has
+// been removed rather than left to imply a control that was not running.
+//
+// The consequence is worth stating plainly: because the guard runs renderer-
+// side, renderer code that reaches NIMClient without running it is unscreened.
+// That is a defence-in-depth limit, not a remote attack surface — the renderer
+// runs our own code under contextIsolation — but every AI call site must run
+// the pipeline. Four do today: document-studio and portfolio through the
+// wrapper, agents and cover-letter through an equivalent inline sequence.
+// New call sites should prefer the wrapper over hand-rolling it again.
 
 /**
  * Validate AI model output for prompt leakage
@@ -1029,7 +1422,8 @@ ipcMain.handle('promptGuard:getUserMessage', async (_, { violations }) => {
 });
 
 // ─── File Dialogs ───────────────────────────────────────────
-ipcMain.handle('dialog:openCV', async () => {
+ipcMain.handle('dialog:openCV', async (event) => {
+  if (!sessionUserId(event)) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Upload Your CV',
     filters: [
@@ -1050,36 +1444,43 @@ ipcMain.handle('dialog:openCV', async () => {
   };
 });
 
-ipcMain.handle('dialog:saveTex', async (_, defaultName) => {
-  const safe =
-    typeof defaultName === 'string'
-      ? defaultName.replace(/[^a-zA-Z0-9._-]/g, '_')
-      : 'cv-tailored.tex';
+/**
+ * Save dialogs write the file in main, so a user-chosen destination path is
+ * never exposed to — or forgeable by — the renderer. The default file name is
+ * sanitized to plain [a-zA-Z0-9._-] characters before being offered.
+ */
+ipcMain.handle('dialog:saveTex', async (_, { name, content }) => {
+  const safe = typeof name === 'string' ? name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'cv-tailored.tex';
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save LaTeX File',
     defaultPath: safe,
     filters: [{ name: 'LaTeX Files', extensions: ['tex'] }],
   });
   if (result.canceled) return null;
+  if (typeof content !== 'string') throw new Error('Invalid content');
+  await fs.promises.writeFile(result.filePath, content, 'utf-8');
   return result.filePath;
 });
 
-ipcMain.handle('dialog:savePDF', async (_, defaultName) => {
-  const safe =
-    typeof defaultName === 'string'
-      ? defaultName.replace(/[^a-zA-Z0-9._-]/g, '_')
-      : 'cv-tailored.pdf';
+ipcMain.handle('dialog:savePDF', async (_, { name, pdfPath }) => {
+  const safe = typeof name === 'string' ? name.replace(/[^a-zA-Z0-9._-]/g, '_') : 'cv-tailored.pdf';
+  if (typeof pdfPath !== 'string' || !isPathAllowed(pdfPath)) {
+    throw new Error('Access denied: path outside allowed directory');
+  }
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save PDF',
     defaultPath: safe,
     filters: [{ name: 'PDF Files', extensions: ['pdf'] }],
   });
   if (result.canceled) return null;
+  const buffer = await fs.promises.readFile(pdfPath);
+  await fs.promises.writeFile(result.filePath, buffer);
   return result.filePath;
 });
 
 // ─── File I/O (restricted to temp directory) ────────────────
-ipcMain.handle('fs:writeFile', async (_, filePath, content, encoding) => {
+ipcMain.handle('fs:writeFile', async (event, filePath, content, encoding) => {
+  if (!sessionUserId(event)) throw new Error('Not authenticated');
   if (!isPathAllowed(filePath)) {
     throw new Error('Access denied: path outside allowed directory');
   }
@@ -1087,14 +1488,16 @@ ipcMain.handle('fs:writeFile', async (_, filePath, content, encoding) => {
   return true;
 });
 
-ipcMain.handle('fs:readFile', async (_, filePath, encoding) => {
+ipcMain.handle('fs:readFile', async (event, filePath, encoding) => {
+  if (!sessionUserId(event)) throw new Error('Not authenticated');
   if (!isPathAllowed(filePath)) {
     throw new Error('Access denied: path outside allowed directory');
   }
   return await fs.promises.readFile(filePath, encoding || 'utf-8');
 });
 
-ipcMain.handle('fs:mkdir', async (_, dirPath) => {
+ipcMain.handle('fs:mkdir', async (event, dirPath) => {
+  if (!sessionUserId(event)) throw new Error('Not authenticated');
   if (!isPathAllowed(dirPath)) {
     throw new Error('Access denied: path outside allowed directory');
   }
@@ -1103,22 +1506,75 @@ ipcMain.handle('fs:mkdir', async (_, dirPath) => {
 });
 
 // ─── LaTeX Compilation ─────────────────────────────────────
-ipcMain.handle('latex:compile', async (_, texPath) => {
+/**
+ * Strip LaTeX primitives that can read/write files or escape to the shell.
+ *
+ * LaTeX is a Turing-complete macro language: \write18, \input, \include and
+ * friends let a malicious document touch the filesystem. AI-generated LaTeX is
+ * untrusted input, so these are neutralized before the document ever reaches
+ * pdflatex. This is defence-in-depth alongside -no-shell-escape and the
+ * network-less Docker compile below.
+ */
+function sanitizeLatex(tex) {
+  if (typeof tex !== 'string') return '';
+  return tex
+    .replace(/\\write18\b[^\r\n]*/gi, '% [blocked] \\write18')
+    .replace(/\\shellescape\b[^\r\n]*/gi, '% [blocked]')
+    .replace(/\\input\b[^\r\n]*/gi, '% [blocked] \\input')
+    .replace(/\\includeonly\b[^\r\n]*/gi, '% [blocked] \\includeonly')
+    .replace(/\\include\b[^\r\n]*/gi, '% [blocked] \\include')
+    .replace(/\\openout\b[^\r\n]*/gi, '% [blocked] \\openout')
+    .replace(/\\newwrite\b[^\r\n]*/gi, '% [blocked] \\newwrite')
+    .replace(/\\read\b[^\r\n]*/gi, '% [blocked] \\read');
+}
+
+ipcMain.handle('latex:compile', async (event, texPath) => {
+  if (!sessionUserId(event)) throw new Error('Not authenticated');
   if (!isPathAllowed(texPath)) {
     throw new Error('Access denied: path outside allowed directory');
   }
 
-  const dir = path.dirname(texPath);
-  const basename = path.basename(texPath, '.tex');
+  // Security: texPath already validated by isPathAllowed() above.
+  // Extract directory and basename for output paths (no traversal risk since
+  // texPath is constrained to the allowed temp directory).
+  // nosemgrep: path-join-resolve-traversal
+  const dir = path.dirname(path.resolve(texPath));
+  // Strip leading dots so the basename component can never be "." or "..",
+  // and replace anything that is not a safe filename character.
+  const basename = path.basename(texPath, '.tex')
+    .replace(/^\.+/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 128);
+
+  // Security: compile a sanitized copy of the (possibly AI-generated) source
+  // so file/shell escape macros never reach pdflatex, and the original file is
+  // never mutated on disk.
+  let texSource;
+  try {
+    texSource = await fs.promises.readFile(texPath, 'utf-8');
+  } catch {
+    return { success: false, error: 'Unable to read LaTeX source' };
+  }
+
+  // The ".sanitized.tex" suffix guarantees the joined component is never "." or
+  // "..", and basename cannot contain separators, so the result stays inside
+  // dir, which isPathAllowed() already confined to the temp directory.
+  // nosemgrep: path-join-resolve-traversal
+  const sanitizedTexPath = path.join(dir, `${basename}.sanitized.tex`);
+  if (!isPathAllowed(sanitizedTexPath)) {
+    return { success: false, error: 'Access denied: output path outside allowed directory' };
+  }
+  await fs.promises.writeFile(sanitizedTexPath, sanitizeLatex(texSource), 'utf-8');
+  const sanitizedBasename = path.basename(sanitizedTexPath, '.tex');
 
   // First, check if pdflatex is available locally
-  let localResult = await tryLocalCompile(texPath, dir, basename);
+  let localResult = await tryLocalCompile(sanitizedTexPath, dir, sanitizedBasename);
   if (localResult.success) return localResult;
 
   // Retry once with 1s delay if local pdflatex was found
   if (localResult.pdflatexFound) {
     await new Promise((r) => setTimeout(r, 1000));
-    localResult = await tryLocalCompile(texPath, dir, basename);
+    localResult = await tryLocalCompile(sanitizedTexPath, dir, sanitizedBasename);
     if (localResult.success) return localResult;
     // Return local compilation log directly if local pdflatex exists but failed
     return {
@@ -1129,7 +1585,7 @@ ipcMain.handle('latex:compile', async (_, texPath) => {
   }
 
   // Fall back to Docker if pdflatex binary was NOT found at all
-  return tryDockerCompile(texPath, dir, basename, localResult.log || '');
+  return tryDockerCompile(sanitizedTexPath, dir, sanitizedBasename, localResult.log || '');
 });
 
 async function findPdflatex() {
@@ -1204,7 +1660,18 @@ async function tryLocalCompile(texPath, dir, basename) {
   return new Promise((resolve) => {
     const child = spawn(
       bin,
-      [...extraArgs, '-interaction=nonstopmode', '-output-directory', dir, texPath],
+      [
+        // Never auto-install packages over the network and never allow shell
+        // escape: a crafted document must not be able to reach the OS.
+        ...extraArgs.filter((a) => !/installer/i.test(a)),
+        '-interaction=nonstopmode',
+        '-halt-on-error',
+        '-no-shell-escape',
+        '--disable-installer',
+        '-output-directory',
+        dir,
+        texPath,
+      ],
       {
         cwd: dir,
         timeout: 30000,
@@ -1222,6 +1689,7 @@ async function tryLocalCompile(texPath, dir, basename) {
     });
 
     child.on('close', (code) => {
+      // nosemgrep: path-join-resolve-traversal
       const pdfPath = path.join(dir, `${basename}.pdf`);
       if (code === 0 && fs.existsSync(pdfPath)) {
         resolve({ success: true, pdflatexFound: true, pdfPath, log: stdout });
@@ -1292,11 +1760,15 @@ async function tryDockerCompile(texPath, dir, basename, log) {
       [
         'run',
         '--rm',
+        '--network',
+        'none', // no network: a malicious document cannot exfiltrate or fetch
         '-v',
         `${dir}:/data`,
         image,
         'pdflatex',
         '-interaction=nonstopmode',
+        '-halt-on-error',
+        '-no-shell-escape',
         '-output-directory=/data',
         `/data/${path.basename(texPath)}`,
       ],
@@ -1313,6 +1785,7 @@ async function tryDockerCompile(texPath, dir, basename, log) {
     });
 
     child.on('close', (code) => {
+      // nosemgrep: path-join-resolve-traversal
       const pdfPath = path.join(dir, `${basename}.pdf`);
       if (code === 0 && fs.existsSync(pdfPath)) {
         resolve({ success: true, pdfPath, log: stdout, via: 'docker' });
@@ -1332,7 +1805,8 @@ async function tryDockerCompile(texPath, dir, basename, log) {
 }
 
 // ─── PDF Preview ───────────────────────────────────────────
-ipcMain.handle('latex:getPdfBase64', async (_, pdfPath) => {
+ipcMain.handle('latex:getPdfBase64', async (event, pdfPath) => {
+  if (!sessionUserId(event)) throw new Error('Not authenticated');
   if (!isPathAllowed(pdfPath)) {
     throw new Error('Access denied: path outside allowed directory');
   }
@@ -1344,33 +1818,6 @@ ipcMain.handle('latex:getPdfBase64', async (_, pdfPath) => {
 // ─── Temp Directory ───────────────────────────────────────
 ipcMain.handle('app:getTempDir', () => {
   return path.join(os.tmpdir(), 'kairos-ai');
-});
-
-// ─── Secure API Key Storage ─────────────────────────────────
-ipcMain.handle('secure:getApiKey', () => {
-  const encrypted = store.get('apiKey');
-  if (!encrypted) return '';
-  try {
-    const buf = Buffer.from(encrypted, 'base64');
-    return safeStorage.decryptString(buf);
-  } catch {
-    return '';
-  }
-});
-
-ipcMain.handle('secure:setApiKey', (_, key) => {
-  if (!key || typeof key !== 'string') {
-    store.delete('apiKey');
-    return true;
-  }
-  const encrypted = safeStorage.encryptString(key);
-  store.set('apiKey', encrypted.toString('base64'));
-  return true;
-});
-
-ipcMain.handle('secure:clearApiKey', () => {
-  store.delete('apiKey');
-  return true;
 });
 
 // ─── Window Controls (frameless) ───────────────────────────

@@ -19,13 +19,12 @@ vi.mock('electron', () => ({
   },
 }));
 
-// Mock bcryptjs
-vi.mock('bcryptjs', () => ({
-  hash: vi.fn((password) => Promise.resolve(`hashed_${password}`)),
-  compare: vi.fn((password, hash) => Promise.resolve(hash === `hashed_${password}`)),
-}));
-
-const bcrypt = await import('bcryptjs');
+// bcryptjs is deliberately NOT mocked. `src/main/auth.js` is CommonJS and pulls
+// it in with `require('bcryptjs')`, which Vitest's ESM `vi.mock` factory never
+// intercepted — the assertions were passing a mock that the service never
+// touched, so they proved nothing and eventually failed outright. Running the
+// real implementation verifies what actually matters: that stored hashes are
+// genuine bcrypt hashes and that verification accepts only the right password.
 
 // Import modules after mocks
 const AuthService = (await import('../src/main/auth.js')).default;
@@ -45,7 +44,15 @@ describe('AuthService', () => {
     // Create fresh database and auth service
     db = new KairosDatabase(testDbPath);
     db.init();
-    authService = new AuthService(db);
+
+    // Inject mock safeStorage
+    const mockSafeStorage = {
+      isEncryptionAvailable: () => true,
+      encryptString: (str) => Buffer.from(str, 'utf-8'),
+      decryptString: (buf) => buf.toString('utf-8'),
+    };
+
+    authService = new AuthService(db, mockSafeStorage);
   });
 
   afterEach(() => {
@@ -68,11 +75,32 @@ describe('AuthService', () => {
     });
 
     it('should create a user with password', async () => {
-      const result = await authService.createUser('testuser', 'password123');
+      const result = await authService.createUser('testuser', 'Password123!');
 
       expect(result.success).toBe(true);
       expect(result.userId).toBeDefined();
-      expect(bcrypt.hash).toHaveBeenCalledWith('password123', 10);
+
+      // The password must be stored as a real bcrypt hash, never in the clear.
+      const stored = await db.query('SELECT password_hash FROM users WHERE id = ?', [
+        result.userId,
+      ]);
+      const hash = stored.rows[0].password_hash;
+      expect(hash).toMatch(/^\$2[aby]\$\d{2}\$/);
+      expect(hash).not.toContain('Password123!');
+    });
+
+    it('should reject a password with no uppercase letter', async () => {
+      const result = await authService.createUser('testuser', 'password123');
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('uppercase');
+    });
+
+    it('should reject a password with no number or symbol', async () => {
+      const result = await authService.createUser('testuser', 'Passwordonly');
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain('number or symbol');
     });
 
     it('should reject username shorter than 3 characters', async () => {
@@ -135,17 +163,29 @@ describe('AuthService', () => {
     });
 
     it('should validate user with correct password', async () => {
-      await authService.createUser('testuser', 'password123');
-      const user = await authService.validateUser('testuser', 'password123');
+      await authService.createUser('testuser', 'Password123!');
+      const user = await authService.validateUser('testuser', 'Password123!');
 
       expect(user).toBeDefined();
       expect(user.username).toBe('testuser');
-      expect(bcrypt.compare).toHaveBeenCalledWith('password123', 'hashed_password123');
+    });
+
+    it('should reject a password that only differs in case', async () => {
+      await authService.createUser('testuser', 'Password123!');
+
+      expect(await authService.validateUser('testuser', 'password123!')).toBeNull();
+      expect(await authService.validateUser('testuser', 'PASSWORD123!')).toBeNull();
+    });
+
+    it('should reject a null password for a password-protected user', async () => {
+      await authService.createUser('testuser', 'Password123!');
+
+      expect(await authService.validateUser('testuser', null)).toBeNull();
     });
 
     it('should reject user with incorrect password', async () => {
-      await authService.createUser('testuser', 'password123');
-      const user = await authService.validateUser('testuser', 'wrongpassword');
+      await authService.createUser('testuser', 'Password123!');
+      const user = await authService.validateUser('testuser', 'Wrongpassword1!');
 
       expect(user).toBeNull();
     });
@@ -158,19 +198,41 @@ describe('AuthService', () => {
 
     it('should update last_login on successful validation', async () => {
       const createResult = await authService.createUser('testuser', null);
-      
-      // Wait a moment to ensure timestamp difference
-      await new Promise(resolve => setTimeout(resolve, 1100));
-      
+
+      const before = await db.query('SELECT last_login FROM users WHERE id = ?', [
+        createResult.userId,
+      ]);
+      expect(before.rows[0].last_login).toBeNull();
+
       await authService.validateUser('testuser', null);
 
-      const userResult = await db.query(
-        'SELECT last_login FROM users WHERE id = ?',
-        [createResult.userId]
-      );
+      const userResult = await db.query('SELECT last_login FROM users WHERE id = ?', [
+        createResult.userId,
+      ]);
 
-      expect(userResult.rows[0].last_login).toBeDefined();
       expect(userResult.rows[0].last_login).toBeGreaterThan(0);
+    });
+
+    it('should update last_login for a password login too', async () => {
+      const createResult = await authService.createUser('testuser', 'Password123!');
+      await authService.validateUser('testuser', 'Password123!');
+
+      const userResult = await db.query('SELECT last_login FROM users WHERE id = ?', [
+        createResult.userId,
+      ]);
+
+      expect(userResult.rows[0].last_login).toBeGreaterThan(0);
+    });
+
+    it('should not update last_login on a failed validation', async () => {
+      const createResult = await authService.createUser('testuser', 'Password123!');
+      await authService.validateUser('testuser', 'Wrongpassword1!');
+
+      const userResult = await db.query('SELECT last_login FROM users WHERE id = ?', [
+        createResult.userId,
+      ]);
+
+      expect(userResult.rows[0].last_login).toBeNull();
     });
   });
 
@@ -219,8 +281,8 @@ describe('AuthService', () => {
   describe('User Listing', () => {
     it('should list all active users', async () => {
       await authService.createUser('user1', null);
-      await authService.createUser('user2', 'password');
-      
+      await authService.createUser('user2', 'Password1!');
+
       const users = await authService.listUsers();
 
       expect(users.length).toBeGreaterThanOrEqual(2);
@@ -230,8 +292,8 @@ describe('AuthService', () => {
 
     it('should indicate if user has password', async () => {
       await authService.createUser('user1', null);
-      await authService.createUser('user2', 'password');
-      
+      await authService.createUser('user2', 'Password1!');
+
       const users = await authService.listUsers();
 
       const user1 = users.find(u => u.username === 'user1');
@@ -242,10 +304,13 @@ describe('AuthService', () => {
     });
 
     it('should not expose password hashes', async () => {
-      await authService.createUser('testuser', 'password');
+      await authService.createUser('testuser', 'Password1!');
       const users = await authService.listUsers();
 
-      expect(users[0]).not.toHaveProperty('password_hash');
+      expect(users.length).toBeGreaterThan(0);
+      for (const user of users) {
+        expect(user).not.toHaveProperty('password_hash');
+      }
     });
   });
 
@@ -263,11 +328,20 @@ describe('AuthService', () => {
     });
 
     it('should not delete the last user', async () => {
+      // schema.sql seeds a `default` user (id=1), so the account just created is
+      // not on its own. Delete down to a single account first, then assert the
+      // guard actually refuses to remove it.
       const result = await authService.createUser('lastuser', null);
-      const deleteResult = await authService.deleteUser(result.userId);
+      expect((await authService.deleteUser(result.userId)).success).toBe(true);
+
+      const remaining = await authService.listUsers();
+      expect(remaining).toHaveLength(1);
+
+      const deleteResult = await authService.deleteUser(remaining[0].id);
 
       expect(deleteResult.success).toBe(false);
       expect(deleteResult.error).toContain('last user');
+      expect(await authService.listUsers()).toHaveLength(1);
     });
 
     it('should clear sessions when deleting user', async () => {
@@ -283,17 +357,34 @@ describe('AuthService', () => {
 
   describe('Password Update', () => {
     it('should update user password', async () => {
-      const result = await authService.createUser('testuser', 'oldpassword');
-      
-      const updateResult = await authService.updatePassword(result.userId, 'newpassword');
+      const result = await authService.createUser('testuser', 'Oldpassword1!');
+
+      const updateResult = await authService.updatePassword(result.userId, 'Newpassword1!');
 
       expect(updateResult.success).toBe(true);
-      expect(bcrypt.hash).toHaveBeenCalledWith('newpassword', 10);
+
+      // The new password works and the old one no longer does.
+      expect(await authService.validateUser('testuser', 'Newpassword1!')).toBeTruthy();
+      expect(await authService.validateUser('testuser', 'Oldpassword1!')).toBeNull();
+    });
+
+    it('should reject a replacement password that fails the complexity rules', async () => {
+      const result = await authService.createUser('testuser', 'Oldpassword1!');
+
+      expect((await authService.updatePassword(result.userId, 'newpassword1')).error).toContain(
+        'uppercase'
+      );
+      expect((await authService.updatePassword(result.userId, 'Newpassword')).error).toContain(
+        'number or symbol'
+      );
+
+      // The original password must survive a rejected update.
+      expect(await authService.validateUser('testuser', 'Oldpassword1!')).toBeTruthy();
     });
 
     it('should remove password when set to null', async () => {
-      const result = await authService.createUser('testuser', 'password');
-      
+      const result = await authService.createUser('testuser', 'Password1!');
+
       await authService.updatePassword(result.userId, null);
 
       const userResult = await db.query(

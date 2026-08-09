@@ -4,29 +4,35 @@ const { contextBridge, ipcRenderer, shell } = require('electron');
 contextBridge.exposeInMainWorld('cvgenie', {
   // File dialogs
   openCV: () => ipcRenderer.invoke('dialog:openCV'),
-  saveTex: (name) => ipcRenderer.invoke('dialog:saveTex', name),
-  savePDF: (name) => ipcRenderer.invoke('dialog:savePDF', name),
-
-  // File I/O
-  writeFile: (path, content, encoding) =>
-    ipcRenderer.invoke('fs:writeFile', path, content, encoding),
-  readFile: (path, encoding) => ipcRenderer.invoke('fs:readFile', path, encoding),
-  mkdir: (path) => ipcRenderer.invoke('fs:mkdir', path),
 
   // LaTeX
   compileLatex: (texPath) => ipcRenderer.invoke('latex:compile', texPath),
   getPdfBase64: (pdfPath) => ipcRenderer.invoke('latex:getPdfBase64', pdfPath),
 
+  // File dialogs that also write the file in main (path never crosses the renderer)
+  saveTex: (name, content) => ipcRenderer.invoke('dialog:saveTex', { name, content }),
+  savePDF: (name, pdfPath) => ipcRenderer.invoke('dialog:savePDF', { name, pdfPath }),
+
   // System
   getTempDir: () => ipcRenderer.invoke('app:getTempDir'),
 
-  // Secure API Key Storage
-  getApiKey: () => ipcRenderer.invoke('secure:getApiKey'),
-  setApiKey: (key) => ipcRenderer.invoke('secure:setApiKey', key),
-  clearApiKey: () => ipcRenderer.invoke('secure:clearApiKey'),
+  // Shell — only http/https/mailto are ever handed to the OS
+  openExternal: (url) => {
+    try {
+      const u = new URL(url);
+      if (!['https:', 'http:', 'mailto:'].includes(u.protocol)) {
+        return Promise.resolve(false);
+      }
+      return shell.openExternal(u.toString());
+    } catch {
+      return Promise.resolve(false);
+    }
+  },
 
-  // Shell
-  openExternal: (url) => shell.openExternal(url),
+  // File I/O — paths are validated in main against the kairos-ai temp directory
+  writeFile: (filePath, content, encoding) =>
+    ipcRenderer.invoke('fs:writeFile', filePath, content, encoding),
+  mkdir: (dirPath) => ipcRenderer.invoke('fs:mkdir', dirPath),
 
   // Desktop Notifications
   showNotification: (title, body) => ipcRenderer.invoke('notify:show', { title, body }),
@@ -44,13 +50,15 @@ contextBridge.exposeInMainWorld('cvgenie', {
 
   // Authentication
   auth: {
-    createUser: (username, password) => ipcRenderer.invoke('auth:createUser', { username, password }),
+    createUser: (username, password) =>
+      ipcRenderer.invoke('auth:createUser', { username, password }),
     login: (username, password) => ipcRenderer.invoke('auth:login', { username, password }),
     logout: () => ipcRenderer.invoke('auth:logout'),
     getCurrentUser: () => ipcRenderer.invoke('auth:getCurrentUser'),
     listUsers: () => ipcRenderer.invoke('auth:listUsers'),
     deleteUser: (userId) => ipcRenderer.invoke('auth:deleteUser', userId),
-    updatePassword: (oldPassword, newPassword) => ipcRenderer.invoke('auth:updatePassword', { oldPassword, newPassword }),
+    updatePassword: (oldPassword, newPassword) =>
+      ipcRenderer.invoke('auth:updatePassword', { oldPassword, newPassword }),
     getApiKey: () => ipcRenderer.invoke('auth:getApiKey'),
     setApiKey: (apiKey) => ipcRenderer.invoke('auth:setApiKey', apiKey),
   },
@@ -70,7 +78,8 @@ contextBridge.exposeInMainWorld('cvgenie', {
   // Error Handling & Crash Recovery
   error: {
     report: (errorData) => ipcRenderer.invoke('error:report', errorData),
-    getRecent: (limit, unresolvedOnly) => ipcRenderer.invoke('error:getRecent', limit, unresolvedOnly),
+    getRecent: (limit, unresolvedOnly) =>
+      ipcRenderer.invoke('error:getRecent', limit, unresolvedOnly),
     markResolved: (errorId) => ipcRenderer.invoke('error:markResolved', errorId),
     getStats: () => ipcRenderer.invoke('error:getStats'),
   },
@@ -97,9 +106,9 @@ contextBridge.exposeInMainWorld('cvgenie', {
   // Cost Estimation & Tracking
   cost: {
     estimate: (operation, options) => ipcRenderer.invoke('cost:estimate', operation, options),
-    calculateActual: (inputTokens, outputTokens, options) => 
+    calculateActual: (inputTokens, outputTokens, options) =>
       ipcRenderer.invoke('cost:calculateActual', inputTokens, outputTokens, options),
-    record: (userId, operation, estimate, actual) => 
+    record: (userId, operation, estimate, actual) =>
       ipcRenderer.invoke('cost:record', userId, operation, estimate, actual),
     getStats: (userId) => ipcRenderer.invoke('cost:getStats', userId),
   },
@@ -118,8 +127,10 @@ contextBridge.exposeInMainWorld('cvgenie', {
   promptGuard: {
     validate: (input, context) => ipcRenderer.invoke('promptGuard:validate', { input, context }),
     validateOutput: (output) => ipcRenderer.invoke('promptGuard:validateOutput', { output }),
-    hardenPrompt: (systemPrompt) => ipcRenderer.invoke('promptGuard:hardenPrompt', { systemPrompt }),
-    getUserMessage: (violations) => ipcRenderer.invoke('promptGuard:getUserMessage', { violations }),
+    hardenPrompt: (systemPrompt) =>
+      ipcRenderer.invoke('promptGuard:hardenPrompt', { systemPrompt }),
+    getUserMessage: (violations) =>
+      ipcRenderer.invoke('promptGuard:getUserMessage', { violations }),
   },
 
   // Migration Support
@@ -132,7 +143,7 @@ contextBridge.exposeInMainWorld('cvgenie', {
         try {
           return { key, data: JSON.parse(data) };
         } catch (e) {
-          console.warn(`Failed to parse localStorage key ${key}:`, e);
+          console.warn('Failed to parse localStorage key %s:', key, e);
         }
       }
     }

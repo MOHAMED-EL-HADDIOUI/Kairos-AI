@@ -7,19 +7,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Common Tasks
 - **Development server**: `npm run dev` or `npm start` - launches the Electron app
 - **Production build**: `npm run build` - creates distributable packages
-- **Platform-specific builds**: 
+- **Platform-specific builds**:
   - Windows: `npm run build:win`
-  - macOS: `npm run build:mac`  
+  - macOS: `npm run build:mac`
   - Linux: `npm run build:linux`
 - **Linting**: `npm run lint` - checks code quality with ESLint
 - **Auto-fix lint**: `npm run lint:fix` - automatically fixes ESLint issues
 - **Formatting**: `npm run format` - formats code with Prettier
-- **Testing**: `npm run test` - runs Vitest tests once
+- **Testing**: `npm run test` - runs Vitest unit + integration tests once (does NOT include Playwright e2e — see Testing Approach below)
 - **Test watch mode**: `npm run test:watch` - runs tests in watch mode
-
-### Running Specific Tests
-- Run a single test file: `npx vitest run tests/<filename>.test.js`
-- Run tests with coverage: `npx vitest run --coverage`
 
 ## Project Architecture
 
@@ -41,7 +37,7 @@ src/
 │   └── prompt-guard.js      # Prompt injection protection
 ├── database/                 # SQLite database layer
 │   ├── database.js          # KairosDatabase class (better-sqlite3 wrapper)
-│   ├── schema.sql           # 40+ normalized tables schema definition
+│   ├── schema.sql           # 22 normalized tables schema definition
 │   └── migration-service.js # Migrates localStorage v1/v2/v3 → SQLite
 ├── repositories/             # Repository pattern (data access layer)
 │   ├── base-repository.js   # Abstract base with CRUD + soft delete
@@ -86,7 +82,7 @@ src/
 
 #### 1. SQLite Database Architecture (v4.0)
 - **Database Engine**: `better-sqlite3` with WAL mode, 64MB cache, foreign keys enforced
-- **Schema Location**: `src/database/schema.sql` - 22 normalized tables
+- **Schema Location**: `src/database/schema.sql` - 22 normalized tables (users, user_settings, job_applications, chat_conversations, chat_messages, models, prompts, projects, documents, knowledge_base, notifications, agents, career_contacts, career_interviews, salary_benchmarks, tasks, marketplace, budget_tracking, rate_limit_tracking, error_logs, backup_history, autosave_history)
 - **Initialization**: Database automatically initializes on app start, creates schema if missing
 - **Location**: `app.getPath('userData')/kairos.db`
 - **Migration**: Automatic migration from localStorage (v1/v2/v3) to SQLite on first launch via `MigrationService` (exists in both `src/database/migration-service.js` for main process and `src/services/migration-service.js` for renderer coordination)
@@ -169,12 +165,12 @@ Services in `src/main/` handle privileged operations:
 
 ### Testing Approach
 
-- **Test Location**: `tests/` directory (16 test files)
-- **Test Runner**: Vitest
-- **Test Count**: 289 tests covering services, repositories, utilities, and integrations
-- **Test Patterns**: Unit tests for services, repositories, and utility functions
-- **Mocking**: Mock external dependencies (fetch, Electron APIs, database)
-- **Coverage**: Follow existing patterns in `nim-client.test.js`, `database.test.js`, etc.
+There are two separate test suites with different runners:
+
+- **Unit + integration tests (Vitest)**: `tests/*.test.js` (16 files), `tests/integration/*.test.js` (4 files), and `tests/e2e/workflows.test.js` all run under `npm run test` / `npx vitest run`. Note: `workflows.test.js` lives in `tests/e2e/` but is a Vitest file (it imports `vitest`), not a Playwright spec. Tests cover services, repositories, and utilities. Mock external dependencies (fetch, Electron APIs, database). Follow existing patterns in `nim-client.test.js`, `database.test.js`, etc.
+  - Run a single file: `npx vitest run tests/<filename>.test.js`
+  - Coverage: `npx vitest run --coverage`
+- **E2E tests (Playwright)**: `tests/e2e/*.spec.js` (3 files: auth, chat, job-tracker — only `.spec.js` files are Playwright), configured by `playwright.config.js` with `testDir: './tests/e2e'`. These do NOT run under `npm run test` and have no npm script — run them with `npx playwright test` (single spec: `npx playwright test tests/e2e/auth.spec.js`).
 
 ### Adding New Features
 
