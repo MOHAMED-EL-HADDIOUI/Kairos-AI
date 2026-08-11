@@ -1,7 +1,7 @@
 // Kairos AI — Cover Letter View v3.0
 // XSS Protection: All AI-generated content escaped via escapeHtml() function
 // Last reviewed: 2026-07-26
-/* global Store, NIMClient */
+/* global Store, NIMClient, KairosIcons */
 
 const CoverLetterView = (() => {
   let _streaming = false;
@@ -16,7 +16,7 @@ const CoverLetterView = (() => {
         <!-- Left: Form -->
         <section class="cl-form-panel">
           <div class="cl-form-header">
-            <div class="cl-form-icon">✉️</div>
+            <div class="cl-form-icon">${KairosIcons.get('mail', 22)}</div>
             <div>
               <h2 class="cl-form-title">Cover Letter Builder</h2>
               <p class="cl-form-sub">AI-crafted, personalized to every role</p>
@@ -66,7 +66,7 @@ const CoverLetterView = (() => {
 
           <div class="cl-form-actions">
             <button class="btn-cl-generate" id="btn-cl-generate">
-              <span id="cl-gen-icon">✨</span>
+              <span id="cl-gen-icon">${KairosIcons.get('sparkle', 14)}</span>
               <span id="cl-gen-label">Generate Cover Letter</span>
             </button>
             <button class="btn-cl-secondary" id="btn-cl-clear">Clear</button>
@@ -95,7 +95,7 @@ const CoverLetterView = (() => {
                 ? `<pre class="cl-output-text">${escapeHtml(_output)}</pre>`
                 : `
               <div class="cl-preview-placeholder">
-                <div class="cl-preview-placeholder-icon">✉️</div>
+                <div class="cl-preview-placeholder-icon">${KairosIcons.get('mail', 40)}</div>
                 <h3>Your cover letter will appear here</h3>
                 <p>Fill in the form and click Generate to get a personalized, AI-crafted cover letter</p>
               </div>
@@ -267,7 +267,7 @@ Instructions:
     const preview = container.querySelector('#cl-preview-body');
 
     if (btnLabel) btnLabel.textContent = 'Generating…';
-    if (btnIcon) btnIcon.textContent = '⏳';
+    if (btnIcon) btnIcon.style.opacity = '0.5';
 
     preview.innerHTML = `<pre class="cl-output-text cl-streaming" id="cl-streaming-text"></pre>`;
     const streamEl = preview.querySelector('#cl-streaming-text');
@@ -320,7 +320,10 @@ Instructions:
     } finally {
       _streaming = false;
       if (btnLabel) btnLabel.textContent = 'Generate Cover Letter';
-      if (btnIcon) btnIcon.textContent = '✨';
+      if (btnIcon) {
+        btnIcon.innerHTML = KairosIcons.get('sparkle', 14);
+        btnIcon.style.opacity = '';
+      }
     }
   }
 

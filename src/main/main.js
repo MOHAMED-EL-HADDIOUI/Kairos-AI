@@ -685,12 +685,16 @@ ipcMain.handle('auth:logout', async (event) => {
 
 /**
  * Get current authenticated user for this window
- * Returns: { id: number, username: string } | null
+ * Returns: { id: number, username: string, full_name: string|null, email: string|null } | null
  */
 ipcMain.handle('auth:getCurrentUser', async (event) => {
   try {
     const session = authService.getSession(event.sender.id);
-    return session || null;
+    if (!session) {
+      return null;
+    }
+    const user = await authService.getUserById(session.id);
+    return user || { id: session.id, username: session.username, full_name: null, email: null };
   } catch (error) {
     console.error('[IPC] auth:getCurrentUser error:', error);
     return null;
@@ -752,6 +756,33 @@ ipcMain.handle('auth:updatePassword', async (event, { oldPassword, newPassword }
     return await authService.updatePassword(session.id, newPassword);
   } catch (error) {
     console.error('[IPC] auth:updatePassword error:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+/**
+ * Update current user profile (display name, email, username)
+ * Returns: { success: boolean, user?: { id, username, full_name, email }, error?: string }
+ */
+ipcMain.handle('auth:updateProfile', async (event, fields) => {
+  try {
+    const session = authService.validateSession(event.sender.id);
+    if (!session) {
+      return { success: false, error: 'Not authenticated' };
+    }
+    authService.refreshSession(event.sender.id);
+
+    const result = await authService.updateProfile(session.id, fields || {});
+    if (result.success && result.user && result.user.username !== session.username) {
+      // Keep the session's username in sync with the renamed profile
+      const activeSession = authService.getSession(event.sender.id);
+      if (activeSession) {
+        authService.setSession(event.sender.id, session.id, result.user.username);
+      }
+    }
+    return result;
+  } catch (error) {
+    console.error('[IPC] auth:updateProfile error:', error);
     return { success: false, error: error.message };
   }
 });

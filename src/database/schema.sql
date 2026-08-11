@@ -8,6 +8,8 @@
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT UNIQUE NOT NULL,
+  full_name TEXT, -- Optional: display name for the profile
+  email TEXT, -- Optional: contact email for the profile
   password_hash TEXT, -- Optional: bcrypt hash for local auth
   created_at INTEGER DEFAULT (strftime('%s', 'now')),
   last_login INTEGER,

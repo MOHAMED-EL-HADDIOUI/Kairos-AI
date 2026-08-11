@@ -828,15 +828,11 @@ window.KairosJobTrackerView = {
         if (index === -1) return;
 
         const removed = list[index];
-        s.jobApplications = list.filter((j) => j.id !== id);
-        Store.save();
+        Store.deleteJobApplication(id);
         this.render(container, s, this._onNavigate);
 
         this._showUndoToast(container, `Removed ${removed.company || 'application'}`, () => {
-          const restored = Store._state.jobApplications || [];
-          restored.splice(Math.min(index, restored.length), 0, removed);
-          Store._state.jobApplications = restored;
-          Store.save();
+          Store.addJobApplication(removed);
           this.render(container, Store._state, this._onNavigate);
         });
       });
@@ -849,12 +845,7 @@ window.KairosJobTrackerView = {
     const job = (Store._state.jobApplications || []).find((j) => j.id === id);
     if (!job || job.stage === newStage) return;
 
-    if (typeof Store.updateJobStage === 'function') {
-      Store.updateJobStage(id, newStage);
-    } else {
-      job.stage = newStage;
-      Store.save();
-    }
+    Store.updateJobStage(id, newStage);
 
     this.render(this._container, Store._state, this._onNavigate);
 
@@ -1142,18 +1133,9 @@ window.KairosJobTrackerView = {
 
     const isEdit = Boolean(this._editingId);
     if (isEdit) {
-      const job = (Store._state.jobApplications || []).find((j) => j.id === this._editingId);
-      if (job) {
-        Object.assign(job, payload);
-        Store.save();
-      }
-    } else if (typeof Store.addJobApplication === 'function') {
-      Store.addJobApplication(payload);
+      Store.updateJob(this._editingId, payload);
     } else {
-      const s = Store._state;
-      s.jobApplications = s.jobApplications || [];
-      s.jobApplications.push({ id: 'job_' + Date.now(), ...payload });
-      Store.save();
+      Store.addJobApplication(payload);
     }
 
     this._closeModal();

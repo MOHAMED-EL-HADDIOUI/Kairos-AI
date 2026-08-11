@@ -80,17 +80,7 @@ window.KairosProjectsView = {
     const createProject = () => {
       const name = window.prompt('Enter Project Workspace Name:', 'Q4 Resume Rebrand');
       if (name) {
-        state.projects.unshift({
-          id: 'proj-' + Date.now(),
-          title: name,
-          category: 'Career',
-          status: 'In Progress',
-          updatedAt: 'Just now',
-          progress: 10,
-          itemsCount: 1,
-          members: ['You'],
-        });
-        Store.save();
+        Store.addProject({ name });
         this.render(container, state, onNavigate);
       }
     };

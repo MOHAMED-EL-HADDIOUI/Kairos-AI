@@ -437,13 +437,9 @@ window.KairosChatView = {
         // careful user nothing and still rescues the careless one.
         const previous = chat.messages;
         const clearedId = chat.id;
-        chat.messages = [];
-        Store.save();
+        Store.clearChatMessages(clearedId);
         this._showUndoToast(container, () => {
-          const target = Store._state.chatConversations?.find((c) => c.id === clearedId);
-          if (!target) return;
-          target.messages = previous;
-          Store.save();
+          previous.forEach((m) => Store.addChatMessage(clearedId, m));
           this._refreshMessages(container, Store._state);
           this._refreshSidebar(container, Store._state);
         });
@@ -501,8 +497,7 @@ window.KairosChatView = {
         e.stopPropagation();
         const id = btn.dataset.id;
         const s = Store._state;
-        s.chatConversations = (s.chatConversations || []).filter((c) => c.id !== id);
-        Store.save();
+        Store.deleteChatConversation(id);
         if (id === this.activeChatId) {
           this.activeChatId = s.chatConversations[0]?.id || null;
         }
@@ -618,13 +613,12 @@ window.KairosChatView = {
         tokens = res.costInfo?.tokens || res.tokens || 140;
         actualCost = res.costInfo?.actual || res.cost || 0.0001;
       } else {
-        await this._delay(900);
+        // Honest notice instead of a fabricated "optimized your CV" answer:
+        // without a provider key there is nothing real to say, so the turn is
+        // rendered as a typed error with a direct path to fixing it.
+        error = { title: 'No API key configured', action: 'settings', actionLabel: 'Open settings' };
         responseContent =
-          'Here is the result based on your query:\n\n' +
-          '• Optimized keyword match density to 94%\n' +
-          '• Added quantified metrics to leadership sections\n' +
-          '• Ensured single-page moderncv formatting compliance.\n\n' +
-          '*(Set your NVIDIA NIM API key in Settings to run live streaming generations)*';
+          'No AI provider is configured yet, so no response was generated. Add an API key in Settings to run live generations.';
       }
     } catch (e) {
       console.warn('Chat AI error:', e);

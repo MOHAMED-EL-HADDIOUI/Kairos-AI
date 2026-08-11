@@ -123,6 +123,36 @@ const KairosSettingsView = (() => {
           </div>
         </div>
 
+        <div class="settings-group" id="profile-edit-group">
+          <h3 class="group-title">Profile Information</h3>
+          <p class="group-description">Update your display name, username, and contact email</p>
+
+          <div class="form-row" style="margin-bottom: var(--sp-3);">
+            <label for="profile-display-name">Display Name</label>
+            <input type="text" id="profile-display-name" placeholder="How your name appears in the app" maxlength="80" autocomplete="name" />
+          </div>
+
+          <div class="form-row" style="margin-bottom: var(--sp-3);">
+            <label for="profile-username">Username</label>
+            <input type="text" id="profile-username" placeholder="3-20 chars: letters, numbers, underscores" minlength="3" maxlength="20" pattern="[a-zA-Z0-9_]+" autocomplete="username" />
+          </div>
+
+          <div class="form-row" style="margin-bottom: var(--sp-4);">
+            <label for="profile-email">Email (optional)</label>
+            <input type="email" id="profile-email" placeholder="you@example.com" maxlength="120" autocomplete="email" />
+          </div>
+
+          <button class="btn btn-primary" id="btn-save-profile">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: var(--sp-2);">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            Save Profile
+          </button>
+          <div id="profile-save-status" class="save-status"></div>
+        </div>
+
         <div class="settings-group">
           <h3 class="group-title">Password Management</h3>
           <p class="group-description">Change or set a password for your profile. Leave blank to remove password protection.</p>
@@ -304,7 +334,6 @@ const KairosSettingsView = (() => {
         code: 'en',
         name: 'English',
         native: 'English',
-        flag: '🇬🇧',
         dir: 'ltr',
         description: 'Default — full UI support across all views and AI interactions.',
       },
@@ -312,7 +341,6 @@ const KairosSettingsView = (() => {
         code: 'fr',
         name: 'French',
         native: 'Français',
-        flag: '🇫🇷',
         dir: 'ltr',
         description: 'Interface complète en français — navigation, titres et messages.',
       },
@@ -320,7 +348,6 @@ const KairosSettingsView = (() => {
         code: 'ar',
         name: 'Arabic',
         native: 'العربية',
-        flag: '🇲🇦',
         dir: 'rtl',
         description: 'واجهة كاملة بالعربية مع دعم الكتابة من اليمين إلى اليسار (RTL).',
       },
@@ -353,7 +380,7 @@ const KairosSettingsView = (() => {
               >
                 <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);">
                   <div style="display: flex; align-items: center; gap: var(--sp-3);">
-                    <span style="font-size: 2rem; line-height: 1;">${lang.flag}</span>
+                    <span style="width: 40px; height: 40px; border-radius: 12px; background: var(--k-s3); border: 1px solid var(--k-border); display: flex; align-items: center; justify-content: center; font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-violet-light); flex-shrink: 0;">${lang.code.toUpperCase()}</span>
                     <div>
                       <div style="font-weight: var(--fw-semibold); font-size: var(--text-md); color: var(--k-t1);">${lang.native}</div>
                       <div style="font-size: var(--text-sm); color: var(--k-t3);">${lang.name}</div>
@@ -539,7 +566,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon cyan">⌨️</div>
+            <div class="section-icon cyan">${KairosIcons.get('type', 20)}</div>
             <div>
               <h2 class="section-title">Keyboard Shortcuts</h2>
               <p class="section-description">Global and context-aware keyboard shortcuts for efficient navigation and actions.</p>
@@ -662,7 +689,7 @@ const KairosSettingsView = (() => {
       <div class="settings-section">
         <header class="section-header">
           <div class="section-header-content">
-            <div class="section-icon blue">�</div>
+            <div class="section-icon blue">${window.KairosIcons.get('lock', 20)}</div>
             <div>
               <h2 class="section-title">Backup & Data Management</h2>
               <p class="section-description">Protect your data with automatic backups and manage your local storage</p>
@@ -918,10 +945,10 @@ const KairosSettingsView = (() => {
 
         showToast(
           lang === 'fr'
-            ? 'Langue changée : Français 🇫🇷'
+            ? 'Langue changée : Français'
             : lang === 'ar'
-              ? 'تم تغيير اللغة إلى العربية 🇲🇦'
-              : 'Language changed: English 🇬🇧',
+              ? 'تم تغيير اللغة إلى العربية'
+              : 'Language changed: English',
           'success'
         );
       });
@@ -973,22 +1000,109 @@ const KairosSettingsView = (() => {
             const avatar = container.querySelector('#current-user-avatar');
             const name = container.querySelector('#current-user-name');
             const id = container.querySelector('#current-user-id');
+            const displayNameInput = container.querySelector('#profile-display-name');
+            const usernameInput = container.querySelector('#profile-username');
+            const emailInput = container.querySelector('#profile-email');
+
+            const displayName = currentUser.full_name || currentUser.fullName || '';
+            const shownName = displayName || currentUser.username;
 
             // Safe: textContent automatically escapes HTML
-            if (avatar && currentUser.username) {
-              avatar.textContent = currentUser.username[0].toUpperCase();
+            if (avatar && shownName) {
+              avatar.textContent = shownName[0].toUpperCase();
             }
-            if (name && currentUser.username) {
-              name.textContent = currentUser.username;
+            if (name && shownName) {
+              name.textContent = shownName;
             }
             if (id && currentUser.id) {
               id.textContent = `User ID: ${currentUser.id}`;
             }
+
+            // Populate the profile edit form
+            if (displayNameInput) displayNameInput.value = displayName;
+            if (usernameInput && currentUser.username) usernameInput.value = currentUser.username;
+            if (emailInput) emailInput.value = currentUser.email || '';
           }
         } catch (error) {
           console.error('[Settings] Failed to load user info:', error);
         }
       })();
+    }
+
+    // Save Profile (display name, username, email)
+    const btnSaveProfile = container.querySelector('#btn-save-profile');
+    if (btnSaveProfile) {
+      btnSaveProfile.addEventListener('click', async () => {
+        const displayNameInput = container.querySelector('#profile-display-name');
+        const usernameInput = container.querySelector('#profile-username');
+        const emailInput = container.querySelector('#profile-email');
+        const statusEl = container.querySelector('#profile-save-status');
+
+        const fields = {};
+        if (displayNameInput && displayNameInput.value.trim() !== '') {
+          fields.fullName = displayNameInput.value;
+        } else {
+          fields.fullName = '';
+        }
+        if (usernameInput && usernameInput.value.trim()) {
+          fields.username = usernameInput.value;
+        }
+        if (emailInput && emailInput.value.trim()) {
+          fields.email = emailInput.value;
+        } else {
+          fields.email = '';
+        }
+
+        try {
+          btnSaveProfile.disabled = true;
+          btnSaveProfile.textContent = 'Saving...';
+          const result = await window.cvgenie.auth.updateProfile(fields);
+
+          if (result && result.success) {
+            // Refresh header card + inputs with the saved values
+            const currentUser = result.user;
+            const avatar = container.querySelector('#current-user-avatar');
+            const name = container.querySelector('#current-user-name');
+            const displayName = currentUser.full_name || '';
+            const shownName = displayName || currentUser.username;
+
+            if (avatar && shownName) avatar.textContent = shownName[0].toUpperCase();
+            if (name && shownName) name.textContent = shownName;
+            if (displayNameInput) displayNameInput.value = displayName;
+            if (emailInput && currentUser.email) emailInput.value = currentUser.email;
+
+            // Keep app state in sync so other views (home greeting) update
+            if (window.Store) {
+              Store._state.currentUser = {
+                id: currentUser.id,
+                username: currentUser.username,
+                full_name: currentUser.full_name,
+                fullName: currentUser.full_name,
+                email: currentUser.email,
+              };
+            }
+
+            if (statusEl) {
+              statusEl.textContent = 'Profile updated successfully';
+              statusEl.className = 'save-status success';
+            }
+          } else {
+            if (statusEl) {
+              statusEl.textContent = (result && result.error) || 'Failed to update profile';
+              statusEl.className = 'save-status error';
+            }
+          }
+        } catch (error) {
+          console.error('[Settings] Failed to save profile:', error);
+          if (statusEl) {
+            statusEl.textContent = 'Failed to update profile';
+            statusEl.className = 'save-status error';
+          }
+        } finally {
+          btnSaveProfile.disabled = false;
+          btnSaveProfile.textContent = 'Save Profile';
+        }
+      });
     }
 
     // Change Password

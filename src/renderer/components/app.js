@@ -94,9 +94,9 @@
 
   // ─── i18n Helpers ────────────────────────────────────
   const LANG_META = {
-    en: { flag: '🇬🇧', code: 'EN' },
-    fr: { flag: '🇫🇷', code: 'FR' },
-    ar: { flag: '🇲🇦', code: 'AR' },
+    en: { code: 'EN' },
+    fr: { code: 'FR' },
+    ar: { code: 'AR' },
   };
 
   // Map view name → i18n key
@@ -166,7 +166,6 @@
 
     // Update titlebar switcher UI
     const meta = LANG_META[lang] || LANG_META.en;
-    if (dom.langFlag) dom.langFlag.textContent = meta.flag;
     if (dom.langCode) dom.langCode.textContent = meta.code;
 
     // Update active class on dropdown options
@@ -245,7 +244,6 @@
       const savedLang = state.settings.language || 'en';
       window.KairosI18nEngine.init(savedLang);
       const meta = LANG_META[savedLang] || LANG_META.en;
-      if (dom.langFlag) dom.langFlag.textContent = meta.flag;
       if (dom.langCode) dom.langCode.textContent = meta.code;
       $$('.lang-option').forEach((opt) => {
         opt.classList.toggle('active', opt.dataset.lang === savedLang);
@@ -460,7 +458,7 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         photoBase64 = e.target.result.split(',')[1];
-        if (photoStatus) photoStatus.textContent = '✓ ' + file.name;
+        if (photoStatus) photoStatus.textContent = file.name;
         showToast('Photo uploaded: ' + file.name, 'success');
       };
       reader.readAsDataURL(file);
@@ -543,7 +541,6 @@
       const lang = e.detail && e.detail.lang;
       if (!lang) return;
       const meta = LANG_META[lang] || LANG_META.en;
-      if (dom.langFlag) dom.langFlag.textContent = meta.flag;
       if (dom.langCode) dom.langCode.textContent = meta.code;
       $$('.lang-option').forEach((opt) => {
         opt.classList.toggle('active', opt.dataset.lang === lang);

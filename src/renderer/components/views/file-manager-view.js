@@ -1,7 +1,7 @@
 // Kairos AI — File Manager View
 // XSS Protection: File names rendered from Store (internal data)
 // Last reviewed: 2026-07-26
-/* global Store */
+/* global Store, KairosIcons */
 
 const FileManagerView = (() => {
   const _currentPath = '/';
@@ -26,13 +26,13 @@ const FileManagerView = (() => {
         <aside class="file-tree-panel" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3);">
           <h3 style="font-size: var(--text-sm); font-weight: var(--fw-semi); color: var(--k-t2); margin-bottom: var(--sp-3);">File Explorer</h3>
           <div class="tree-node" style="padding: var(--sp-2); background: var(--k-s2); border-radius: var(--r-sm); cursor: pointer; color: var(--k-violet-light); font-weight: var(--fw-medium);">
-            📁 Workspace Root
+            ${KairosIcons.get('folderOpen', 14)} Workspace Root
           </div>
           <div style="padding-left: var(--sp-4); margin-top: var(--sp-2); display: flex; flex-direction: column; gap: 4px;">
-            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Resumes</div>
-            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Cover Letters</div>
-            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Portfolios</div>
-            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">📂 Exported PDFs</div>
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">${KairosIcons.get('folder', 13)} Resumes</div>
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">${KairosIcons.get('folder', 13)} Cover Letters</div>
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">${KairosIcons.get('folder', 13)} Portfolios</div>
+            <div class="tree-subnode" style="padding: 4px var(--sp-2); cursor: pointer; border-radius: var(--r-sm); color: var(--k-t2);">${KairosIcons.get('folder', 13)} Exported PDFs</div>
           </div>
         </aside>
 
@@ -63,7 +63,7 @@ const FileManagerView = (() => {
                     (doc) => `
                   <tr style="border-bottom: 1px solid var(--k-border-subtle);">
                     <td style="padding: var(--sp-2); display: flex; align-items: center; gap: 8px;">
-                      <span>📄</span> <strong>${_escape(doc.title)}</strong>
+                      <span>${KairosIcons.get('document', 14)}</span> <strong>${_escape(doc.title)}</strong>
                     </td>
                     <td style="padding: var(--sp-2); color: var(--k-t3);">${_escape(doc.type)}</td>
                     <td style="padding: var(--sp-2); color: var(--k-t3);">${_escape(doc.size)}</td>

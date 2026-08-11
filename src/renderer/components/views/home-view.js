@@ -281,13 +281,17 @@ window.KairosHomeView = {
 
     container.innerHTML = `
       <div class="view-container home-view">
-        <!-- Hero -->
-        <div class="home-hero glass-card">
+        <!-- Hero: the product's opening statement. A stage panel with an
+             aurora backdrop and a gradient headline — the same "surface"
+             vocabulary as the rest of the app, but weighted as the page's
+             centre of gravity. -->
+        <div class="home-hero k-stage">
+          <span class="k-stage-sheen" aria-hidden="true"></span>
           <div class="hero-content">
-            <div class="hero-badge">
-              <span class="badge-dot"></span>
+            <span class="hero-badge k-eyebrow">
+              <span class="badge-dot" aria-hidden="true"></span>
               Local workspace · Your data stays on this device
-            </div>
+            </span>
             <h1 class="hero-title">${greeting}</h1>
             <p class="hero-subtitle">${subtitle}</p>
             <div class="hero-actions">

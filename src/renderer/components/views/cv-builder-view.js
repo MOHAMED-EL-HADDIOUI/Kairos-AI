@@ -119,7 +119,7 @@ window.KairosCvBuilderView = {
             <div class="photo-controls-row">
               <input type="file" id="builder-photo-input" accept="image/png,image/jpeg" class="hidden" />
               <button class="btn btn-secondary btn-sm" id="btn-builder-photo">Upload Photo</button>
-              <span class="photo-status-text" id="builder-photo-status">${state.photoBase64 ? 'Photo uploaded ✓' : 'No photo selected'}</span>
+              <span class="photo-status-text" id="builder-photo-status">${state.photoBase64 ? 'Photo uploaded' : 'No photo selected'}</span>
             </div>
             <div id="builder-photo-preview" class="photo-preview ${state.photoBase64 ? '' : 'hidden'}">
               <img src="data:image/jpeg;base64,${state.photoBase64 || ''}" alt="Profile photo preview" />

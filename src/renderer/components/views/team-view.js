@@ -1,7 +1,7 @@
 // Kairos AI — Team View v3.0
 // XSS Protection: Team member names and roles are mock data (static)
 // Last reviewed: 2026-07-26
-/* global Store */
+/* global Store, KairosIcons */
 
 const TeamView = (() => {
   // XSS Protection: all interpolated member/doc/activity fields are escaped so
@@ -19,7 +19,7 @@ const TeamView = (() => {
       id: 'm-1',
       name: 'You',
       role: 'Owner',
-      avatar: '🧑‍💻',
+      avatar: 'user',
       status: 'online',
       lastActive: 'Now',
       contributions: 48,
@@ -28,7 +28,7 @@ const TeamView = (() => {
       id: 'm-2',
       name: 'Alex Reyes',
       role: 'Career Advisor',
-      avatar: '👩‍💼',
+      avatar: 'user',
       status: 'online',
       lastActive: '5m ago',
       contributions: 12,
@@ -37,7 +37,7 @@ const TeamView = (() => {
       id: 'm-3',
       name: 'Jordan Kim',
       role: 'Resume Reviewer',
-      avatar: '🧑‍🎓',
+      avatar: 'user',
       status: 'offline',
       lastActive: '2h ago',
       contributions: 7,
@@ -46,7 +46,7 @@ const TeamView = (() => {
       id: 'm-4',
       name: 'Sam Patel',
       role: 'Technical Mentor',
-      avatar: '👨‍💻',
+      avatar: 'user',
       status: 'away',
       lastActive: '30m ago',
       contributions: 22,
@@ -102,7 +102,7 @@ const TeamView = (() => {
                   (m) => `
                   <div class="team-member-card">
                     <div class="team-member-avatar-wrap">
-                      <div class="team-member-avatar">${m.avatar}</div>
+                      <div class="team-member-avatar">${KairosIcons.get(m.avatar, 18)}</div>
                       <div class="team-status-dot team-status-${m.status}"></div>
                     </div>
                     <div class="team-member-info">
@@ -130,7 +130,7 @@ const TeamView = (() => {
                 ${SHARED_DOCS.map(
                   (doc) => `
                   <div class="team-shared-doc">
-                    <div class="team-doc-icon">📄</div>
+                    <div class="team-doc-icon">${KairosIcons.get('document', 16)}</div>
                     <div class="team-doc-info">
                       <div class="team-doc-name">${_escape(doc.name)}</div>
                       <div class="team-doc-meta">Shared by ${_escape(doc.sharedBy)} · ${_escape(doc.date)}</div>
@@ -176,42 +176,42 @@ const TeamView = (() => {
         action: 'left a comment on',
         target: 'Senior Engineer Resume',
         time: '8m ago',
-        icon: '💬',
+        icon: 'chat',
       },
       {
         actor: 'Sam Patel',
         action: 'shared',
         target: 'System Design Notes',
         time: '1h ago',
-        icon: '📄',
+        icon: 'document',
       },
       {
         actor: 'You',
         action: 'updated stage of',
         target: 'Vercel Application',
         time: '3h ago',
-        icon: '🏢',
+        icon: 'building',
       },
       {
         actor: 'Jordan Kim',
         action: 'reviewed',
         target: 'Cover Letter Draft v2',
         time: '5h ago',
-        icon: '✅',
+        icon: 'checkCircle',
       },
       {
         actor: 'Alex Reyes',
         action: 'suggested edits on',
         target: 'Portfolio Case Study',
         time: '1d ago',
-        icon: '✏️',
+        icon: 'pen',
       },
     ];
     return activities
       .map(
         (a) => `
       <div class="team-activity-item">
-        <div class="team-activity-icon">${a.icon}</div>
+        <div class="team-activity-icon">${KairosIcons.get(a.icon, 16)}</div>
         <div class="team-activity-text">
           <span class="team-activity-actor">${_escape(a.actor)}</span>
           <span class="team-activity-action"> ${_escape(a.action)} </span>

@@ -1,6 +1,7 @@
 // Kairos AI — Help & About View
 // XSS Protection: Static content only, no user input
 // Last reviewed: 2026-07-26
+/* global KairosIcons */
 window.KairosHelpAboutView = {
   render(container) {
     container.innerHTML = `
@@ -18,7 +19,7 @@ window.KairosHelpAboutView = {
           <div class="card-grid card-grid-2">
             <div class="card">
               <div class="card-header">
-                <span style="font-size: var(--text-lg);">⌨️</span>
+                <span style="font-size: var(--text-lg);">${KairosIcons.get('type', 20)}</span>
                 <span class="card-title">Keyboard Shortcuts</span>
               </div>
               <div class="list" style="border: none; padding: 0;">
@@ -43,7 +44,7 @@ window.KairosHelpAboutView = {
 
             <div class="card">
               <div class="card-header">
-                <span style="font-size: var(--text-lg);">🚀</span>
+                <span style="font-size: var(--text-lg);">${KairosIcons.get('rocket', 20)}</span>
                 <span class="card-title">What's New in v3.0</span>
               </div>
               <ul style="list-style: none; padding: 0; margin: 0;">
@@ -61,7 +62,7 @@ window.KairosHelpAboutView = {
 
             <div class="card">
               <div class="card-header">
-                <span style="font-size: var(--text-lg);">🛡️</span>
+                <span style="font-size: var(--text-lg);">${KairosIcons.get('shield', 20)}</span>
                 <span class="card-title">Security Architecture</span>
               </div>
               <ul style="list-style: none; padding: 0; margin: 0;">
@@ -86,7 +87,7 @@ window.KairosHelpAboutView = {
 
             <div class="card">
               <div class="card-header">
-                <span style="font-size: var(--text-lg);">ℹ️</span>
+                <span style="font-size: var(--text-lg);">${KairosIcons.get('info', 20)}</span>
                 <span class="card-title">About Kairos AI</span>
               </div>
               <div style="font-size: var(--text-sm); color: var(--k-t2); line-height: var(--lh-relaxed);">

@@ -1,6 +1,7 @@
 // Kairos AI — Model Hub View (Live NVIDIA NIM + Multi-Provider)
 // XSS Protection: All user content escaped via _escape() function
 // Last reviewed: 2026-07-26
+/* global KairosIcons */
 window.KairosModelsView = {
   _nimModels: null, // cached live fetch results
   _fetchState: 'idle', // idle | loading | done | error
@@ -180,7 +181,7 @@ window.KairosModelsView = {
         <div class="model-provider-tabs" id="model-provider-tabs">
           <button class="provider-tab ${this._filterProvider === 'all' ? 'active' : ''}" data-provider="all">All Providers</button>
           <button class="provider-tab ${this._filterProvider === 'nvidia' ? 'active' : ''}" data-provider="nvidia">
-            🟢 NVIDIA NIM
+            <span style="color:#76b900;display:inline-flex;align-items:center;">${KairosIcons.get('dot', 10)}</span> NVIDIA NIM
             ${apiKey ? '' : '<span class="tab-no-key">No API key</span>'}
           </button>
           ${this.STATIC_PROVIDERS.map(
@@ -264,7 +265,7 @@ window.KairosModelsView = {
     if (this._fetchState === 'error') {
       return `
         <div class="model-error">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke: var(--k-error)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           Failed to fetch models. Check your API key and connection.
         </div>`;
     }
@@ -301,7 +302,7 @@ window.KairosModelsView = {
         <div class="model-card-footer">
           <span class="status-indicator online">● Live</span>
           <button class="btn btn-sm ${isActive ? 'btn-gold' : 'btn-secondary'} btn-set-model" data-id="${this._escape(m.id)}">
-            ${isActive ? '✓ Active' : 'Activate'}
+            ${isActive ? KairosIcons.get('check', 12, { strokeWidth: 3 }) + ' Active' : 'Activate'}
           </button>
         </div>
       </div>`;
@@ -326,7 +327,7 @@ window.KairosModelsView = {
         <div class="model-card-footer">
           <span class="status-indicator ${provider.id === 'local' ? 'local' : 'online'}">● ${provider.id === 'local' ? 'Offline' : 'API'}</span>
           <button class="btn btn-sm ${isActive ? 'btn-gold' : 'btn-secondary'} btn-set-model" data-id="${this._escape(m.id)}">
-            ${isActive ? '✓ Active' : 'Activate'}
+            ${isActive ? KairosIcons.get('check', 12, { strokeWidth: 3 }) + ' Active' : 'Activate'}
           </button>
         </div>
       </div>`;
@@ -401,7 +402,7 @@ window.KairosModelsView = {
           if (!cardBtn) return;
           const isNow = cardId === id;
           card.classList.toggle('active-model', isNow);
-          cardBtn.textContent = isNow ? '✓ Active' : 'Activate';
+          cardBtn.innerHTML = isNow ? KairosIcons.get('check', 12, { strokeWidth: 3 }) + ' Active' : 'Activate';
           cardBtn.className = `btn btn-sm ${isNow ? 'btn-gold' : 'btn-secondary'} btn-set-model`;
           cardBtn.dataset.id = cardId;
         });

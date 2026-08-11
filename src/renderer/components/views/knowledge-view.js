@@ -169,7 +169,7 @@ const KairosKnowledgeView = (() => {
 
         ${
           _error
-            ? `<div style="background: var(--k-danger-dim, #ef444422); border: 1px solid var(--k-danger, #ef4444); border-radius: var(--r-md); padding: var(--sp-3); font-size: var(--text-xs); color: var(--k-danger, #ef4444);">${escapeHtml(_error)}</div>`
+            ? `<div style="background: var(--k-error-dim); border: 1px solid var(--k-error); border-radius: var(--r-md); padding: var(--sp-3); font-size: var(--text-xs); color: var(--k-error);">${escapeHtml(_error)}</div>`
             : ''
         }
 

@@ -249,6 +249,99 @@ class AuthService {
     }
   }
 
+  /**
+   * Get a single user profile by id (without password hash)
+   * @param {number} userId
+   * @returns {Promise<{id: number, username: string, full_name: string|null, email: string|null}|null>}
+   */
+  async getUserById(userId) {
+    try {
+      const result = await this.db.query(
+        'SELECT id, username, full_name, email, created_at, last_login FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL',
+        [userId]
+      );
+      return result.rows[0] || null;
+    } catch (error) {
+      console.error('[Auth] Error getting user:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Update the profile of an existing user (display name, email, username)
+   * @param {number} userId
+   * @param {{username?: string, fullName?: string, email?: string}} fields - Only provided fields are updated
+   * @returns {Promise<{success: boolean, user?: {id: number, username: string, full_name: string|null, email: string|null}, error?: string}>}
+   */
+  async updateProfile(userId, fields = {}) {
+    try {
+      const updates = [];
+      const params = [];
+      let newUsername = null;
+
+      if (fields.username !== undefined) {
+        const username = String(fields.username).trim();
+        if (username.length < 3 || username.length > 20) {
+          return { success: false, error: 'Username must be 3-20 characters' };
+        }
+        if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+          return {
+            success: false,
+            error: 'Username can only contain letters, numbers, and underscores',
+          };
+        }
+
+        // Check uniqueness, excluding self
+        const existing = await this.db.query(
+          'SELECT id FROM users WHERE username = ? AND id != ?',
+          [username, userId]
+        );
+        if (existing.rows.length > 0) {
+          return { success: false, error: 'Username already exists' };
+        }
+
+        updates.push('username = ?');
+        params.push(username);
+        newUsername = username;
+      }
+
+      if (fields.fullName !== undefined) {
+        const fullName = String(fields.fullName).trim().replace(/[\r\n\t]+/g, ' ');
+        if (fullName.length > 80) {
+          return { success: false, error: 'Display name must be 80 characters or fewer' };
+        }
+        updates.push('full_name = ?');
+        params.push(fullName || null);
+      }
+
+      if (fields.email !== undefined) {
+        const email = String(fields.email).trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return { success: false, error: 'Please enter a valid email address' };
+        }
+        updates.push('email = ?');
+        params.push(email || null);
+      }
+
+      if (updates.length === 0) {
+        return { success: false, error: 'No profile fields provided' };
+      }
+
+      params.push(userId);
+      await this.db.run(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, params);
+
+      console.log(`[Auth] Updated profile for user id=${userId}`);
+      const user = await this.getUserById(userId);
+      if (user && newUsername) {
+        user.username = newUsername;
+      }
+      return { success: true, user };
+    } catch (error) {
+      console.error('[Auth] Error updating profile:', error);
+      return { success: false, error: error.message };
+    }
+  }
+
   // ═══════════════════════════════════════════════════════════════
   // SESSION MANAGEMENT
   // ═══════════════════════════════════════════════════════════════

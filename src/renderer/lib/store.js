@@ -129,6 +129,20 @@ const Store = {
         };
       }
 
+      // Load token/cost usage totals persisted in api_usage
+      try {
+        const usageResult = await window.cvgenie.dbQuery(
+          'SELECT COALESCE(SUM(tokens_total), 0) as tokens, COALESCE(SUM(cost), 0) as cost FROM api_usage WHERE user_id = ?',
+          [CURRENT_USER_ID]
+        );
+        if (usageResult.success && usageResult.rows.length > 0) {
+          this._state.totalTokens = usageResult.rows[0].tokens || 0;
+          this._state.totalCost = usageResult.rows[0].cost || 0;
+        }
+      } catch (usageError) {
+        console.error('[Store] Failed to load usage totals:', usageError);
+      }
+
       // Load job applications
       const jobsResult = await window.cvgenie.dbQuery(
         'SELECT * FROM job_applications WHERE user_id = ? ORDER BY created_at DESC',
@@ -212,6 +226,24 @@ const Store = {
         }));
       }
 
+      // Load projects
+      const projectsResult = await window.cvgenie.dbQuery(
+        'SELECT * FROM projects WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC',
+        [CURRENT_USER_ID]
+      );
+      if (projectsResult.success) {
+        this._state.projects = projectsResult.rows.map((row) => ({
+          id: row.id,
+          title: row.name,
+          category: 'Workspace',
+          status: row.status,
+          progress: 0,
+          itemsCount: 0,
+          members: [],
+          updatedAt: new Date(row.updated_at * 1000).toLocaleDateString(),
+        }));
+      }
+
       // Load agents
       const agentsResult = await window.cvgenie.dbQuery(
         'SELECT * FROM agents WHERE user_id = ? ORDER BY created_at DESC',
@@ -246,29 +278,8 @@ const Store = {
         }));
       }
 
-      // Seed initial data if collections are empty
-      if (typeof window !== 'undefined' && window.KairosInitialState) {
-        const seed = window.KairosInitialState;
-        const seedIfEmpty = (key) => {
-          if (!this._state[key] || this._state[key].length === 0) {
-            this._state[key] = seed[key] || [];
-          }
-        };
-        [
-          'models',
-          'documents',
-          'knowledgeBase',
-          'notifications',
-          'careerContacts',
-          'careerInterviews',
-          'projects',
-          'marketplace',
-        ].forEach(seedIfEmpty);
-
-        if (!this._state.analytics && seed.analytics) {
-          this._state.analytics = seed.analytics;
-        }
-      }
+      // NOTE: No demo/seed data is injected. State is loaded exclusively from
+      // the SQLite database — empty collections render honest empty states.
 
       console.log('[Store] Loaded from database successfully');
       this._initialized = true;
@@ -519,6 +530,36 @@ const Store = {
     }
   },
 
+  // ─── PROJECTS ─────────────────────────────────────────────────────────────
+  async addProject(project) {
+    const newProject = {
+      id: 'proj-' + Date.now(),
+      title: project.name || 'Untitled Project',
+      category: 'Workspace',
+      status: 'Active',
+      progress: 0,
+      itemsCount: 0,
+      members: [],
+      updatedAt: new Date().toLocaleDateString(),
+    };
+
+    this._state.projects = this._state.projects || [];
+    this._state.projects.unshift(newProject);
+
+    if (window.cvgenie && window.cvgenie.dbRun) {
+      try {
+        await window.cvgenie.dbRun(
+          'INSERT INTO projects (id, user_id, name, status) VALUES (?, ?, ?, ?)',
+          [newProject.id, CURRENT_USER_ID, newProject.title, newProject.status]
+        );
+      } catch (error) {
+        console.error('[Store] Failed to add project:', error);
+      }
+    }
+
+    return newProject;
+  },
+
   // ─── CHAT CONVERSATIONS ───────────────────────────────────────────────────
   async addChatConversation(title = 'New Conversation') {
     const chat = {
@@ -583,6 +624,25 @@ const Store = {
         await window.cvgenie.dbRun('DELETE FROM chat_conversations WHERE id = ?', [id]);
       } catch (error) {
         console.error('[Store] Failed to delete chat:', error);
+      }
+    }
+  },
+
+  async clearChatMessages(chatId) {
+    const chat = this._state.chatConversations.find((c) => c.id === chatId);
+    if (chat) {
+      chat.messages = [];
+    }
+
+    if (window.cvgenie && window.cvgenie.dbRun) {
+      try {
+        await window.cvgenie.dbRun('DELETE FROM chat_messages WHERE conversation_id = ?', [chatId]);
+        await window.cvgenie.dbRun('UPDATE chat_conversations SET updated_at = ? WHERE id = ?', [
+          Math.floor(Date.now() / 1000),
+          chatId,
+        ]);
+      } catch (error) {
+        console.error('[Store] Failed to clear chat messages:', error);
       }
     }
   },

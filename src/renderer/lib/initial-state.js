@@ -52,7 +52,7 @@ window.KairosInitialState = {
     {
       id: 'agent-resume-expert',
       name: 'Resume Expert',
-      avatar: '📄',
+      avatar: 'document',
       category: 'Career',
       description:
         'Transforms your work history into compelling, ATS-optimized resume bullets using proven frameworks.',
@@ -74,7 +74,7 @@ window.KairosInitialState = {
     {
       id: 'agent-ats-optimizer',
       name: 'ATS Optimizer',
-      avatar: '🎯',
+      avatar: 'target',
       category: 'Career',
       description:
         'Analyzes job descriptions and scores your resume against ATS screening algorithms with specific improvement suggestions.',
@@ -96,7 +96,7 @@ window.KairosInitialState = {
     {
       id: 'agent-career-coach',
       name: 'Career Coach',
-      avatar: '🚀',
+      avatar: 'rocket',
       category: 'Career',
       description:
         'Strategic career advisor providing personalized roadmaps, salary negotiation scripts, and positioning strategy.',
@@ -118,7 +118,7 @@ window.KairosInitialState = {
     {
       id: 'agent-interview-coach',
       name: 'Interview Coach',
-      avatar: '🎤',
+      avatar: 'microphone',
       category: 'Career',
       description:
         'Prepares you for technical and behavioral interviews with mock questions, STAR responses, and real-time feedback.',
@@ -140,7 +140,7 @@ window.KairosInitialState = {
     {
       id: 'agent-cover-letter',
       name: 'Cover Letter Writer',
-      avatar: '✉️',
+      avatar: 'mail',
       category: 'Career',
       description:
         'Crafts personalized, compelling cover letters tailored to each company culture and role requirements.',
@@ -162,7 +162,7 @@ window.KairosInitialState = {
     {
       id: 'agent-portfolio-builder',
       name: 'Portfolio Builder',
-      avatar: '🎨',
+      avatar: 'palette',
       category: 'Career',
       description:
         'Structures your technical projects into compelling case studies with measurable outcomes and visual narratives.',
@@ -184,7 +184,7 @@ window.KairosInitialState = {
     {
       id: 'agent-linkedin-optimizer',
       name: 'LinkedIn Optimizer',
-      avatar: '🔗',
+      avatar: 'link',
       category: 'Career',
       description:
         'Optimizes every section of your LinkedIn profile for discoverability, recruiter appeal, and social proof.',
@@ -206,7 +206,7 @@ window.KairosInitialState = {
     {
       id: 'agent-research-assistant',
       name: 'Research Assistant',
-      avatar: '🔬',
+      avatar: 'search',
       category: 'General',
       description:
         'Deep research agent for analyzing companies, industries, technologies, and market trends.',
@@ -228,7 +228,7 @@ window.KairosInitialState = {
     {
       id: 'agent-coding-assistant',
       name: 'Coding Assistant',
-      avatar: '💻',
+      avatar: 'code',
       category: 'Technical',
       description:
         'Expert programming assistant supporting 50+ languages with code review, debugging, and architecture advice.',
@@ -251,7 +251,7 @@ window.KairosInitialState = {
     {
       id: 'agent-data-analyst',
       name: 'Data Analyst',
-      avatar: '📊',
+      avatar: 'chart',
       category: 'Technical',
       description:
         'Analyzes datasets, generates SQL queries, and creates data visualization recommendations.',
@@ -273,7 +273,7 @@ window.KairosInitialState = {
     {
       id: 'agent-document-reviewer',
       name: 'Document Reviewer',
-      avatar: '📋',
+      avatar: 'clipboard',
       category: 'General',
       description:
         'Reviews contracts, technical documentation, and reports for clarity, accuracy, and completeness.',
@@ -295,7 +295,7 @@ window.KairosInitialState = {
     {
       id: 'agent-grammar-assistant',
       name: 'Grammar Assistant',
-      avatar: '✍️',
+      avatar: 'pen',
       category: 'Writing',
       description:
         'Professional proofreader that fixes grammar, improves clarity, adjusts tone, and ensures style consistency.',
@@ -317,7 +317,7 @@ window.KairosInitialState = {
     {
       id: 'agent-translation',
       name: 'Translation Assistant',
-      avatar: '🌐',
+      avatar: 'globe',
       category: 'Writing',
       description:
         'Accurate translation across 50+ languages with cultural adaptation and professional tone preservation.',
@@ -339,7 +339,7 @@ window.KairosInitialState = {
     {
       id: 'agent-meeting-notes',
       name: 'Meeting Notes',
-      avatar: '📝',
+      avatar: 'edit',
       category: 'Productivity',
       description:
         'Transforms raw meeting notes into structured summaries with action items, decisions, and follow-ups.',
@@ -361,7 +361,7 @@ window.KairosInitialState = {
     {
       id: 'agent-email-assistant',
       name: 'Email Assistant',
-      avatar: '📧',
+      avatar: 'mail',
       category: 'Productivity',
       description:
         'Drafts professional emails, follow-ups, cold outreach, and recruiter responses with precision.',

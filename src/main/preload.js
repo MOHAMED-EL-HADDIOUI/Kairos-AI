@@ -59,6 +59,7 @@ contextBridge.exposeInMainWorld('cvgenie', {
     deleteUser: (userId) => ipcRenderer.invoke('auth:deleteUser', userId),
     updatePassword: (oldPassword, newPassword) =>
       ipcRenderer.invoke('auth:updatePassword', { oldPassword, newPassword }),
+    updateProfile: (fields) => ipcRenderer.invoke('auth:updateProfile', fields),
     getApiKey: () => ipcRenderer.invoke('auth:getApiKey'),
     setApiKey: (apiKey) => ipcRenderer.invoke('auth:setApiKey', apiKey),
   },
