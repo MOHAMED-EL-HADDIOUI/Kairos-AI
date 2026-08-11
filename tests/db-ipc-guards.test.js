@@ -4,20 +4,31 @@
  * The app does not use src/repositories/* — nothing in src/main or in any
  * index.html script tag requires it, so the whitelist enforced by
  * base-repository.test.js protects code that never runs. The shipping data
- * path is db:query / db:run / db:transaction in src/main/main.js, and that is
- * what these tests cover.
+ * path is db:query / db:run / db:transaction in src/main/ipc/register-db.js,
+ * and that is what these tests cover.
  *
- * main.js cannot be imported: requiring it boots Electron. So the handlers are
- * checked at the source level, and classifySql — the function that decides
- * whether a renderer-supplied statement reaches better-sqlite3's prepare() —
- * is extracted and executed for real.
+ * The IPC modules cannot be imported: registering handlers requires Electron's
+ * ipcMain and booting it is not possible in a unit test. So the handlers are
+ * checked at the source level across src/main/main.js and src/main/ipc/*.js,
+ * and classifySql — the function that decides whether a renderer-supplied
+ * statement reaches better-sqlite3's prepare() — is imported and executed for
+ * real.
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { classifySql } from '../src/main/lib/sql-classifier.js';
 
-const MAIN_JS = path.join(process.cwd(), 'src', 'main', 'main.js');
-const source = fs.readFileSync(MAIN_JS, 'utf8');
+const IPC_SOURCES = [
+  path.join(process.cwd(), 'src', 'main', 'main.js'),
+  path.join(process.cwd(), 'src', 'main', 'ipc', 'register-db.js'),
+  path.join(process.cwd(), 'src', 'main', 'ipc', 'register-auth.js'),
+  path.join(process.cwd(), 'src', 'main', 'ipc', 'register-backup.js'),
+  path.join(process.cwd(), 'src', 'main', 'ipc', 'register-errors.js'),
+  path.join(process.cwd(), 'src', 'main', 'ipc', 'register-ai.js'),
+  path.join(process.cwd(), 'src', 'main', 'ipc', 'register-files.js'),
+];
+const source = IPC_SOURCES.map((file) => fs.readFileSync(file, 'utf8')).join('\n');
 
 /**
  * Slice out the source text of one `ipcMain.handle('<channel>', ...)` call.
@@ -52,48 +63,7 @@ function handlerBody(channel) {
 
 /** Pull the sensitive-table guard + classifySql out of main.js and make them callable. */
 function extractClassifySql() {
-  // classifySql delegates to isSensitiveSql, which reads SENSITIVE_TABLE_RE,
-  // so all three declarations must be extracted together.
-  const reStart = source.indexOf('const SENSITIVE_TABLE_RE =');
-  const reEnd = source.indexOf(';', reStart) + 1;
-  expect(reStart, 'SENSITIVE_TABLE_RE not found in main.js').toBeGreaterThan(-1);
-
-  const isFnStart = source.indexOf('function isSensitiveSql(');
-  expect(isFnStart, 'isSensitiveSql not found in main.js').toBeGreaterThan(-1);
-  let depth = 0;
-  let isFnEnd = -1;
-  for (let i = source.indexOf('{', isFnStart); i < source.length; i++) {
-    if (source[i] === '{') depth++;
-    else if (source[i] === '}') {
-      depth--;
-      if (depth === 0) {
-        isFnEnd = i + 1;
-        break;
-      }
-    }
-  }
-
-  const fnStart = source.indexOf('function classifySql(');
-  expect(fnStart, 'classifySql not found in main.js').toBeGreaterThan(-1);
-  depth = 0;
-  let fnEnd = -1;
-  for (let i = source.indexOf('{', fnStart); i < source.length; i++) {
-    if (source[i] === '{') depth++;
-    else if (source[i] === '}') {
-      depth--;
-      if (depth === 0) {
-        fnEnd = i + 1;
-        break;
-      }
-    }
-  }
-
-  const text =
-    source.slice(reStart, reEnd) +
-    source.slice(isFnStart, isFnEnd) +
-    source.slice(fnStart, fnEnd) +
-    '; return classifySql;';
-  return new Function(text)();
+  return classifySql;
 }
 
 const DB_CHANNELS = ['db:query', 'db:run', 'db:transaction', 'db:backup'];
