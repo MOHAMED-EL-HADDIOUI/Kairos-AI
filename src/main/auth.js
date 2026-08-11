@@ -22,6 +22,11 @@ class AuthService {
     // Session timeout tracking
     this.sessionTimeouts = new Map();
     this.SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+    // Login brute-force protection: windowId:username -> { failures, firstAt, lockedUntil }
+    this.loginAttempts = new Map();
+    this.LOGIN_MAX_FAILURES = 5;
+    this.LOGIN_WINDOW_MS = 60 * 1000; // sliding window for counting failures
+    this.LOGIN_LOCK_MS = 60 * 1000; // lockout duration after max failures
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -161,6 +166,70 @@ class AuthService {
    */
   async recordLogin(userId) {
     await this.db.run("UPDATE users SET last_login = strftime('%s', 'now') WHERE id = ?", [userId]);
+  }
+
+  // ═══════════════════════════════════════════════════════════════
+  // LOGIN BRUTE-FORCE PROTECTION
+  // ═══════════════════════════════════════════════════════════════
+
+  loginLockKey(windowId, username) {
+    return `${windowId}:${String(username || '').toLowerCase()}`;
+  }
+
+  /**
+   * Check whether a login attempt should be rejected due to repeated failures.
+   * Lock is scoped per (window, username) so one profile's lockout never
+   * blocks other profiles or windows.
+   * @param {number} windowId
+   * @param {string} username
+   * @returns {{locked: boolean, retryAfterSeconds: number}}
+   */
+  getLoginLock(windowId, username) {
+    const entry = this.loginAttempts.get(this.loginLockKey(windowId, username));
+    if (!entry || !entry.lockedUntil) return { locked: false, retryAfterSeconds: 0 };
+
+    if (Date.now() < entry.lockedUntil) {
+      return {
+        locked: true,
+        retryAfterSeconds: Math.max(1, Math.ceil((entry.lockedUntil - Date.now()) / 1000)),
+      };
+    }
+
+    // Lock expired — prune and allow
+    this.loginAttempts.delete(this.loginLockKey(windowId, username));
+    return { locked: false, retryAfterSeconds: 0 };
+  }
+
+  /**
+   * Record a failed login attempt. After LOGIN_MAX_FAILURES failures within
+   * LOGIN_WINDOW_MS, the (window, username) pair is locked for LOGIN_LOCK_MS.
+   * @param {number} windowId
+   * @param {string} username
+   */
+  recordLoginFailure(windowId, username) {
+    const key = this.loginLockKey(windowId, username);
+    const now = Date.now();
+    let entry = this.loginAttempts.get(key);
+
+    // Fresh entry, or sliding window has aged out — restart counting
+    if (!entry || now - entry.firstAt > this.LOGIN_WINDOW_MS) {
+      entry = { failures: 0, firstAt: now, lockedUntil: 0 };
+    }
+
+    entry.failures += 1;
+    if (entry.failures >= this.LOGIN_MAX_FAILURES) {
+      entry.lockedUntil = now + this.LOGIN_LOCK_MS;
+    }
+    this.loginAttempts.set(key, entry);
+  }
+
+  /**
+   * Clear the failure counter after a successful login.
+   * @param {number} windowId
+   * @param {string} username
+   */
+  clearLoginFailures(windowId, username) {
+    this.loginAttempts.delete(this.loginLockKey(windowId, username));
   }
 
   /**

@@ -652,9 +652,21 @@ ipcMain.handle('auth:createUser', async (event, { username, password }) => {
  */
 ipcMain.handle('auth:login', async (event, { username, password }) => {
   try {
+    // Brute-force protection: reject attempts while the (window, username)
+    // pair is locked after repeated failures.
+    const lock = authService.getLoginLock(event.sender.id, username);
+    if (lock.locked) {
+      return {
+        success: false,
+        error: `Too many login attempts. Try again in ${lock.retryAfterSeconds}s.`,
+        retryAfter: lock.retryAfterSeconds,
+      };
+    }
+
     const user = await authService.validateUser(username, password);
 
     if (user) {
+      authService.clearLoginFailures(event.sender.id, username);
       authService.setSession(event.sender.id, user.id, user.username);
       return {
         success: true,
@@ -662,6 +674,7 @@ ipcMain.handle('auth:login', async (event, { username, password }) => {
       };
     }
 
+    authService.recordLoginFailure(event.sender.id, username);
     return { success: false, error: 'Invalid credentials' };
   } catch (error) {
     console.error('[IPC] auth:login error:', error);

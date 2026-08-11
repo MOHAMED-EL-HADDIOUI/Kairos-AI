@@ -525,4 +525,82 @@ describe('AuthService', () => {
       expect(settingsResult.rows[0].api_key_encrypted).not.toBe('nvapi-test-key-123');
     });
   });
+
+  describe('Login brute-force protection', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should not lock before the failure threshold', () => {
+      for (let i = 0; i < authService.LOGIN_MAX_FAILURES - 1; i++) {
+        authService.recordLoginFailure(1, 'alice');
+      }
+
+      expect(authService.getLoginLock(1, 'alice')).toEqual({ locked: false, retryAfterSeconds: 0 });
+    });
+
+    it('should lock after LOGIN_MAX_FAILURES failures and report retry time', () => {
+      for (let i = 0; i < authService.LOGIN_MAX_FAILURES; i++) {
+        authService.recordLoginFailure(1, 'alice');
+      }
+
+      const lock = authService.getLoginLock(1, 'alice');
+      expect(lock.locked).toBe(true);
+      expect(lock.retryAfterSeconds).toBeGreaterThan(0);
+      expect(lock.retryAfterSeconds).toBeLessThanOrEqual(Math.ceil(authService.LOGIN_LOCK_MS / 1000));
+    });
+
+    it('should auto-unlock after the lock duration expires', () => {
+      for (let i = 0; i < authService.LOGIN_MAX_FAILURES; i++) {
+        authService.recordLoginFailure(1, 'alice');
+      }
+      expect(authService.getLoginLock(1, 'alice').locked).toBe(true);
+
+      vi.setSystemTime(new Date('2026-01-01T00:01:01Z')); // 61s later
+      expect(authService.getLoginLock(1, 'alice')).toEqual({ locked: false, retryAfterSeconds: 0 });
+    });
+
+    it('should reset the failure counter after a successful login', () => {
+      for (let i = 0; i < authService.LOGIN_MAX_FAILURES; i++) {
+        authService.recordLoginFailure(1, 'alice');
+      }
+      expect(authService.getLoginLock(1, 'alice').locked).toBe(true);
+
+      authService.clearLoginFailures(1, 'alice');
+      expect(authService.getLoginLock(1, 'alice')).toEqual({ locked: false, retryAfterSeconds: 0 });
+    });
+
+    it('should restart counting when the sliding window ages out', () => {
+      for (let i = 0; i < authService.LOGIN_MAX_FAILURES; i++) {
+        authService.recordLoginFailure(1, 'alice');
+      }
+      expect(authService.getLoginLock(1, 'alice').locked).toBe(true);
+
+      // Window (60s) aged out, lock expired — next failure restarts counting
+      vi.setSystemTime(new Date('2026-01-01T00:02:01Z'));
+      authService.recordLoginFailure(1, 'alice');
+      expect(authService.getLoginLock(1, 'alice')).toEqual({ locked: false, retryAfterSeconds: 0 });
+    });
+
+    it('should isolate lockouts per (window, username) pair', () => {
+      for (let i = 0; i < authService.LOGIN_MAX_FAILURES; i++) {
+        authService.recordLoginFailure(1, 'alice');
+      }
+      expect(authService.getLoginLock(1, 'alice').locked).toBe(true);
+
+      // Same user, different window — not locked
+      expect(authService.getLoginLock(2, 'alice').locked).toBe(false);
+      // Same window, different user — not locked
+      expect(authService.getLoginLock(1, 'bob').locked).toBe(false);
+
+      // Username matching is case-insensitive
+      expect(authService.getLoginLock(1, 'ALICE').locked).toBe(true);
+      expect(authService.getLoginLock(1, 'ALICE').retryAfterSeconds).toBeGreaterThan(0);
+    });
+  });
 });

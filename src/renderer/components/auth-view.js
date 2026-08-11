@@ -281,6 +281,10 @@ window.AuthView = (function () {
       console.log('[AuthView] Login successful:', result.user);
       // Reload to show main app
       window.location.reload();
+    } else if (result.retryAfter) {
+      // Locked out — surface the wait time instead of a generic error
+      document.getElementById('password').value = '';
+      showError(result.error || `Too many attempts. Try again in ${result.retryAfter}s.`);
     } else {
       throw new Error(result.error || 'Login failed');
     }
