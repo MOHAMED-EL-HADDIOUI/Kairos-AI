@@ -139,9 +139,9 @@
 
           <!-- Window controls -->
           <div class="win-controls" role="group" aria-label="Window controls">
-            <button class="win-btn win-btn-close" id="titlebar-close" title="Close"></button>
-            <button class="win-btn win-btn-min" id="titlebar-min" title="Minimize"></button>
-            <button class="win-btn win-btn-max" id="titlebar-max" title="Maximize"></button>
+            <button class="win-btn win-btn-close" id="titlebar-close" title="Close" aria-label="Close"></button>
+            <button class="win-btn win-btn-min" id="titlebar-min" title="Minimize" aria-label="Minimize"></button>
+            <button class="win-btn win-btn-max" id="titlebar-max" title="Maximize" aria-label="Maximize"></button>
           </div>
         </div>
       </header>
@@ -564,7 +564,7 @@
                 <strong>Welcome to Kairos AI!</strong> Set your NVIDIA NIM API key in Settings to
                 begin streaming generations.
               </div>
-              <button class="onboarding-dismiss" id="btn-dismiss-onboarding"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+              <button class="onboarding-dismiss" id="btn-dismiss-onboarding" aria-label="Dismiss onboarding"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
             </div>
 
             <div class="section-card">
@@ -624,6 +624,7 @@
                     class="btn btn-secondary"
                     id="btn-refresh-models"
                     title="Refresh available models"
+                    aria-label="Refresh available models"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
                   </button>
