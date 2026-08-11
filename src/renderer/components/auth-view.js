@@ -1,4 +1,4 @@
-/* global window */
+/* global window, KairosIcons, escapeHtml */
 // Kairos AI — Authentication View (Login/Signup)
 
 window.AuthView = (function () {
@@ -37,8 +37,8 @@ window.AuthView = (function () {
         <div class="auth-view">
           <div class="auth-container">
             <div class="error-message">
-              <h2>⚠️ Authentication Error</h2>
-              <p>${error.message}</p>
+              <h2>${KairosIcons.get('alertTriangle', 20)} Authentication Error</h2>
+              <p>${escapeHtml(error.message)}</p>
               <button class="btn btn-primary" onclick="location.reload()">Retry</button>
             </div>
           </div>
@@ -63,7 +63,7 @@ window.AuthView = (function () {
                 <div class="profile-name">${u.username}</div>
                 ${u.last_login ? `<div class="profile-last-login">Last login: ${formatDate(u.last_login)}</div>` : ''}
               </div>
-              ${u.has_password ? '<div class="profile-locked">🔒</div>' : ''}
+              ${u.has_password ? `<div class="profile-locked">${KairosIcons.get('lock', 14)}</div>` : ''}
             </div>
           `
             )

@@ -275,17 +275,17 @@ const KairosMarketplaceView = (() => {
           <div style="display: flex; align-items: center; gap: var(--sp-2);">
             <div class="mkt-card-icon">${KairosIcons.get(item.icon, 28)}</div>
             <div>
-              <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1);">${item.title}</div>
-              <div style="font-size: 10px; color: var(--k-t3);">by ${item.author} · ${item.version}</div>
+              <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1);">${_escape(item.title)}</div>
+              <div style="font-size: 10px; color: var(--k-t3);">by ${_escape(item.author)} · ${_escape(item.version)}</div>
             </div>
           </div>
-          <span style="font-size: 10px; padding: 2px 8px; background: var(--k-violet-dim); border: 1px solid var(--k-violet-glow); border-radius: var(--r-full); color: var(--k-violet-light);">${item.category}</span>
+          <span style="font-size: 10px; padding: 2px 8px; background: var(--k-violet-dim); border: 1px solid var(--k-violet-glow); border-radius: var(--r-full); color: var(--k-violet-light);">${_escape(item.category)}</span>
         </div>
 
-        <p style="font-size: var(--text-xs); color: var(--k-t2); line-height: 1.5;">${item.description}</p>
+        <p style="font-size: var(--text-xs); color: var(--k-t2); line-height: 1.5;">${_escape(item.description)}</p>
 
         <div style="display: flex; gap: 4px; flex-wrap: wrap;">
-          ${item.tags.map((tag) => `<span style="padding: 1px 6px; background: var(--k-s2); border-radius: var(--r-full); font-size: 10px; color: var(--k-t3);">#${tag}</span>`).join('')}
+          ${item.tags.map((tag) => `<span style="padding: 1px 6px; background: var(--k-s2); border-radius: var(--r-full); font-size: 10px; color: var(--k-t3);">#${_escape(tag)}</span>`).join('')}
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto;">

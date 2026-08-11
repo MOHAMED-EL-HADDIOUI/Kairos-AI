@@ -2,7 +2,7 @@
 // Renders the full AI Agents ecosystem: 15 built-in agents, capability cards, detail panel, agent chat.
 // XSS Protection: Chat messages escaped via escapeHtml(), agent metadata needs escaping
 // Last reviewed: 2026-07-26
-/* global Store, NIMClient, Logger */
+/* global Store, NIMClient, Logger, KairosIcons */
 
 const AgentsView = (() => {
   let _activeAgentId = null;
@@ -61,7 +61,7 @@ const AgentsView = (() => {
       .map(
         (agent) => `
       <div class="agent-list-item ${agent.id === _activeAgentId ? 'active' : ''}" data-agent-id="${agent.id}">
-        <div class="agent-list-avatar">${agent.avatar}</div>
+        <div class="agent-list-avatar">${KairosIcons.get(agent.avatar, 18)}</div>
         <div class="agent-list-info">
           <div class="agent-list-name">${escapeHtml(agent.name)}</div>
           <div class="agent-list-cat">${escapeHtml(agent.category)}</div>
@@ -77,7 +77,7 @@ const AgentsView = (() => {
     const agent = agents.find((a) => a.id === _activeAgentId);
     if (!agent) {
       return `<div class="agents-empty-state">
-        <div class="empty-icon">🤖</div>
+        <div class="empty-icon">${KairosIcons.get('robot', 48)}</div>
         <h3>Select an Agent</h3>
         <p>Choose an AI agent from the sidebar to get started</p>
       </div>`;
@@ -90,7 +90,7 @@ const AgentsView = (() => {
         <!-- Header -->
         <div class="agent-detail-header">
           <div class="agent-detail-hero">
-            <div class="agent-detail-avatar">${agent.avatar}</div>
+            <div class="agent-detail-avatar">${KairosIcons.get(agent.avatar, 22)}</div>
             <div class="agent-detail-meta">
               <div class="agent-detail-name-row">
                 <h2 class="agent-detail-name">${escapeHtml(agent.name)}</h2>
@@ -98,10 +98,10 @@ const AgentsView = (() => {
               </div>
               <p class="agent-detail-desc">${escapeHtml(agent.description)}</p>
               <div class="agent-detail-model-row">
-                <span class="agent-model-chip"><span class="agent-model-dot"></span>${agent.defaultModel.split('/').pop()}</span>
-                <span class="agent-temp-chip">🌡 ${agent.temperature}</span>
-                ${agent.memory ? '<span class="agent-feat-chip">🧠 Memory</span>' : ''}
-                ${(agent.tools || []).length ? `<span class="agent-feat-chip">🔧 ${agent.tools.length} Tool${agent.tools.length > 1 ? 's' : ''}</span>` : ''}
+                <span class="agent-model-chip"><span class="agent-model-dot"></span>${escapeHtml(agent.defaultModel.split('/').pop())}</span>
+                <span class="agent-temp-chip">${KairosIcons.get('thermometer', 12)} ${agent.temperature}</span>
+                ${agent.memory ? `<span class="agent-feat-chip">${KairosIcons.get('brain', 12)} Memory</span>` : ''}
+                ${(agent.tools || []).length ? `<span class="agent-feat-chip">${KairosIcons.get('wrench', 12)} ${agent.tools.length} Tool${agent.tools.length > 1 ? 's' : ''}</span>` : ''}
               </div>
             </div>
           </div>
@@ -110,20 +110,20 @@ const AgentsView = (() => {
           <div class="agent-capabilities">
             <div class="agent-cap-label">Capabilities</div>
             <div class="agent-cap-chips">
-              ${(agent.capabilities || []).map((c) => `<span class="agent-cap-chip">${c}</span>`).join('')}
+              ${(agent.capabilities || []).map((c) => `<span class="agent-cap-chip">${escapeHtml(c)}</span>`).join('')}
             </div>
           </div>
 
           <!-- Action Row -->
           <div class="agent-action-row">
             <button class="btn-agent-action primary" id="btn-agent-new-chat" data-agent-id="${agent.id}">
-              ＋ New Conversation
+              ${KairosIcons.get('plus', 13)} New Conversation
             </button>
             <button class="btn-agent-action" id="btn-agent-clear" data-agent-id="${agent.id}">
-              🗑 Clear History
+              ${KairosIcons.get('trash', 13)} Clear History
             </button>
             <button class="btn-agent-action ${agent.pinned ? 'active' : ''}" id="btn-agent-pin" data-agent-id="${agent.id}">
-              ${agent.pinned ? '📌 Pinned' : '📌 Pin'}
+              ${KairosIcons.get('pin', 13)} ${agent.pinned ? 'Pinned' : 'Pin'}
             </button>
           </div>
         </div>
@@ -134,7 +134,7 @@ const AgentsView = (() => {
             history.length === 0
               ? `
             <div class="agent-chat-welcome">
-              <div class="agent-chat-welcome-avatar">${agent.avatar}</div>
+              <div class="agent-chat-welcome-avatar">${KairosIcons.get(agent.avatar, 32)}</div>
               <div class="agent-chat-welcome-text">
                 <strong>${escapeHtml(agent.name)}</strong> is ready to help.
                 <br>Start a conversation below.

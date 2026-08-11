@@ -129,10 +129,10 @@ const TasksView = (() => {
         <div class="list-item-content">
           <div class="list-item-title" style="text-decoration: ${task.done ? 'line-through' : 'none'}; color: ${task.done ? 'var(--k-t3)' : 'var(--k-t1)'};">${escapeHtml(task.title)}</div>
           <div class="list-item-description">
-            ${task.due ? `<span style="color: ${isOverdue(task.due) && !task.done ? 'var(--k-error)' : 'var(--k-t3)'};">${task.due}</span>` : ''}
+            ${task.due ? `<span style="color: ${isOverdue(task.due) && !task.done ? 'var(--k-error)' : 'var(--k-t3)'};">${escapeHtml(task.due)}</span>` : ''}
           </div>
         </div>
-        <span class="badge ${PRIORITY_BADGES[task.priority] || 'badge-neutral'}">${task.priority}</span>
+        <span class="badge ${PRIORITY_BADGES[task.priority] || 'badge-neutral'}">${escapeHtml(task.priority)}</span>
         <button class="btn btn-ghost btn-sm" data-delete-task="${task.id}" title="Delete task" style="opacity: 0.5; padding: 4px;">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>
         </button>

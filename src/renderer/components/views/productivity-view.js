@@ -2,7 +2,7 @@
 // Comprehensive productivity hub: Calendar & Planner, Kanban Board, Focus Mode / Pomodoro Timer, and Whiteboard & Mind Map.
 // XSS Protection: Static productivity tools, timer controls only
 // Last reviewed: 2026-07-26
-/* global Store, setInterval, clearInterval */
+/* global Store, setInterval, clearInterval, KairosIcons, escapeHtml */
 
 const ProductivityView = (() => {
   let _activeSubtab = 'pomodoro';
@@ -11,10 +11,10 @@ const ProductivityView = (() => {
   let _isTimerRunning = false;
 
   const SUBTABS = [
-    { id: 'pomodoro', name: 'Focus & Pomodoro', icon: '⏱️' },
-    { id: 'kanban', name: 'Kanban Board', icon: '📋' },
-    { id: 'calendar', name: 'Calendar & Planner', icon: '📅' },
-    { id: 'whiteboard', name: 'Whiteboard & MindMap', icon: '🧠' },
+    { id: 'pomodoro', name: 'Focus & Pomodoro', icon: 'clock' },
+    { id: 'kanban', name: 'Kanban Board', icon: 'clipboard' },
+    { id: 'calendar', name: 'Calendar & Planner', icon: 'calendar' },
+    { id: 'whiteboard', name: 'Whiteboard & MindMap', icon: 'brain' },
   ];
 
   function render(container) {
@@ -26,7 +26,7 @@ const ProductivityView = (() => {
             ${SUBTABS.map(
               (st) => `
               <button class="prod-subtab-btn ${st.id === _activeSubtab ? 'active' : ''}" data-subtab="${st.id}" style="display: flex; align-items: center; gap: 6px; padding: 6px var(--sp-3); background: ${st.id === _activeSubtab ? 'var(--k-s3)' : 'transparent'}; border: 1px solid ${st.id === _activeSubtab ? 'var(--k-violet)' : 'transparent'}; border-radius: var(--r-sm); color: var(--k-t1); font-weight: var(--fw-medium); cursor: pointer;">
-                <span>${st.icon}</span> ${st.name}
+                ${KairosIcons.get(st.icon, 14)} ${st.name}
               </button>
             `
             ).join('')}
@@ -80,10 +80,10 @@ const ProductivityView = (() => {
         <!-- Timer Controls -->
         <div style="display: flex; gap: var(--sp-3);">
           <button id="btn-pomo-toggle" style="padding: 12px var(--sp-6); background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-md); font-weight: var(--fw-semi); cursor: pointer; font-size: var(--text-base);">
-            ${_isTimerRunning ? '⏸ Pause' : '▶ Start Focus'}
+            ${_isTimerRunning ? 'Pause' : 'Start Focus'}
           </button>
           <button id="btn-pomo-reset" style="padding: 12px var(--sp-4); background: var(--k-s2); color: var(--k-t1); border: 1px solid var(--k-border); border-radius: var(--r-md); font-weight: var(--fw-medium); cursor: pointer;">
-            🔄 Reset
+            ${KairosIcons.get('refresh', 13)} Reset
           </button>
         </div>
 
@@ -142,10 +142,10 @@ const ProductivityView = (() => {
   function renderKanbanCard(task) {
     return `
       <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-sm); padding: var(--sp-2); font-size: var(--text-xs);">
-        <div style="font-weight: var(--fw-semi); color: var(--k-t1);">${task.title}</div>
+        <div style="font-weight: var(--fw-semi); color: var(--k-t1);">${escapeHtml(task.title)}</div>
         <div style="display: flex; justify-content: space-between; margin-top: 6px; color: var(--k-t3); font-size: 10px;">
-          <span>${task.project || 'General'}</span>
-          <span>${task.due || 'No date'}</span>
+          <span>${escapeHtml(task.project || 'General')}</span>
+          <span>${escapeHtml(task.due || 'No date')}</span>
         </div>
       </div>
     `;
@@ -154,33 +154,48 @@ const ProductivityView = (() => {
   // ── 3. CALENDAR & PLANNER ──────────────────────────────────────────────────
   function renderCalendar() {
     const interviews = Store.get('careerInterviews') || [];
+
+    // Real current week, Monday-based — never hardcoded dates
+    const now = new Date();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+    const monthLabel = monday.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+    const cells = dayNames
+      .map((day, idx) => {
+        const date = new Date(monday);
+        date.setDate(monday.getDate() + idx);
+        const isToday = date.toDateString() === now.toDateString();
+        const dayEvents = interviews.filter(
+          (i) => i.date && new Date(i.date).toDateString() === date.toDateString()
+        );
+        return `
+          <div style="background: var(--k-s2); border-radius: var(--r-sm); padding: 8px; display: flex; flex-direction: column; gap: 8px; ${isToday ? 'outline: 1px solid var(--k-violet);' : ''}">
+            <div style="font-size: var(--text-xs); font-weight: var(--fw-bold); color: var(--k-t2); text-align: center;">${day}</div>
+            <div style="font-size: 10px; color: ${isToday ? 'var(--k-violet-light)' : 'var(--k-t3)'}; text-align: center; font-weight: ${isToday ? 'var(--fw-bold)' : 'normal'};">${date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</div>
+            ${dayEvents
+              .map(
+                (ev) => `
+              <div style="background: var(--k-violet-dim); border: 1px solid var(--k-violet); padding: 4px; border-radius: var(--r-sm); font-size: 10px; color: var(--k-violet-light);">
+                ${KairosIcons.get('pin', 10)} ${escapeHtml(ev.company || 'Interview')} (${escapeHtml(ev.time || 'TBD')})
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `;
+      })
+      .join('');
+
     return `
       <div style="display: flex; flex-direction: column; height: 100%; gap: var(--sp-3);">
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Weekly Schedule & Events</h3>
-          <span style="font-size: var(--text-xs); color: var(--k-t3);">July 2026</span>
+          <span style="font-size: var(--text-xs); color: var(--k-t3);">${monthLabel} · Week of ${monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
         </div>
         <div style="flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; overflow-y: auto;">
-          ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-            .map(
-              (day, idx) => `
-            <div style="background: var(--k-s2); border-radius: var(--r-sm); padding: 8px; display: flex; flex-direction: column; gap: 8px;">
-              <div style="font-size: var(--text-xs); font-weight: var(--fw-bold); color: var(--k-t2); text-align: center;">${day}</div>
-              <div style="font-size: 10px; color: var(--k-t3); text-align: center;">Jul ${20 + idx}</div>
-              ${interviews
-                .filter((i) => i.date && new Date(i.date).getDay() === idx + 1)
-                .map(
-                  (ev) => `
-                <div style="background: var(--k-violet-dim); border: 1px solid var(--k-violet); padding: 4px; border-radius: var(--r-sm); font-size: 10px; color: var(--k-violet-light);">
-                  📌 ${ev.company} (${ev.time || 'TBD'})
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          `
-            )
-            .join('')}
+          ${cells}
         </div>
       </div>
     `;
@@ -197,13 +212,13 @@ const ProductivityView = (() => {
         <div style="flex: 1; background: radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1px); background-size: 20px 20px; border-radius: var(--r-md); border: 1px solid var(--k-border); position: relative; display: flex; align-items: center; justify-content: center;">
           <!-- Node Canvas Simulation -->
           <div style="position: absolute; top: 30%; left: 40%; background: var(--k-s3); border: 2px solid var(--k-violet); padding: 12px var(--sp-4); border-radius: var(--r-md); color: var(--k-t1); font-weight: var(--fw-bold); font-size: var(--text-sm); box-shadow: 0 0 16px var(--k-violet-glow);">
-            🚀 Career Goal: Staff AI Engineer
+            ${KairosIcons.get('rocket', 13)} Career Goal: Staff AI Engineer
           </div>
           <div style="position: absolute; top: 55%; left: 25%; background: var(--k-s2); border: 1px solid var(--k-gold); padding: 10px var(--sp-3); border-radius: var(--r-sm); color: var(--k-t1); font-size: var(--text-xs);">
-            📄 Resume Tailoring & ATS (96%)
+            ${KairosIcons.get('document', 12)} Resume Tailoring & ATS (96%)
           </div>
           <div style="position: absolute; top: 55%; left: 58%; background: var(--k-s2); border: 1px solid var(--k-blue); padding: 10px var(--sp-3); border-radius: var(--r-sm); color: var(--k-t1); font-size: var(--text-xs);">
-            🎤 System Design Interview Prep
+            ${KairosIcons.get('microphone', 12)} System Design Interview Prep
           </div>
         </div>
       </div>

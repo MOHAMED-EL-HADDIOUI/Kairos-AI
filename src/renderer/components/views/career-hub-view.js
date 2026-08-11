@@ -2,10 +2,14 @@
 // Full Career CRM: Contacts, Interviews, Salary Tracker, Offer Comparison, Career Timeline
 // XSS Protection: Contact names and interview data need escaping
 // Last reviewed: 2026-07-26
-/* global Store, KairosIcons */
+/* global Store, KairosIcons, NIMClientWrapper */
 
 const CareerHubView = (() => {
   let _activeTab = 'contacts';
+
+  // Mock interview simulator state — question and feedback come from live AI
+  // calls, never from hardcoded text.
+  const _sim = { question: '', status: '' };
 
   const TABS = [
     { id: 'contacts', label: 'Contacts', icon: 'user' },
@@ -81,12 +85,28 @@ const CareerHubView = (() => {
   }
 
   function renderInterviewSim() {
+    const escapeHtml = (str) =>
+      String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+
+    const questionBox = _sim.question
+      ? `<div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-sm); line-height: 1.5; color: var(--k-t1);">${escapeHtml(_sim.question)}</div>`
+      : `<div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-sm); color: var(--k-t3);">No active session. Start a mock session to receive a real AI-generated question.</div>`;
+
+    const feedbackBox = _sim.status
+      ? `<div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-xs); color: var(--k-t2); overflow-y: auto; white-space: pre-wrap;">${escapeHtml(_sim.status)}</div>`
+      : `<div style="flex: 1; background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-xs); color: var(--k-t3);">AI feedback appears here after you answer and submit.</div>`;
+
     return `
       <div style="display: flex; flex-direction: column; gap: var(--sp-4); height: 100%;">
         <div style="background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); display: flex; justify-content: space-between; align-items: center;">
           <div>
             <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">AI Technical & Behavioral Mock Interviewer</h3>
-            <p style="font-size: var(--text-xs); color: var(--k-t3);">Simulate realistic FAANG/Startup interviews with instant STAR framework scoring</p>
+            <p style="font-size: var(--text-xs); color: var(--k-t3);">Live STAR-framework scoring from your configured AI provider</p>
           </div>
           <button class="btn-hub-action" id="btn-sim-start">▶ Start Mock Session</button>
         </div>
@@ -94,25 +114,14 @@ const CareerHubView = (() => {
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); flex: 1;">
           <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-3);">
             <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-violet-light);">Active Interview Question</div>
-            <div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-sm); line-height: 1.5; color: var(--k-t1);">
-              "Tell me about a time you had to redesign a critical system architecture under severe time constraints. What tradeoffs did you consider?"
-            </div>
-            <textarea placeholder="Type your STAR framework response here (Situation, Task, Action, Result)…" style="flex: 1; padding: var(--sp-3); background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); resize: none;"></textarea>
-            <button style="padding: 10px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); font-weight: var(--fw-semi); cursor: pointer;">Evaluate My Response</button>
+            ${questionBox}
+            <textarea id="sim-answer" placeholder="Type your STAR framework response here (Situation, Task, Action, Result)…" style="flex: 1; min-height: 90px; padding: var(--sp-3); background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); resize: none;"></textarea>
+            <button id="btn-sim-evaluate" style="padding: 10px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); font-weight: var(--fw-semi); cursor: pointer;">Evaluate My Response</button>
           </div>
 
           <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2);">
             <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-gold);">AI Feedback & STAR Score</div>
-            <div style="flex: 1; background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-xs); color: var(--k-t2); overflow-y: auto;">
-              <p><strong>STAR Metrics:</strong></p>
-              <ul>
-                <li>Situation Clarity: 95%</li>
-                <li>Action Specificity: 90%</li>
-                <li>Quantified Result: 88%</li>
-              </ul>
-              <br/>
-              <p>Your previous answer demonstrated strong leadership and technical mastery of Electron IPC optimization. Suggest highlighting memory footprint numbers.</p>
-            </div>
+            ${feedbackBox}
           </div>
         </div>
       </div>
@@ -322,10 +331,10 @@ const CareerHubView = (() => {
               return `
               <div class="offer-card">
                 <div class="offer-card-header">
-                  <div class="offer-company-logo">${job.company[0]}</div>
+                  <div class="offer-company-logo">${escapeHtml(job.company[0])}</div>
                   <div>
-                    <div class="offer-company">${job.company}</div>
-                    <div class="offer-role">${job.role}</div>
+                    <div class="offer-company">${escapeHtml(job.company)}</div>
+                    <div class="offer-role">${escapeHtml(job.role)}</div>
                   </div>
                   <div class="offer-match-score ${job.matchScore >= 90 ? 'score-high' : 'score-med'}">${job.matchScore}%</div>
                 </div>
@@ -333,7 +342,7 @@ const CareerHubView = (() => {
                 <div class="offer-comp-row">
                   <div class="offer-comp-item">
                     <div class="offer-comp-label">Salary Range</div>
-                    <div class="offer-comp-val">${job.salary || '—'}</div>
+                    <div class="offer-comp-val">${escapeHtml(job.salary || '—')}</div>
                   </div>
                   ${
                     bm
@@ -348,10 +357,10 @@ const CareerHubView = (() => {
                 </div>
 
                 <div class="offer-tags">
-                  ${(job.tags || []).map((t) => `<span class="offer-tag">${t}</span>`).join('')}
+                  ${(job.tags || []).map((t) => `<span class="offer-tag">${escapeHtml(t)}</span>`).join('')}
                 </div>
 
-                <div class="offer-notes">${job.notes || 'No notes yet.'}</div>
+                <div class="offer-notes">${escapeHtml(job.notes || 'No notes yet.')}</div>
 
                 <div class="offer-actions">
                   <button class="btn-offer-accept">${KairosIcons.get('trophy', 13)} Accept</button>
@@ -405,9 +414,9 @@ const CareerHubView = (() => {
             <div class="timeline-dot timeline-dot-${ev.color}">${KairosIcons.get(ev.icon, 14)}</div>
             <div class="timeline-connector ${i === events.length - 1 ? 'hidden' : ''}"></div>
             <div class="timeline-card">
-              <div class="timeline-date">${ev.date}</div>
-              <div class="timeline-title">${ev.title}</div>
-              <div class="timeline-sub">${ev.subtitle}</div>
+              <div class="timeline-date">${escapeHtml(ev.date)}</div>
+              <div class="timeline-title">${escapeHtml(ev.title)}</div>
+              <div class="timeline-sub">${escapeHtml(ev.subtitle)}</div>
             </div>
           </div>
         `
@@ -505,6 +514,68 @@ const CareerHubView = (() => {
     return s.charAt(0).toUpperCase() + s.slice(1);
   }
 
+  // ── AI INTERVIEW SIMULATOR ────────────────────────────────────────────────
+  // Both the question and the feedback are produced by the configured AI
+  // provider. Without an API key the sim says so instead of fabricating.
+  async function simCall(prompt) {
+    const settings = Store.get('settings');
+    if (!settings || !settings.apiKey) {
+      return { error: 'No API key configured. Add one in Settings to run live AI sessions.' };
+    }
+    try {
+      const res = await NIMClientWrapper.generate('Career Hub', 'Mock Interview', prompt, settings);
+      return { content: res.latex || res.content || '' };
+    } catch (e) {
+      return { error: String(e?.message || 'AI request failed') };
+    }
+  }
+
+  function startSim(container) {
+    const btn = container.querySelector('#btn-sim-start');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Generating question...';
+    }
+    _sim.status = '';
+    render(container);
+
+    simCall(
+      'Act as a technical interviewer. Ask ONE concise, realistic interview question (behavioral or technical) that a candidate should answer using the STAR format. Output only the question.'
+    ).then((res) => {
+      _sim.question = res.error ? '' : res.content.trim();
+      _sim.status = res.error || '';
+      render(container);
+    });
+  }
+
+  function evaluateSim(container) {
+    const answer = (container.querySelector('#sim-answer')?.value || '').trim();
+    if (!_sim.question) {
+      _sim.status = 'Start a mock session first to get a question to answer.';
+      render(container);
+      return;
+    }
+    if (!answer) {
+      _sim.status = 'Write your answer in the text area before evaluating.';
+      render(container);
+      return;
+    }
+
+    const btn = container.querySelector('#btn-sim-evaluate');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Evaluating...';
+    }
+    _sim.status = '';
+
+    simCall(
+      `Interview question: ${_sim.question}\n\nCandidate answer:\n${answer}\n\nScore the answer using the STAR framework. Output ONLY: a line "Situation Clarity: X%" then "Action Specificity: X%" then "Quantified Result: X%" then 2-4 sentences of specific, actionable feedback based strictly on the answer given.`
+    ).then((res) => {
+      _sim.status = res.error || res.content.trim();
+      render(container);
+    });
+  }
+
   function bindEvents(container) {
     // Tab switching
     container.querySelectorAll('.career-hub-tab').forEach((tab) => {
@@ -558,6 +629,12 @@ const CareerHubView = (() => {
         render(container);
       });
     });
+
+    // Interview simulator
+    container.querySelector('#btn-sim-start')?.addEventListener('click', () => startSim(container));
+    container.querySelector('#btn-sim-evaluate')?.addEventListener('click', () =>
+      evaluateSim(container)
+    );
   }
 
   function saveModalData(container) {

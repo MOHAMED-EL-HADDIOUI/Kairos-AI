@@ -59,9 +59,9 @@ window.KairosDocumentsView = {
                           <strong style="color: var(--k-t1);">${this._escape(doc.title)}</strong>
                         </div>
                       </td>
-                      <td><span class="badge badge-violet">${doc.type}</span></td>
-                      <td>${doc.size}</td>
-                      <td>${doc.updatedAt}</td>
+                      <td><span class="badge badge-violet">${this._escape(doc.type)}</span></td>
+                      <td>${this._escape(doc.size)}</td>
+                      <td>${this._escape(doc.updatedAt)}</td>
                       <td>${(doc.tags || []).map((t) => `<span class="badge badge-neutral">${this._escape(t)}</span>`).join(' ')}</td>
                       <td>
                         <button class="btn btn-ghost btn-sm btn-open-doc">Open</button>

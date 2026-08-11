@@ -6,6 +6,14 @@
 (function () {
   'use strict';
 
+  const escapeHtml = (str) =>
+    String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   window.CostConfirmation = {
     /**
      * Show cost confirmation dialog
@@ -220,7 +228,7 @@
         documentParse: 'Document Analysis',
         agentChat: 'Agent Conversation',
       };
-      return names[op] || op;
+      return names[op] || escapeHtml(op);
     },
 
     /**
@@ -237,7 +245,7 @@
             ${type === 'error' ? '🚫' : type === 'warning' ? '⚠️' : 'ℹ️'}
           </span>
           <div class="toast-message">
-            <strong>${message}</strong>
+            <strong>${escapeHtml(message)}</strong>
           </div>
           <button class="toast-close" onclick="this.closest('.cost-alert-toast').remove()">×</button>
         </div>

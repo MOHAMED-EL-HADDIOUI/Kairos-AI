@@ -1,7 +1,7 @@
 // Kairos AI — Portfolio Builder View v3.0
 // XSS Protection: All user content escaped via _escape() function
 // Last reviewed: 2026-07-26
-/* global Store, NIMClientWrapper */
+/* global Store, NIMClientWrapper, KairosIcons */
 
 const PortfolioView = (() => {
   let _activeProject = null;
@@ -28,10 +28,10 @@ const PortfolioView = (() => {
               <div class="portfolio-project-item ${_activeProject === p.id ? 'active' : ''}" data-proj-id="${p.id}">
                 <div class="portfolio-proj-icon">${getCategoryIcon(p.category)}</div>
                 <div class="portfolio-proj-info">
-                  <div class="portfolio-proj-name">${p.title}</div>
-                  <div class="portfolio-proj-cat">${p.category}</div>
+                  <div class="portfolio-proj-name">${escapeHtml(p.title)}</div>
+                  <div class="portfolio-proj-cat">${escapeHtml(p.category)}</div>
                 </div>
-                <div class="portfolio-proj-progress">${p.progress || 0}%</div>
+                <div class="portfolio-proj-progress">${escapeHtml(p.progress || 0)}%</div>
               </div>
             `
               )
@@ -52,7 +52,7 @@ const PortfolioView = (() => {
     return `
       <div class="portfolio-home">
         <div class="portfolio-home-hero">
-          <div class="portfolio-home-icon">🎨</div>
+          <div class="portfolio-home-icon">${KairosIcons.get('palette', 32)}</div>
           <h2 class="portfolio-home-title">Portfolio Builder</h2>
           <p class="portfolio-home-sub">Transform your projects into compelling case studies that showcase real impact and technical depth.</p>
           <button class="btn-portfolio-cta" id="btn-portfolio-start">
@@ -83,18 +83,18 @@ const PortfolioView = (() => {
             <div class="portfolio-card" data-proj-id="${p.id}">
               <div class="portfolio-card-header">
                 <span class="portfolio-card-icon">${getCategoryIcon(p.category)}</span>
-                <span class="portfolio-card-status portfolio-status-${p.status.replace(' ', '-').toLowerCase()}">${p.status}</span>
+                <span class="portfolio-card-status portfolio-status-${escapeHtml(p.status.replace(' ', '-').toLowerCase())}">${escapeHtml(p.status)}</span>
               </div>
-              <h4 class="portfolio-card-title">${p.title}</h4>
-              <div class="portfolio-card-cat">${p.category}</div>
+              <h4 class="portfolio-card-title">${escapeHtml(p.title)}</h4>
+              <div class="portfolio-card-cat">${escapeHtml(p.category)}</div>
               <div class="portfolio-card-progress">
                 <div class="portfolio-progress-track">
-                  <div class="portfolio-progress-fill" style="width:${p.progress || 0}%"></div>
+                  <div class="portfolio-progress-fill" style="width:${escapeHtml(p.progress || 0)}%"></div>
                 </div>
-                <span class="portfolio-progress-pct">${p.progress || 0}%</span>
+                <span class="portfolio-progress-pct">${escapeHtml(p.progress || 0)}%</span>
               </div>
               <div class="portfolio-card-meta">
-                Updated ${p.updatedAt}
+                Updated ${escapeHtml(p.updatedAt)}
                 ${p.members ? ` · ${p.members.length} member${p.members.length > 1 ? 's' : ''}` : ''}
               </div>
             </div>
@@ -114,8 +114,8 @@ const PortfolioView = (() => {
       <div class="portfolio-detail">
         <div class="portfolio-detail-header">
           <button class="btn-portfolio-back" id="btn-portfolio-back">← Back</button>
-          <h2 class="portfolio-detail-title">${proj.title}</h2>
-          <span class="portfolio-card-status portfolio-status-${proj.status.replace(' ', '-').toLowerCase()}">${proj.status}</span>
+          <h2 class="portfolio-detail-title">${escapeHtml(proj.title)}</h2>
+          <span class="portfolio-card-status portfolio-status-${escapeHtml(proj.status.replace(' ', '-').toLowerCase())}">${escapeHtml(proj.status)}</span>
         </div>
 
         <!-- Case Study Generator -->
@@ -151,7 +151,7 @@ const PortfolioView = (() => {
           </div>
 
           <button class="btn-portfolio-generate" id="btn-portfolio-generate">
-            ✨ Generate Case Study
+            ${KairosIcons.get('sparkle', 14)} Generate Case Study
           </button>
         </div>
 
@@ -161,7 +161,7 @@ const PortfolioView = (() => {
             ? `
           <div class="portfolio-output-section">
             <div class="portfolio-output-toolbar">
-              <span class="portfolio-output-label">📄 Generated Case Study</span>
+              <span class="portfolio-output-label">${KairosIcons.get('document', 13)} Generated Case Study</span>
               <button class="btn-cl-tool" id="btn-port-copy">Copy</button>
             </div>
             <pre class="portfolio-output-text">${escapeHtml(_generatedCase)}</pre>
@@ -175,17 +175,22 @@ const PortfolioView = (() => {
 
   function getCategoryIcon(cat) {
     const map = {
-      Career: '💼',
-      Applications: '📝',
-      Portfolio: '🎨',
-      Technical: '💻',
-      Design: '✏️',
+      Career: 'briefcase',
+      Applications: 'edit',
+      Portfolio: 'palette',
+      Technical: 'monitor',
+      Design: 'pen',
     };
-    return map[cat] || '📁';
+    return KairosIcons.get(map[cat] || 'folder', 16);
   }
 
   function escapeHtml(str) {
-    return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   async function generateCaseStudy(container) {
@@ -228,7 +233,7 @@ Structure the case study with these sections:
 Write in first-person, active voice. Be specific about technical decisions and measurable outcomes.`;
 
     const btn = container.querySelector('#btn-portfolio-generate');
-    if (btn) btn.textContent = '⏳ Generating…';
+    if (btn) btn.textContent = 'Generating…';
     _streaming = true;
     _generatedCase = '';
 
@@ -251,7 +256,7 @@ Write in first-person, active voice. Be specific about technical decisions and m
       showToast(`Error: ${err.message}`, 'error');
     } finally {
       _streaming = false;
-      if (btn) btn.textContent = '✨ Generate Case Study';
+      if (btn) btn.innerHTML = `${KairosIcons.get('sparkle', 14)} Generate Case Study`;
       render(container);
     }
   }

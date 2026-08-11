@@ -2,6 +2,7 @@
  * Kairos AI — Usage Dashboard Component
  * Displays rate limiting, cost tracking, and budget information
  */
+/* global escapeHtml */
 
 (function () {
   'use strict';
@@ -344,7 +345,7 @@
         agentChat: 'Agent Conversation',
         general: 'General',
       };
-      return names[op] || op;
+      return names[op] || escapeHtml(op);
     },
 
     /**

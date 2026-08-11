@@ -1,9 +1,18 @@
 // Kairos AI — Reports & Analytics View v3.0
-// XSS Protection: Static analytics data, no user input rendering
+// XSS Protection: All user/API-supplied names escaped via escapeHtml()
 // Last reviewed: 2026-07-26
-/* global Store */
+/* global Store, KairosIcons */
 
 const ReportsView = (() => {
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function render(container) {
     const analytics = Store.get('analytics') || {};
     const jobs = Store.get('jobApplications') || [];
@@ -28,18 +37,18 @@ const ReportsView = (() => {
             <p class="reports-subtitle">Your Kairos AI usage, career progress, and performance data</p>
           </div>
           <div class="reports-header-actions">
-            <button class="btn-report-action" id="btn-export-report">📥 Export Report</button>
+            <button class="btn-report-action" id="btn-export-report">${KairosIcons.get('download', 13)} Export Report</button>
           </div>
         </div>
 
         <!-- KPI Row -->
         <div class="kpi-grid">
-          ${renderKPI('Total Generations', analytics.totalGenerations || 0, '🔁', 'All-time AI runs')}
-          ${renderKPI('Tokens Consumed', formatNum(analytics.tokensConsumed || 0), '🔤', 'All-time input + output')}
-          ${renderKPI('Est. Cost', '$' + (analytics.estimatedCost || 0).toFixed(4), '💸', 'API spend to date')}
-          ${renderKPI('Avg ATS Score', (analytics.atsMatchAvg || 0).toFixed(1) + '%', '🎯', 'Resume match quality')}
-          ${renderKPI('Applications', analytics.applicationsTracked || jobs.length, '📋', 'Jobs tracked')}
-          ${renderKPI('Offers Received', analytics.offersReceived || stageMap['offer'] || 0, '🤝', 'Active offers')}
+          ${renderKPI('Total Generations', analytics.totalGenerations || 0, 'refresh', 'All-time AI runs')}
+          ${renderKPI('Tokens Consumed', formatNum(analytics.tokensConsumed || 0), 'type', 'All-time input + output')}
+          ${renderKPI('Est. Cost', '$' + (analytics.estimatedCost || 0).toFixed(4), 'money', 'API spend to date')}
+          ${renderKPI('Avg ATS Score', (analytics.atsMatchAvg || 0).toFixed(1) + '%', 'target', 'Resume match quality')}
+          ${renderKPI('Applications', analytics.applicationsTracked || jobs.length, 'clipboard', 'Jobs tracked')}
+          ${renderKPI('Offers Received', analytics.offersReceived || stageMap['offer'] || 0, 'handshake', 'Active offers')}
         </div>
 
         <!-- Charts Row -->
@@ -83,7 +92,7 @@ const ReportsView = (() => {
                   <div class="donut-legend-item">
                     <div class="donut-legend-dot" style="background:${getChartColor(i)}"></div>
                     <div class="donut-legend-text">
-                      <span class="donut-legend-name">${m.model}</span>
+                      <span class="donut-legend-name">${escapeHtml(m.model)}</span>
                       <span class="donut-legend-pct">${m.pct}%</span>
                     </div>
                   </div>
@@ -153,13 +162,13 @@ const ReportsView = (() => {
                 .map(
                   (m) => `
                 <tr>
-                  <td class="perf-model-name">${m.name}</td>
-                  <td class="perf-provider">${m.provider}</td>
-                  <td><span class="perf-latency">${m.latency}</span></td>
-                  <td>${m.contextWindow}</td>
-                  <td>${m.pricing}</td>
-                  <td>${m.recommendedFor}</td>
-                  <td><span class="perf-status perf-${m.status?.toLowerCase()}">${m.status}</span></td>
+                  <td class="perf-model-name">${escapeHtml(m.name)}</td>
+                  <td class="perf-provider">${escapeHtml(m.provider)}</td>
+                  <td><span class="perf-latency">${escapeHtml(m.latency)}</span></td>
+                  <td>${escapeHtml(m.contextWindow)}</td>
+                  <td>${escapeHtml(m.pricing)}</td>
+                  <td>${escapeHtml(m.recommendedFor)}</td>
+                  <td><span class="perf-status perf-${escapeHtml(m.status?.toLowerCase())}">${escapeHtml(m.status)}</span></td>
                 </tr>
               `
                 )
@@ -180,9 +189,9 @@ const ReportsView = (() => {
               .map(
                 (a) => `
               <div class="agent-activity-card">
-                <div class="agent-activity-avatar">${a.avatar}</div>
-                <div class="agent-activity-name">${a.name}</div>
-                <div class="agent-activity-cat">${a.category}</div>
+                <div class="agent-activity-avatar">${KairosIcons.get(a.avatar, 14)}</div>
+                <div class="agent-activity-name">${escapeHtml(a.name)}</div>
+                <div class="agent-activity-cat">${escapeHtml(a.category)}</div>
                 <div class="agent-activity-msgs">${(a.history || []).length} msgs</div>
               </div>
             `
@@ -199,7 +208,7 @@ const ReportsView = (() => {
   function renderKPI(label, value, icon, sub) {
     return `
       <div class="kpi-card">
-        <div class="kpi-icon">${icon}</div>
+        <div class="kpi-icon">${KairosIcons.get(icon, 18)}</div>
         <div class="kpi-value">${value}</div>
         <div class="kpi-label">${label}</div>
         <div class="kpi-sub">${sub}</div>

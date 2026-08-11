@@ -2,6 +2,7 @@
  * Kairos AI — Auto-Save Manager for Renderer
  * Handles auto-saving application state and crash recovery
  */
+/* global escapeHtml */
 
 (function () {
   'use strict';
@@ -76,8 +77,8 @@
               </p>
               <div class="recovery-info">
                 <strong>Recovery Point:</strong>
-                <p class="recovery-time">${this.formatRecoveryTime(crashData.timestamp)}</p>
-                ${crashData.recoveryData.message ? `<p class="recovery-note">${crashData.recoveryData.message}</p>` : ''}
+                <p class="recovery-time">${escapeHtml(this.formatRecoveryTime(crashData.timestamp))}</p>
+                ${crashData.recoveryData.message ? `<p class="recovery-note">${escapeHtml(crashData.recoveryData.message)}</p>` : ''}
               </div>
             </div>
             <div class="modal-actions">
