@@ -19,6 +19,21 @@ import path from 'path';
 const MAIN_JS = path.join(process.cwd(), 'src', 'main', 'main.js');
 const source = fs.readFileSync(MAIN_JS, 'utf8');
 
+/**
+ * Slice out the source text of one `ipcMain.handle('<channel>', ...)` call.
+ *
+ * Unlike handlerBody(), this tolerates destructured handler parameters
+ * (`(event, { a, b }) => {`), whose braces would fool naive brace matching.
+ * The handler ends where the next `ipcMain.handle(` call begins.
+ */
+function handlerRegion(channel) {
+  const start = source.indexOf(`ipcMain.handle('${channel}'`);
+  if (start === -1) return null;
+  const next = source.indexOf('ipcMain.handle(', start + 10);
+  const end = next === -1 ? source.length : next;
+  return source.slice(start, end);
+}
+
 /** Slice out one `ipcMain.handle('<channel>', ...)` call by brace matching. */
 function handlerBody(channel) {
   const start = source.indexOf(`ipcMain.handle('${channel}'`);
@@ -78,7 +93,6 @@ function extractClassifySql() {
     source.slice(isFnStart, isFnEnd) +
     source.slice(fnStart, fnEnd) +
     '; return classifySql;';
-  // eslint-disable-next-line no-new-func
   return new Function(text)();
 }
 
@@ -183,5 +197,26 @@ describe('filesystem / LaTeX / dialog IPC — session validation', () => {
     expect(guardAt, `${channel} must call sessionUserId(event)`).toBeGreaterThan(-1);
     expect(fsAccessAt, `${channel} must reach a fs/dialog call`).toBeGreaterThan(-1);
     expect(guardAt).toBeLessThan(fsAccessAt);
+  });
+});
+
+describe('auth:updatePassword — old-password bypass (audit §2)', () => {
+  it('rejects an empty/null old password unconditionally', () => {
+    const body = handlerRegion('auth:updatePassword');
+    expect(body, 'auth:updatePassword handler not found').toBeTruthy();
+
+    // The guard must fail closed: an empty oldPassword must not skip the check.
+    expect(body).toContain('if (!user)');
+    expect(body).not.toMatch(/!user\s*&&\s*oldPassword/);
+    expect(body).toContain('Current password is incorrect');
+  });
+
+  it('verifies the old password against the session user, not renderer input', () => {
+    const body = handlerRegion('auth:updatePassword');
+    // Username comes from the session object; the renderer only supplies the
+    // password pair.
+    expect(body).toContain('authService.getSession(event.sender.id)');
+    expect(body).toContain('authService.validateUser(session.username, oldPassword)');
+    expect(body).not.toContain('validateUser(event.');
   });
 });

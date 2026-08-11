@@ -742,9 +742,10 @@ ipcMain.handle('auth:updatePassword', async (event, { oldPassword, newPassword }
       return { success: false, error: 'Not authenticated' };
     }
 
-    // Verify old password if user has one
+    // Verify the old password unconditionally: an empty/null oldPassword must
+    // never bypass the check (audit §2 — old-password bypass on password change).
     const user = await authService.validateUser(session.username, oldPassword);
-    if (!user && oldPassword) {
+    if (!user) {
       return { success: false, error: 'Current password is incorrect' };
     }
 

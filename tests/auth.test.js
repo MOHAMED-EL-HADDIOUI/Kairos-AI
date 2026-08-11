@@ -183,6 +183,13 @@ describe('AuthService', () => {
       expect(await authService.validateUser('testuser', null)).toBeNull();
     });
 
+    it('should reject an empty-string password for a password-protected user', async () => {
+      await authService.createUser('testuser', 'Password123!');
+
+      expect(await authService.validateUser('testuser', '')).toBeNull();
+      expect(await authService.validateUser('testuser', '   ')).toBeNull();
+    });
+
     it('should reject user with incorrect password', async () => {
       await authService.createUser('testuser', 'Password123!');
       const user = await authService.validateUser('testuser', 'Wrongpassword1!');
@@ -402,6 +409,80 @@ describe('AuthService', () => {
 
       expect(updateResult.success).toBe(false);
       expect(updateResult.error).toContain('at least 8 characters');
+    });
+  });
+
+  describe('Profile Update', () => {
+    it('should update display name and email', async () => {
+      const result = await authService.createUser('profile_user');
+
+      const updateResult = await authService.updateProfile(result.userId, {
+        fullName: 'Jane Doe',
+        email: 'jane@example.com',
+      });
+
+      expect(updateResult.success).toBe(true);
+      expect(updateResult.user.full_name).toBe('Jane Doe');
+      expect(updateResult.user.email).toBe('jane@example.com');
+      expect(updateResult.user.username).toBe('profile_user');
+    });
+
+    it('should rename a user to a unique username', async () => {
+      const result = await authService.createUser('rename_user');
+
+      const updateResult = await authService.updateProfile(result.userId, {
+        username: 'renamed_user',
+      });
+
+      expect(updateResult.success).toBe(true);
+      expect(updateResult.user.username).toBe('renamed_user');
+      expect(await authService.validateUser('renamed_user')).toBeTruthy();
+    });
+
+    it('should reject a username that already belongs to another user', async () => {
+      await authService.createUser('taken_user');
+      const result = await authService.createUser('other_user');
+
+      const updateResult = await authService.updateProfile(result.userId, {
+        username: 'taken_user',
+      });
+
+      expect(updateResult.success).toBe(false);
+      expect(updateResult.error).toContain('already exists');
+    });
+
+    it('should reject an invalid email', async () => {
+      const result = await authService.createUser('email_user');
+
+      const updateResult = await authService.updateProfile(result.userId, {
+        email: 'not-an-email',
+      });
+
+      expect(updateResult.success).toBe(false);
+      expect(updateResult.error).toContain('valid email');
+    });
+
+    it('should reject an invalid username and preserve the original', async () => {
+      const result = await authService.createUser('valid_user');
+
+      expect((await authService.updateProfile(result.userId, { username: 'x' })).error).toContain(
+        '3-20'
+      );
+      expect((await authService.updateProfile(result.userId, { username: 'bad name' })).error).toContain(
+        'letters, numbers'
+      );
+
+      const user = await authService.getUserById(result.userId);
+      expect(user.username).toBe('valid_user');
+    });
+
+    it('should return an error when no fields are provided', async () => {
+      const result = await authService.createUser('noop_user');
+
+      const updateResult = await authService.updateProfile(result.userId, {});
+
+      expect(updateResult.success).toBe(false);
+      expect(updateResult.error).toContain('No profile fields');
     });
   });
 
