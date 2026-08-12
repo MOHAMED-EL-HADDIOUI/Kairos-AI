@@ -377,7 +377,7 @@ const CareerHubView = (() => {
                 </div>
 
                 <div class="offer-tags">
-                  ${(job.tags || []).map((t) => `<span class="offer-tag">${escapeHtml(t)}</span>`).join('')}
+                  ${(job.tags || []).map((tag) => `<span class="offer-tag">${escapeHtml(tag)}</span>`).join('')}
                 </div>
 
                 <div class="offer-notes">${escapeHtml(job.notes || t('careerHub.noNotesYet'))}</div>

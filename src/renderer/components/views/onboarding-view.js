@@ -119,16 +119,16 @@ window.KairosOnboardingView = {
           <div class="themes-grid ob-themes">
             ${themes
               .map(
-                (t) => `
-                <div class="theme-card ${t.id === chosenTheme ? 'active' : ''} elevated-card interactive-item" data-theme-id="${escapeHtml(t.id)}" tabindex="0" role="button" aria-pressed="${t.id === chosenTheme}" aria-label="${escapeHtml(t.name)} ${t('onboarding.themeAria')}">
-                  <div class="theme-preview" style="background: linear-gradient(135deg, ${t.accent} 0%, ${t.bg} 100%);">
-                    <div class="theme-name">${escapeHtml(t.name)}</div>
-                    <div class="theme-category">${escapeHtml(t.category || '')}</div>
+                (th) => `
+                <div class="theme-card ${th.id === chosenTheme ? 'active' : ''} elevated-card interactive-item" data-theme-id="${escapeHtml(th.id)}" tabindex="0" role="button" aria-pressed="${th.id === chosenTheme}" aria-label="${escapeHtml(th.name)} ${t('onboarding.themeAria')}">
+                  <div class="theme-preview" style="background: linear-gradient(135deg, ${th.accent} 0%, ${th.bg} 100%);">
+                    <div class="theme-name">${escapeHtml(th.name)}</div>
+                    <div class="theme-category">${escapeHtml(th.category || '')}</div>
                   </div>
                   <div class="theme-colors">
-                    <div class="color-chip" style="background: ${t.accent}" title="${t('onboarding.colorPrimary')}"></div>
-                    <div class="color-chip" style="background: ${t.accentGold}" title="${t('onboarding.colorAccent')}"></div>
-                    <div class="color-chip" style="background: ${t.s2}" title="${t('onboarding.colorSurface')}"></div>
+                    <div class="color-chip" style="background: ${th.accent}" title="${t('onboarding.colorPrimary')}"></div>
+                    <div class="color-chip" style="background: ${th.accentGold}" title="${t('onboarding.colorAccent')}"></div>
+                    <div class="color-chip" style="background: ${th.s2}" title="${t('onboarding.colorSurface')}"></div>
                   </div>
                 </div>
               `

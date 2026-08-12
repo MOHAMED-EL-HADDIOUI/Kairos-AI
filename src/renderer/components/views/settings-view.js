@@ -483,19 +483,19 @@ const KairosSettingsView = (() => {
         <div class="themes-grid">
           ${themes
             .map(
-              (t) => `
-            <div class="theme-card ${t.id === currentTheme ? 'active' : ''} elevated-card interactive-item" data-theme-id="${t.id}" tabindex="0" role="button" aria-pressed="${t.id === currentTheme}" aria-label="${t.name} theme${t.id === currentTheme ? ' (active)' : ''}">
-              <div class="theme-preview" style="background: linear-gradient(135deg, ${t.accent} 0%, ${t.bg} 100%);">
-                <div class="theme-name">${t.name}</div>
-                <div class="theme-category">${t.category}</div>
+              (th) => `
+            <div class="theme-card ${th.id === currentTheme ? 'active' : ''} elevated-card interactive-item" data-theme-id="${th.id}" tabindex="0" role="button" aria-pressed="${th.id === currentTheme}" aria-label="${th.name} theme${th.id === currentTheme ? ' (active)' : ''}">
+              <div class="theme-preview" style="background: linear-gradient(135deg, ${th.accent} 0%, ${th.bg} 100%);">
+                <div class="theme-name">${th.name}</div>
+                <div class="theme-category">${th.category}</div>
               </div>
               <div class="theme-colors">
-                <div class="color-chip" style="background: ${t.accent}" title="${t('settings.themePrimary')}"></div>
-                <div class="color-chip" style="background: ${t.accentGold}" title="${t('settings.themeAccent')}"></div>
-                <div class="color-chip" style="background: ${t.s2}" title="${t('settings.themeSurface')}"></div>
-                <div class="color-chip" style="background: ${t.text}; opacity: 0.1" title="${t('settings.themeText')}"></div>
+                <div class="color-chip" style="background: ${th.accent}" title="${t('settings.themePrimary')}"></div>
+                <div class="color-chip" style="background: ${th.accentGold}" title="${t('settings.themeAccent')}"></div>
+                <div class="color-chip" style="background: ${th.s2}" title="${t('settings.themeSurface')}"></div>
+                <div class="color-chip" style="background: ${th.text}; opacity: 0.1" title="${t('settings.themeText')}"></div>
               </div>
-              ${t.id === currentTheme ? `<div class="theme-active-badge">${KairosIcons.get('check', 12, { strokeWidth: 3 })} ${t('settings.active')}</div>` : ''}
+              ${th.id === currentTheme ? `<div class="theme-active-badge">${KairosIcons.get('check', 12, { strokeWidth: 3 })} ${t('settings.active')}</div>` : ''}
             </div>
           `
             )
