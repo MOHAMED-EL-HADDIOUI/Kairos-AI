@@ -43,6 +43,8 @@ const registerBackupIpc = require('./ipc/register-backup');
 const registerErrorsIpc = require('./ipc/register-errors');
 const registerAiIpc = require('./ipc/register-ai');
 const registerFilesIpc = require('./ipc/register-files');
+const { createUpdateService } = require('./update-service');
+const registerUpdatesIpc = require('./ipc/register-updates');
 
 const dbPath = path.join(app.getPath('userData'), 'kairos.db');
 const db = new KairosDatabase(dbPath);
@@ -306,6 +308,9 @@ app.on('before-quit', async () => {
   // Stop auto-save service
   autoSaveService.stop();
 
+  // Stop update checks
+  updates.stop();
+
   // Create backup on quit if enabled
   const config = backupService.getConfig();
   if (config.backupOnQuit) {
@@ -372,6 +377,35 @@ registerFilesIpc({
   isPathAllowed,
   getMainWindow: () => mainWindow,
 });
+
+// ─── Updates ──────────────────────────────────────────────────
+// electron-updater self-disables outside packaged builds; the service is a
+// thin injectable wrapper so tests never touch the real updater.
+const updates = createUpdateService({
+  updater: (() => {
+    try {
+      const { autoUpdater } = require('electron-updater');
+      return autoUpdater;
+    } catch (error) {
+      console.warn('[Update] electron-updater unavailable:', error.message);
+      return null;
+    }
+  })(),
+  logger: console,
+});
+
+registerUpdatesIpc({
+  ipcMain,
+  updates,
+  sessionUserId,
+  getWindow: () => mainWindow,
+});
+
+// One early silent check, then the service's own 4h timer.
+updates.start();
+if (!process.argv.includes('--no-update-check')) {
+  updates.checkForUpdates({ manual: false }).catch(() => {});
+}
 
 // ─── Temp Directory ───────────────────────────────────────
 ipcMain.handle('app:getTempDir', () => {

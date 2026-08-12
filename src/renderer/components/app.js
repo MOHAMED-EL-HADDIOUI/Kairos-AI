@@ -234,6 +234,8 @@
       document.body.appendChild(indicator);
     }
 
+    setupUpdateNotifications();
+
     await loadSecureApiKey();
     if (window.ThemeEngine) {
       window.ThemeEngine.applyTheme(state.settings.theme || 'kairos-dark');
@@ -804,6 +806,33 @@
   }
 
   // ─── Status & Toast Helpers ──────────────────────────
+  function setupUpdateNotifications() {
+    if (!window.cvgenie || !window.cvgenie.updates) return;
+    window.cvgenie.updates.onEvent((e) => {
+      if (!e || !e.type) return;
+      if (e.type === 'update-available') {
+        showToast(
+          'Update v' + (e.version || '') + ' available - downloading automatically',
+          'info'
+        );
+        window.cvgenie.updates.download().catch(() => {});
+      } else if (e.type === 'update-downloaded') {
+        showToast(
+          'Update v' + (e.version || '') + ' downloaded - restart to install',
+          'success'
+        );
+        if (window.cvgenie.showNotification) {
+          window.cvgenie
+            .showNotification('Kairos AI Update', 'v' + (e.version || '') + ' ready to install')
+            .catch(() => {});
+        }
+      } else if (e.type === 'error') {
+        showToast('Update check failed', 'error');
+      }
+    });
+    window.cvgenie.updates.check(false).catch(() => {});
+  }
+
   function showToast(message, type) {
     if (!dom.toastContainer) return;
     const toast = document.createElement('div');

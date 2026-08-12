@@ -134,6 +134,25 @@ contextBridge.exposeInMainWorld('cvgenie', {
       ipcRenderer.invoke('promptGuard:getUserMessage', { violations }),
   },
 
+  // Auto-Updates
+  updates: {
+    check: (manual) => ipcRenderer.invoke('update:check', manual),
+    getStatus: () => ipcRenderer.invoke('update:getStatus'),
+    download: () => ipcRenderer.invoke('update:download'),
+    install: () => ipcRenderer.invoke('update:install'),
+    onEvent: (callback) => {
+      const listener = (_event, payload) => {
+        try {
+          callback(payload);
+        } catch (error) {
+          console.error('[Updates] renderer handler error:', error);
+        }
+      };
+      ipcRenderer.on('update:event', listener);
+      return () => ipcRenderer.removeListener('update:event', listener);
+    },
+  },
+
   // Migration Support
   getLocalStorageData: () => {
     // Helper to export localStorage data to main process for migration
