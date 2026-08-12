@@ -11,13 +11,33 @@ const CareerHubView = (() => {
   // calls, never from hardcoded text.
   const _sim = { question: '', status: '' };
 
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
+
+  const STATUS_LABELS = {
+    Active: 'careerHub.statusActive',
+    Upcoming: 'careerHub.statusUpcoming',
+    Completed: 'careerHub.statusCompleted',
+    Applied: 'careerHub.statusApplied',
+    Interviewing: 'careerHub.statusInterviewing',
+    Offer: 'careerHub.statusOffer',
+    Rejected: 'careerHub.statusRejected',
+  };
+
+  const TYPE_LABELS = {
+    'Initial Screen': 'careerHub.typeInitial',
+    'Technical Deep-Dive': 'careerHub.typeDeepDive',
+    'System Design': 'careerHub.typeSystem',
+    Behavioral: 'careerHub.typeBehavioral',
+    'Final Panel': 'careerHub.typeFinal',
+  };
+
   const TABS = [
-    { id: 'contacts', label: 'Contacts', icon: 'user' },
-    { id: 'interviews', label: 'Interviews', icon: 'microphone' },
-    { id: 'interview-sim', label: 'AI Interview Simulator', icon: 'robot' },
-    { id: 'salary', label: 'Salary Tracker', icon: 'money' },
-    { id: 'offers', label: 'Offer Compare', icon: 'handshake' },
-    { id: 'timeline', label: 'Timeline', icon: 'calendar' },
+    { id: 'contacts', label: t('careerHub.tabContacts'), icon: 'user' },
+    { id: 'interviews', label: t('careerHub.tabInterviews'), icon: 'microphone' },
+    { id: 'interview-sim', label: t('careerHub.tabSim'), icon: 'robot' },
+    { id: 'salary', label: t('careerHub.tabSalary'), icon: 'money' },
+    { id: 'offers', label: t('careerHub.tabOffers'), icon: 'handshake' },
+    { id: 'timeline', label: t('careerHub.tabTimeline'), icon: 'calendar' },
   ];
 
   function render(container) {
@@ -25,10 +45,10 @@ const CareerHubView = (() => {
       <div class="career-hub-layout">
         <div class="career-hub-header">
           <div>
-            <h1 class="career-hub-title">Career Hub</h1>
-            <p class="career-hub-subtitle">Your unified career operations center</p>
+            <h1 class="career-hub-title">${t('careerHub.title')}</h1>
+            <p class="career-hub-subtitle">${t('careerHub.subtitle')}</p>
           </div>
-          <button class="btn-hub-action" id="btn-hub-add">+ Add ${capitalizeFirst(_activeTab.slice(0, -1))}</button>
+          <button class="btn-hub-action" id="btn-hub-add">+ Add ${_activeTab === 'contacts' ? t('careerHub.addNounContact') : _activeTab === 'interviews' ? t('careerHub.addNounInterview') : t('careerHub.addNounItem')}</button>
         </div>
 
         <div class="career-hub-tabs">
@@ -51,13 +71,13 @@ const CareerHubView = (() => {
       <div class="modal-backdrop hidden" id="hub-modal-backdrop">
         <div class="hub-modal" id="hub-modal">
           <div class="hub-modal-header">
-            <h3 id="hub-modal-title">Add Contact</h3>
+            <h3 id="hub-modal-title">${t('careerHub.addContact')}</h3>
             <button class="hub-modal-close" id="btn-hub-modal-close">${KairosIcons.get('close', 14)}</button>
           </div>
           <div class="hub-modal-body" id="hub-modal-body"></div>
           <div class="hub-modal-footer">
-            <button class="btn-modal-cancel" id="btn-hub-modal-cancel">Cancel</button>
-            <button class="btn-modal-save" id="btn-hub-modal-save">Save</button>
+            <button class="btn-modal-cancel" id="btn-hub-modal-cancel">${t('careerHub.cancelBtn')}</button>
+            <button class="btn-modal-save" id="btn-hub-modal-save">${t('careerHub.saveBtn')}</button>
           </div>
         </div>
       </div>
@@ -95,32 +115,32 @@ const CareerHubView = (() => {
 
     const questionBox = _sim.question
       ? `<div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-sm); line-height: 1.5; color: var(--k-t1);">${escapeHtml(_sim.question)}</div>`
-      : `<div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-sm); color: var(--k-t3);">No active session. Start a mock session to receive a real AI-generated question.</div>`;
+      : `<div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-sm); color: var(--k-t3);">${t('careerHub.simNoQuestion')}</div>`;
 
     const feedbackBox = _sim.status
       ? `<div style="background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-xs); color: var(--k-t2); overflow-y: auto; white-space: pre-wrap;">${escapeHtml(_sim.status)}</div>`
-      : `<div style="flex: 1; background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-xs); color: var(--k-t3);">AI feedback appears here after you answer and submit.</div>`;
+      : `<div style="flex: 1; background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-size: var(--text-xs); color: var(--k-t3);">${t('careerHub.simFeedbackEmpty')}</div>`;
 
     return `
       <div style="display: flex; flex-direction: column; gap: var(--sp-4); height: 100%;">
         <div style="background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); display: flex; justify-content: space-between; align-items: center;">
           <div>
-            <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">AI Technical & Behavioral Mock Interviewer</h3>
-            <p style="font-size: var(--text-xs); color: var(--k-t3);">Live STAR-framework scoring from your configured AI provider</p>
+            <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">${t('careerHub.simTitle')}</h3>
+            <p style="font-size: var(--text-xs); color: var(--k-t3);">${t('careerHub.simSubtitle')}</p>
           </div>
-          <button class="btn-hub-action" id="btn-sim-start">▶ Start Mock Session</button>
+          <button class="btn-hub-action" id="btn-sim-start">▶ ${t('careerHub.simStartBtn')}</button>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); flex: 1;">
           <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-3);">
-            <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-violet-light);">Active Interview Question</div>
+            <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-violet-light);">${t('careerHub.simActiveQuestion')}</div>
             ${questionBox}
-            <textarea id="sim-answer" placeholder="Type your STAR framework response here (Situation, Task, Action, Result)…" style="flex: 1; min-height: 90px; padding: var(--sp-3); background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); resize: none;"></textarea>
-            <button id="btn-sim-evaluate" style="padding: 10px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); font-weight: var(--fw-semi); cursor: pointer;">Evaluate My Response</button>
+            <textarea id="sim-answer" placeholder="${t('careerHub.simPhAnswer')}" style="flex: 1; min-height: 90px; padding: var(--sp-3); background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); resize: none;"></textarea>
+            <button id="btn-sim-evaluate" style="padding: 10px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); font-weight: var(--fw-semi); cursor: pointer;">${t('careerHub.simEvaluateBtn')}</button>
           </div>
 
           <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2);">
-            <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-gold);">AI Feedback & STAR Score</div>
+            <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-gold);">${t('careerHub.simFeedbackTitle')}</div>
             ${feedbackBox}
           </div>
         </div>
@@ -132,7 +152,7 @@ const CareerHubView = (() => {
   function renderContacts() {
     const contacts = Store.get('careerContacts') || [];
     if (contacts.length === 0) {
-      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('user', 32)}</div><h3>No Contacts Yet</h3><p>Add your first career contact to get started.</p></div>`;
+      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('user', 32)}</div><h3>${t('careerHub.emptyContactsTitle')}</h3><p>${t('careerHub.emptyContactsSub')}</p></div>`;
     }
     return `
       <div class="contacts-grid">
@@ -147,19 +167,19 @@ const CareerHubView = (() => {
                 <div class="contact-role">${escapeHtml(c.title)}</div>
                 <div class="contact-company">${escapeHtml(c.company)}</div>
               </div>
-              <div class="contact-status contact-status-${escapeAttr(c.status?.toLowerCase())}">${escapeHtml(c.status || 'Active')}</div>
+              <div class="contact-status contact-status-${escapeAttr(c.status?.toLowerCase())}">${t(STATUS_LABELS[c.status] || 'careerHub.statusActive')}</div>
             </div>
             <div class="contact-tags">
               ${(c.tags || []).map((tag) => `<span class="contact-tag">${escapeHtml(tag)}</span>`).join('')}
             </div>
             <div class="contact-meta">
               <span class="contact-meta-item">${KairosIcons.get('mail', 13)} ${escapeHtml(c.email || '—')}</span>
-              <span class="contact-meta-item">${KairosIcons.get('calendar', 13)} Last: ${escapeHtml(c.lastContact || 'Never')}</span>
+              <span class="contact-meta-item">${KairosIcons.get('calendar', 13)} ${t('careerHub.lastLabel')}: ${escapeHtml(c.lastContact || t('careerHub.neverLabel'))}</span>
             </div>
             ${c.notes ? `<p class="contact-notes">${escapeHtml(c.notes)}</p>` : ''}
             <div class="contact-actions">
-              <button class="btn-contact-action" data-email="${escapeAttr(c.email || '')}">Email</button>
-              <button class="btn-contact-action" data-delete-contact="${escapeAttr(c.id)}">Delete</button>
+              <button class="btn-contact-action" data-email="${escapeAttr(c.email || '')}>${t('careerHub.emailBtn')}</button>
+              <button class="btn-contact-action" data-delete-contact="${escapeAttr(c.id)}">${t('careerHub.deleteBtn')}</button>
             </div>
           </div>
         `
@@ -180,7 +200,7 @@ const CareerHubView = (() => {
         ${
           upcoming.length > 0
             ? `
-          <h3 class="interviews-section-label">Upcoming (${upcoming.length})</h3>
+          <h3 class="interviews-section-label">${t('careerHub.upcomingCount').replace('{n}', upcoming.length)}</h3>
           <div class="interviews-list">
             ${upcoming.map((i) => renderInterviewCard(i, true)).join('')}
           </div>
@@ -190,14 +210,14 @@ const CareerHubView = (() => {
         ${
           completed.length > 0
             ? `
-          <h3 class="interviews-section-label" style="margin-top:var(--sp-6)">Completed (${completed.length})</h3>
+          <h3 class="interviews-section-label" style="margin-top:var(--sp-6)">${t('careerHub.completedCount').replace('{n}', completed.length)}</h3>
           <div class="interviews-list">
             ${completed.map((i) => renderInterviewCard(i, false)).join('')}
           </div>
         `
             : ''
         }
-        ${interviews.length === 0 ? `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('microphone', 32)}</div><h3>No Interviews Yet</h3><p>Schedule your first interview to start tracking.</p></div>` : ''}
+        ${interviews.length === 0 ? `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('microphone', 32)}</div><h3>${t('careerHub.emptyInterviewsTitle')}</h3><p>${t('careerHub.emptyInterviewsSub')}</p></div>` : ''}
       </div>
     `;
   }
@@ -212,7 +232,7 @@ const CareerHubView = (() => {
         <div class="interview-card-body">
           <div class="interview-top-row">
             <span class="interview-company">${escapeHtml(interview.company)}</span>
-            <span class="interview-type-badge">${escapeHtml(interview.type)}</span>
+            <span class="interview-type-badge">${t(TYPE_LABELS[interview.type] || interview.type)}</span>
           </div>
           <div class="interview-role">${escapeHtml(interview.role)}</div>
           <div class="interview-details-row">
@@ -224,8 +244,8 @@ const CareerHubView = (() => {
           ${interview.notes ? `<p class="interview-notes">${escapeHtml(interview.notes)}</p>` : ''}
         </div>
         <div class="interview-card-actions">
-          <button class="btn-interview-action" data-delete-interview="${escapeAttr(interview.id)}">Delete</button>
-          ${isUpcoming ? `<button class="btn-interview-action primary" data-complete-interview="${escapeAttr(interview.id)}">Mark Done</button>` : ''}
+          <button class="btn-interview-action" data-delete-interview="${escapeAttr(interview.id)}">${t('careerHub.deleteBtn')}</button>
+          ${isUpcoming ? `<button class="btn-interview-action primary" data-complete-interview="${escapeAttr(interview.id)}">${t('careerHub.markDoneBtn')}</button>` : ''}
         </div>
       </div>
     `;
@@ -240,35 +260,35 @@ const CareerHubView = (() => {
       <div class="salary-layout">
         <div class="salary-summary-row">
           <div class="salary-stat-card">
-            <div class="salary-stat-label">Market Median</div>
+            <div class="salary-stat-label">${t('careerHub.medLabel')}</div>
             <div class="salary-stat-value">${formatCurrency(calcMedian(benchmarks.map((b) => b.base)))}</div>
-            <div class="salary-stat-sub">Base Salary</div>
+            <div class="salary-stat-sub">${t('careerHub.baseSalary')}</div>
           </div>
           <div class="salary-stat-card">
-            <div class="salary-stat-label">Total Comp Median</div>
+            <div class="salary-stat-label">${t('careerHub.totalMedLabel')}</div>
             <div class="salary-stat-value">${formatCurrency(calcMedian(benchmarks.map((b) => b.totalComp)))}</div>
-            <div class="salary-stat-sub">Including Equity & Bonus</div>
+            <div class="salary-stat-sub">${t('careerHub.totalMedSub')}</div>
           </div>
           <div class="salary-stat-card">
-            <div class="salary-stat-label">Tracked Offers</div>
+            <div class="salary-stat-label">${t('careerHub.trackedOffers')}</div>
             <div class="salary-stat-value">${benchmarks.length}</div>
-            <div class="salary-stat-sub">Across ${[...new Set(benchmarks.map((b) => b.company))].length} companies</div>
+            <div class="salary-stat-sub">${t('careerHub.acrossCompanies').replace('{n}', [...new Set(benchmarks.map((b) => b.company))].length)}</div>
           </div>
         </div>
 
-        <h3 class="salary-table-title">Compensation Breakdown</h3>
+        <h3 class="salary-table-title">${t('careerHub.compBreakdown')}</h3>
         <div class="salary-table-wrap">
           <table class="salary-table">
             <thead>
               <tr>
-                <th>Company</th>
-                <th>Role</th>
-                <th>Level</th>
-                <th>Base</th>
-                <th>Equity</th>
-                <th>Bonus</th>
-                <th>Total Comp</th>
-                <th>Location</th>
+                <th>${t('careerHub.colCompany')}</th>
+                <th>${t('careerHub.colRole')}</th>
+                <th>${t('careerHub.colLevel')}</th>
+                <th>${t('careerHub.colBase')}</th>
+                <th>${t('careerHub.colEquity')}</th>
+                <th>${t('careerHub.colBonus')}</th>
+                <th>${t('careerHub.colTotalComp')}</th>
+                <th>${t('careerHub.colLocation')}</th>
               </tr>
             </thead>
             <tbody>
@@ -280,7 +300,7 @@ const CareerHubView = (() => {
                   <td>${b.role}</td>
                   <td><span class="salary-level-badge">${b.level}</span></td>
                   <td>${formatCurrency(b.base)}</td>
-                  <td>${formatCurrency(b.equity)} / 4yr</td>
+                  <td>${formatCurrency(b.equity)} ${t('careerHub.per4yr')}</td>
                   <td>${formatCurrency(b.bonus)}</td>
                   <td class="salary-total">${formatCurrency(b.totalComp)}</td>
                   <td>${b.location}</td>
@@ -293,7 +313,7 @@ const CareerHubView = (() => {
         </div>
 
         <!-- Visual bars -->
-        <h3 class="salary-table-title" style="margin-top:var(--sp-6)">Total Comp Comparison</h3>
+        <h3 class="salary-table-title" style="margin-top:var(--sp-6)">${t('careerHub.compComparison')}</h3>
         <div class="salary-bars">
           ${benchmarks
             .map(
@@ -319,7 +339,7 @@ const CareerHubView = (() => {
     const benchmarks = Store.get('salaryBenchmarks') || [];
 
     if (jobs.length === 0) {
-      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('handshake', 32)}</div><h3>No Offers to Compare</h3><p>Mark job applications as "Offer" to compare them here.</p></div>`;
+      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('handshake', 32)}</div><h3>${t('careerHub.emptyOffersTitle')}</h3><p>${t('careerHub.emptyOffersSub')}</p></div>`;
     }
 
     return `
@@ -341,14 +361,14 @@ const CareerHubView = (() => {
 
                 <div class="offer-comp-row">
                   <div class="offer-comp-item">
-                    <div class="offer-comp-label">Salary Range</div>
+                    <div class="offer-comp-label">${t('careerHub.salaryRange')}</div>
                     <div class="offer-comp-val">${escapeHtml(job.salary || '—')}</div>
                   </div>
                   ${
                     bm
                       ? `
                     <div class="offer-comp-item">
-                      <div class="offer-comp-label">Total Comp (Data)</div>
+                      <div class="offer-comp-label">${t('careerHub.totalCompData')}</div>
                       <div class="offer-comp-val">${formatCurrency(bm.totalComp)}</div>
                     </div>
                   `
@@ -360,11 +380,11 @@ const CareerHubView = (() => {
                   ${(job.tags || []).map((t) => `<span class="offer-tag">${escapeHtml(t)}</span>`).join('')}
                 </div>
 
-                <div class="offer-notes">${escapeHtml(job.notes || 'No notes yet.')}</div>
+                <div class="offer-notes">${escapeHtml(job.notes || t('careerHub.noNotesYet'))}</div>
 
                 <div class="offer-actions">
-                  <button class="btn-offer-accept">${KairosIcons.get('trophy', 13)} Accept</button>
-                  <button class="btn-offer-decline">Decline</button>
+                  <button class="btn-offer-accept">${KairosIcons.get('trophy', 13)} ${t('careerHub.acceptBtn')}</button>
+                  <button class="btn-offer-decline">${t('careerHub.declineBtn')}</button>
                 </div>
               </div>
             `;
@@ -385,7 +405,7 @@ const CareerHubView = (() => {
         date: j.date,
         type: 'application',
         company: j.company,
-        title: `Applied to ${j.role}`,
+        title: `${t('careerHub.appliedTo')} ${j.role}`,
         subtitle: j.company,
         icon: 'edit',
         color: 'violet',
@@ -402,7 +422,7 @@ const CareerHubView = (() => {
     ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
     if (events.length === 0) {
-      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('calendar', 32)}</div><h3>No Timeline Events</h3><p>Add applications and interviews to populate your career timeline.</p></div>`;
+      return `<div class="hub-empty"><div class="hub-empty-icon">${KairosIcons.get('calendar', 32)}</div><h3>${t('careerHub.emptyTimelineTitle')}</h3><p>${t('careerHub.emptyTimelineSub')}</p></div>`;
     }
 
     return `
@@ -433,41 +453,41 @@ const CareerHubView = (() => {
     const body = container.querySelector('#hub-modal-body');
     if (!backdrop) return;
 
-    title.textContent = `Add ${capitalizeFirst(_activeTab.slice(0, -1))}`;
+    title.textContent = _activeTab === 'contacts' ? t('careerHub.addContact') : _activeTab === 'interviews' ? t('careerHub.addInterview') : '';
 
     switch (_activeTab) {
       case 'contacts':
         body.innerHTML = `
-          <div class="form-group"><label>Full Name</label><input id="fm-name" class="form-input" placeholder="Jane Smith"></div>
-          <div class="form-group"><label>Title</label><input id="fm-title" class="form-input" placeholder="Engineering Manager"></div>
-          <div class="form-group"><label>Company</label><input id="fm-company" class="form-input" placeholder="Acme Corp"></div>
-          <div class="form-group"><label>Email</label><input id="fm-email" type="email" class="form-input" placeholder="jane@acme.com"></div>
-          <div class="form-group"><label>LinkedIn URL</label><input id="fm-linkedin" class="form-input" placeholder="linkedin.com/in/jane"></div>
-          <div class="form-group"><label>Notes</label><textarea id="fm-notes" class="form-input" rows="3" placeholder="How we met, context..."></textarea></div>
+          <div class="form-group"><label>${t('careerHub.labelFullName')}</label><input id="fm-name" class="form-input" placeholder="${t('careerHub.phJane')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelTitle')}</label><input id="fm-title" class="form-input" placeholder="${t('careerHub.phManager')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelCompany')}</label><input id="fm-company" class="form-input" placeholder="${t('careerHub.phAcme')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelEmail')}</label><input id="fm-email" type="email" class="form-input" placeholder="${t('careerHub.phEmail')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelLinkedin')}</label><input id="fm-linkedin" class="form-input" placeholder="${t('careerHub.phLinkedin')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelNotes')}</label><textarea id="fm-notes" class="form-input" rows="3" placeholder="${t('careerHub.phNotes')}"></textarea></div>
         `;
         break;
       case 'interviews':
         body.innerHTML = `
-          <div class="form-group"><label>Company</label><input id="fm-company" class="form-input" placeholder="Acme Corp"></div>
-          <div class="form-group"><label>Role</label><input id="fm-role" class="form-input" placeholder="Senior Engineer"></div>
-          <div class="form-group"><label>Interview Type</label>
+          <div class="form-group"><label>${t('careerHub.labelCompany')}</label><input id="fm-company" class="form-input" placeholder="${t('careerHub.phAcme')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelRole')}</label><input id="fm-role" class="form-input" placeholder="${t('careerHub.phRole')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelType')}</label>
             <select id="fm-type" class="form-input">
-              <option>Initial Screen</option><option>Technical Deep-Dive</option>
-              <option>System Design</option><option>Behavioral</option><option>Final Panel</option>
+              <option value="Initial Screen">${t('careerHub.typeInitial')}</option><option value="Technical Deep-Dive">${t('careerHub.typeDeepDive')}</option>
+              <option value="System Design">${t('careerHub.typeSystem')}</option><option value="Behavioral">${t('careerHub.typeBehavioral')}</option><option value="Final Panel">${t('careerHub.typeFinal')}</option>
             </select>
           </div>
           <div class="form-row">
-            <div class="form-group"><label>Date</label><input id="fm-date" type="date" class="form-input"></div>
-            <div class="form-group"><label>Time</label><input id="fm-time" type="time" class="form-input"></div>
+            <div class="form-group"><label>${t('careerHub.labelDate')}</label><input id="fm-date" type="date" class="form-input"></div>
+            <div class="form-group"><label>${t('careerHub.labelTime')}</label><input id="fm-time" type="time" class="form-input"></div>
           </div>
-          <div class="form-group"><label>Interviewer(s)</label><input id="fm-interviewer" class="form-input" placeholder="John Doe + Team"></div>
-          <div class="form-group"><label>Format</label><input id="fm-format" class="form-input" placeholder="Video Call (Zoom)"></div>
-          <div class="form-group"><label>Prep Notes</label><textarea id="fm-notes" class="form-input" rows="3" placeholder="Topics to study..."></textarea></div>
+          <div class="form-group"><label>${t('careerHub.labelInterviewers')}</label><input id="fm-interviewer" class="form-input" placeholder="${t('careerHub.phInterviewers')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelFormat')}</label><input id="fm-format" class="form-input" placeholder="${t('careerHub.phFormat')}"></div>
+          <div class="form-group"><label>${t('careerHub.labelPrepNotes')}</label><textarea id="fm-notes" class="form-input" rows="3" placeholder="${t('careerHub.phPrepNotes')}"></textarea></div>
         `;
         break;
       default:
         body.innerHTML =
-          '<p style="color:var(--k-t3);padding:var(--sp-4)">Add functionality for this section coming soon.</p>';
+          '<p style="color:var(--k-t3);padding:var(--sp-4)">' + t('careerHub.addSoon') + '</p>';
     }
 
     backdrop.classList.remove('hidden');
@@ -520,13 +540,13 @@ const CareerHubView = (() => {
   async function simCall(prompt) {
     const settings = Store.get('settings');
     if (!settings || !settings.apiKey) {
-      return { error: 'No API key configured. Add one in Settings to run live AI sessions.' };
+      return { error: t('careerHub.simNoApiKey') };
     }
     try {
       const res = await NIMClientWrapper.generate('Career Hub', 'Mock Interview', prompt, settings);
       return { content: res.latex || res.content || '' };
     } catch (e) {
-      return { error: String(e?.message || 'AI request failed') };
+      return { error: String(e?.message || t('careerHub.simAiFailed')) };
     }
   }
 
@@ -534,7 +554,7 @@ const CareerHubView = (() => {
     const btn = container.querySelector('#btn-sim-start');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Generating question...';
+      btn.textContent = t('careerHub.simGenerating');
     }
     _sim.status = '';
     render(container);
@@ -551,12 +571,12 @@ const CareerHubView = (() => {
   function evaluateSim(container) {
     const answer = (container.querySelector('#sim-answer')?.value || '').trim();
     if (!_sim.question) {
-      _sim.status = 'Start a mock session first to get a question to answer.';
+      _sim.status = t('careerHub.simNeedStart');
       render(container);
       return;
     }
     if (!answer) {
-      _sim.status = 'Write your answer in the text area before evaluating.';
+      _sim.status = t('careerHub.simNeedAnswer');
       render(container);
       return;
     }
@@ -564,7 +584,7 @@ const CareerHubView = (() => {
     const btn = container.querySelector('#btn-sim-evaluate');
     if (btn) {
       btn.disabled = true;
-      btn.textContent = 'Evaluating...';
+      btn.textContent = t('careerHub.simEvaluating');
     }
     _sim.status = '';
 
