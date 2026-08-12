@@ -128,6 +128,24 @@
   grid-template-columns: var(--sidebar-w-collapsed) 0px 1fr;
 }
 
+/* Compact rail on tablets: the expanded 232px rail would swallow a third of a
+   small screen, so it falls back to the collapsed column below 1024px. The
+   phone bottom-nav (main.css <=680px) is unaffected: fixed positioning. */
+@media (max-width: 1024px) {
+  #app {
+    grid-template-columns: var(--sidebar-w-collapsed) var(--panel-w) 1fr;
+  }
+  #app.no-panel {
+    grid-template-columns: var(--sidebar-w-collapsed) 0px 1fr;
+  }
+}
+@media (max-width: 1024px) and (min-width: 681px) {
+  .sidebar .sidebar-nav-item {
+    padding: 0;
+    justify-content: center;
+  }
+}
+
 /* ═══ 2. FOUNDATIONS ═════════════════════════════════════════════════════ */
 
 /* The stack asked for 'Inter var'; main.css imports the family as 'Inter'.
