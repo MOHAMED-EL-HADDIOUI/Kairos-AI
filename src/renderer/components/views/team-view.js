@@ -4,6 +4,7 @@
 /* global Store, KairosIcons */
 
 const TeamView = (() => {
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
   // XSS Protection: all interpolated member/doc/activity fields are escaped so
   // the view stays safe even if the mock roster is later wired to real data.
   function _escape(str) {
@@ -83,10 +84,10 @@ const TeamView = (() => {
         <!-- Header -->
         <div class="team-header">
           <div>
-            <h1 class="team-title">Team Workspace</h1>
-            <p class="team-subtitle">Collaborate with career advisors and mentors</p>
+            <h1 class="team-title">${t('team.title')}</h1>
+            <p class="team-subtitle">${t('team.subtitle')}</p>
           </div>
-          <button class="btn-team-invite" id="btn-team-invite">+ Invite Member</button>
+          <button class="btn-team-invite" id="btn-team-invite">+ ${t('team.invite')}</button>
         </div>
 
         <div class="team-body">
@@ -95,7 +96,7 @@ const TeamView = (() => {
             <!-- Members -->
             <div class="team-section">
               <div class="team-section-header">
-                <h3 class="team-section-title">Members <span class="team-member-count">${MOCK_MEMBERS.length}</span></h3>
+                <h3 class="team-section-title">${t('team.members')} <span class="team-member-count">${MOCK_MEMBERS.length}</span></h3>
               </div>
               <div class="team-members-list">
                 ${MOCK_MEMBERS.map(
@@ -106,13 +107,13 @@ const TeamView = (() => {
                       <div class="team-status-dot team-status-${m.status}"></div>
                     </div>
                     <div class="team-member-info">
-                      <div class="team-member-name">${_escape(m.name)} ${m.id === 'm-1' ? '<span class="team-you-badge">You</span>' : ''}</div>
+                      <div class="team-member-name">${_escape(m.name)} ${m.id === 'm-1' ? `<span class="team-you-badge">${t('team.you')}</span>` : ''}</div>
                       <div class="team-member-role">${_escape(m.role)}</div>
-                      <div class="team-member-last">Last active: ${_escape(m.lastActive)}</div>
+                      <div class="team-member-last">${t('team.lastActive').replace('{n}', _escape(m.lastActive))}</div>
                     </div>
                     <div class="team-member-contribs">
                       <div class="team-contrib-count">${_escape(m.contributions)}</div>
-                      <div class="team-contrib-label">actions</div>
+                      <div class="team-contrib-label">${t('team.actions')}</div>
                     </div>
                   </div>
                 `
@@ -123,8 +124,8 @@ const TeamView = (() => {
             <!-- Shared Documents -->
             <div class="team-section">
               <div class="team-section-header">
-                <h3 class="team-section-title">Shared Documents</h3>
-                <button class="btn-team-share" id="btn-team-share-doc">Share</button>
+                <h3 class="team-section-title">${t('team.sharedDocs')}</h3>
+                <button class="btn-team-share" id="btn-team-share-doc">${t('team.share')}</button>
               </div>
               <div class="team-shared-docs">
                 ${SHARED_DOCS.map(
@@ -133,7 +134,7 @@ const TeamView = (() => {
                     <div class="team-doc-icon">${KairosIcons.get('document', 16)}</div>
                     <div class="team-doc-info">
                       <div class="team-doc-name">${_escape(doc.name)}</div>
-                      <div class="team-doc-meta">Shared by ${_escape(doc.sharedBy)} · ${_escape(doc.date)}</div>
+                      <div class="team-doc-meta">${t('team.sharedBy').replace('{n}', _escape(doc.sharedBy))} · ${_escape(doc.date)}</div>
                     </div>
                     <div class="team-doc-comments">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
@@ -149,7 +150,7 @@ const TeamView = (() => {
           <!-- Right Column: Activity Feed -->
           <div class="team-right">
             <div class="team-section">
-              <h3 class="team-section-title">Activity Feed</h3>
+              <h3 class="team-section-title">${t('team.activityFeed')}</h3>
               <div class="team-activity-feed">
                 ${renderActivityFeed()}
               </div>
@@ -157,7 +158,7 @@ const TeamView = (() => {
 
             <!-- Team Goals -->
             <div class="team-section">
-              <h3 class="team-section-title">Shared Goals</h3>
+              <h3 class="team-section-title">${t('team.sharedGoals')}</h3>
               <div class="team-goals">
                 ${renderGoals()}
               </div>

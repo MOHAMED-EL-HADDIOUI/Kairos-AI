@@ -2,6 +2,9 @@
 // XSS Protection: All user content escaped via _escape() function
 // Last reviewed: 2026-07-26
 window.KairosProjectsView = {
+  _t(key, fallback) {
+    return window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key;
+  },
   render(container, state, onNavigate) {
     const projects = state.projects || [];
 
@@ -10,12 +13,12 @@ window.KairosProjectsView = {
         <div class="view-header">
           <div class="view-header-left">
             <div>
-              <h2 class="view-title">Projects</h2>
-              <p class="view-subtitle">Manage multi-document resume projects, portfolio sprints, and career campaigns.</p>
+              <h2 class="view-title">${this._t('projects.title')}</h2>
+              <p class="view-subtitle">${this._t('projects.subtitle')}</p>
             </div>
           </div>
           <div class="view-header-right">
-            <button class="btn btn-primary" id="btn-new-project">+ New Project</button>
+            <button class="btn btn-primary" id="btn-new-project">+ ${this._t('projects.newProject')}</button>
           </div>
         </div>
 
@@ -39,8 +42,8 @@ window.KairosProjectsView = {
                       <div class="progress-fill" style="width: ${p.progress}%"></div>
                     </div>
                     <div style="display: flex; justify-content: space-between; margin-top: var(--sp-2);">
-                      <span class="card-body" style="font-size: var(--text-xs);">${p.progress}% Complete</span>
-                      <span class="card-body" style="font-size: var(--text-xs);">${p.itemsCount} Files</span>
+                      <span class="card-body" style="font-size: var(--text-xs);">${this._t('projects.percentComplete').replace('{n}', p.progress)}</span>
+                      <span class="card-body" style="font-size: var(--text-xs);">${this._t('projects.filesCount').replace('{n}', p.itemsCount)}</span>
                     </div>
                   </div>
 
@@ -67,9 +70,9 @@ window.KairosProjectsView = {
               <div class="empty-state-icon">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg>
               </div>
-              <div class="empty-state-title">No projects yet</div>
-              <div class="empty-state-description">Create your first project workspace to organize your documents and applications.</div>
-              <button class="btn btn-primary empty-state-action" id="btn-new-project-empty">+ Create Project</button>
+              <div class="empty-state-title">${this._t('projects.noneYet')}</div>
+              <div class="empty-state-description">${this._t('projects.createFirst')}</div>
+              <button class="btn btn-primary empty-state-action" id="btn-new-project-empty">+ ${this._t('projects.createProject')}</button>
             </div>
           `
           }
