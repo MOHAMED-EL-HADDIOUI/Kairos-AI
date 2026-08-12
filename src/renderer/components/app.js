@@ -256,9 +256,21 @@
     if (window.KairosNotificationsProfile) {
       window.KairosNotificationsProfile.renderDrawers(document.body, state);
     }
-    switchTab(state.activeView || 'home');
-    applyI18n();
-    updateStatusBar();
+    if (!state.settings.onboardingDone && window.KairosOnboardingView) {
+      // First run: onboarding takes over the viewport before any workspace
+      // view. Finishing calls switchTab('home'), which restores normal UI.
+      document.body.classList.add('onboarding-mode');
+      window.KairosOnboardingView.render(dom.mainViewport, state, (view) => {
+        document.body.classList.remove('onboarding-mode');
+        switchTab(view);
+        applyI18n();
+        updateStatusBar();
+      });
+    } else {
+      switchTab(state.activeView || 'home');
+      applyI18n();
+      updateStatusBar();
+    }
   }
 
   async function loadSecureApiKey() {

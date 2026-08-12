@@ -6409,3 +6409,168 @@ tbody tr {
 .usage-dashboard-container {
   margin-top: var(--sp-6);
 }
+
+/* ─── First-run Onboarding ───────────────────────────────── */
+body.onboarding-mode #app {
+  grid-template-columns: 0px 0px 1fr;
+}
+
+body.onboarding-mode .sidebar,
+body.onboarding-mode .panel,
+body.onboarding-mode .panel-left,
+body.onboarding-mode #secondary-panel {
+  display: none !important;
+}
+
+.onboarding {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--sp-8);
+  overflow-y: auto;
+}
+
+.onboarding-card {
+  width: min(640px, 100%);
+  padding: var(--sp-8);
+}
+
+.ob-steps {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--sp-6);
+}
+
+.ob-step {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--k-t2, #9ca3af);
+  font-size: 0.8rem;
+}
+
+.ob-step-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--k-s2, #1f2937);
+  border: 1px solid var(--k-border, #374151);
+  font-weight: 600;
+}
+
+.ob-step-active .ob-step-dot {
+  background: var(--k-violet, #8b5cf6);
+  border-color: var(--k-violet, #8b5cf6);
+  color: #fff;
+}
+
+.ob-step-done .ob-step-dot {
+  background: var(--k-gold, #f59e0b);
+  border-color: var(--k-gold, #f59e0b);
+  color: #fff;
+}
+
+.ob-title {
+  font-size: 1.6rem;
+  font-weight: var(--fw-bold, 700);
+  text-align: center;
+  margin: 0 0 var(--sp-2);
+}
+
+.ob-subtitle {
+  text-align: center;
+  color: var(--k-t2, #9ca3af);
+  margin: 0 0 var(--sp-6);
+}
+
+.ob-body {
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.ob-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3);
+}
+
+.ob-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-5) var(--sp-3);
+  height: auto;
+}
+
+.ob-choice-code {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.ob-choice-label {
+  font-size: 0.9rem;
+}
+
+.ob-selected {
+  outline: 2px solid var(--k-gold, #f59e0b);
+  outline-offset: 2px;
+}
+
+.ob-hint {
+  text-align: center;
+  color: var(--k-t2, #9ca3af);
+  font-size: 0.85rem;
+  margin: var(--sp-5) 0 0;
+}
+
+.ob-themes {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.ob-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-5);
+}
+
+.ob-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--k-s1, #111827);
+  border: 1px solid var(--k-border, #374151);
+  border-radius: var(--radius-md, 8px);
+}
+
+.ob-summary-key {
+  color: var(--k-t2, #9ca3af);
+  font-size: 0.85rem;
+}
+
+.ob-summary-value {
+  font-weight: var(--fw-semibold, 600);
+}
+
+.ob-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: var(--sp-6);
+}
+
+.ob-actions-right {
+  display: flex;
+  gap: var(--sp-2);
+}
