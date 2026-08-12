@@ -3,6 +3,11 @@
 window.KairosChatView = {
   activeChatId: null,
   _isStreaming: false,
+  _t(key, fallback) {
+    return window.KairosI18nEngine
+      ? window.KairosI18nEngine.t(key, fallback)
+      : fallback || key;
+  },
   // Bumped whenever an in-flight exchange is invalidated (currently: Clear
   // History). _handleSend compares the value it captured before awaiting and
   // drops the reply if it no longer matches.
@@ -38,12 +43,10 @@ window.KairosChatView = {
         <aside class="chat-sidebar">
           <div class="chat-sidebar-header">
             <button class="btn btn-gold btn-block" id="btn-new-chat">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              New Chat Thread
-            </button>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>\n              ${this._t('chat.newChat')}\n            </button>
           </div>
           <div class="chat-search-wrap">
-            <input type="text" class="text-input text-input-sm" id="chat-search" placeholder="Search conversations…" autocomplete="off"/>
+            <input type="text" class="text-input text-input-sm" id="chat-search" placeholder="${this._t('chat.searchConversations')}" autocomplete="off"/>
           </div>
           <div class="chat-threads-list" id="chat-threads-list">
             ${this._renderThreadList(chats)}
@@ -59,7 +62,7 @@ window.KairosChatView = {
               </h2>
               <div class="chat-header-model">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                <span>Active Model: <strong id="chat-active-model">${state.settings?.model || 'meta/llama-3.1-70b-instruct'}</strong></span>
+                <span>${this._t('chat.activeModelLabel')}<strong id="chat-active-model">${state.settings?.model || 'meta/llama-3.1-70b-instruct'}</strong></span>
               </div>
             </div>
             <div class="chat-header-actions">
@@ -68,11 +71,9 @@ window.KairosChatView = {
                    reads as destructive and offers an undo (see _bindEvents) —
                    preferred over a confirm dialog, which taxes every use to
                    guard the rare mistake. -->
-              <button class="btn btn-danger btn-sm" id="btn-clear-chat">Clear history</button>
+              <button class="btn btn-danger btn-sm" id="btn-clear-chat">${this._t('chat.clearHistory')}</button>
               <button class="btn btn-ghost btn-sm" id="btn-chat-settings">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                Model Settings
-              </button>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>\n                ${this._t('chat.modelSettings')}\n              </button>
             </div>
           </div>
 
@@ -88,24 +89,16 @@ window.KairosChatView = {
                  from the same set as the rest of the app. -->
             <div class="chat-quick-tags">
               <button class="tag-btn" data-prompt="Analyze ATS compatibility for my resume">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-                Analyze ATS score
-              </button>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>\n                ${this._t('chat.tagAts')}\n              </button>
               <button class="tag-btn" data-prompt="Refine executive summary for software architecture">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
-                Refine summary
-              </button>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>\n                ${this._t('chat.tagRefine')}\n              </button>
               <button class="tag-btn" data-prompt="Generate 5 STAR bullet points for leadership impact">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                STAR bullet points
-              </button>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>\n                ${this._t('chat.tagStar')}\n              </button>
             </div>
             <div class="chat-input-box">
-              <textarea id="chat-input-field" class="chat-textarea" placeholder="Ask Kairos AI anything about resumes, job descriptions, interview prep…" rows="2"></textarea>
+              <textarea id="chat-input-field" class="chat-textarea" placeholder="${this._t('chat.typePlaceholder')}" rows="2"></textarea>
               <button class="btn btn-primary btn-send" id="btn-send-chat">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-                Send
-              </button>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>\n                ${this._t('chat.send')}\n              </button>
             </div>
           </div>
         </main>
@@ -156,8 +149,8 @@ window.KairosChatView = {
       return `
         <div class="chat-empty-threads">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>No conversations yet</span>
-          <button class="btn btn-secondary btn-sm" data-new-chat>Start one</button>
+          <span>${this._t('chat.noConversationsYet')}</span>
+          <button class="btn btn-secondary btn-sm" data-new-chat>${this._t('chat.startOne')}</button>
         </div>`;
     }
     return chats
@@ -170,10 +163,10 @@ window.KairosChatView = {
             <div class="chat-thread-title">${this._escape(chat.title)}</div>
             <div class="chat-thread-meta">
               <span>${chat.updatedAt || ''}</span>
-              <span>${chat.messages ? chat.messages.length : 0} msg${chat.messages?.length !== 1 ? 's' : ''}</span>
+              <span>${this._t('chat.msgCount').replace('{n}', chat.messages ? chat.messages.length : 0)}</span>
             </div>
           </div>
-          <button class="chat-thread-delete" data-id="${chat.id}" title="Delete conversation">
+          <button class="chat-thread-delete" data-id="${chat.id}" title="${this._t('chat.deleteConversation')}">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
           </button>
         </div>
@@ -190,8 +183,8 @@ window.KairosChatView = {
           <div class="chat-empty-icon">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           </div>
-          <p>Start a conversation with Kairos AI…</p>
-          <p class="chat-empty-hint">Use the quick tags below or type your own message.</p>
+          <p>${this._t('chat.startConversation')}</p>
+          <p class="chat-empty-hint">${this._t('chat.quickTagsHint')}</p>
         </div>`;
     }
 
@@ -306,12 +299,12 @@ window.KairosChatView = {
     toast.setAttribute('aria-live', 'polite');
 
     const label = document.createElement('span');
-    label.textContent = 'History cleared';
+    label.textContent = this._t('chat.historyCleared');
 
     const undoBtn = document.createElement('button');
     undoBtn.type = 'button';
     undoBtn.className = 'chat-undo-btn';
-    undoBtn.textContent = 'Undo';
+    undoBtn.textContent = this._t('chat.undo');
 
     toast.append(label, undoBtn);
     container.appendChild(toast);
@@ -355,7 +348,7 @@ window.KairosChatView = {
     // was the only way in and it left the composer permanently inert.
     const startNewChat = async () => {
       const chats = Store._state.chatConversations || [];
-      const newChat = await Store.addChatConversation('New Conversation ' + (chats.length + 1));
+      const newChat = await Store.addChatConversation(this._t('chat.newConversation').replace('{n}', chats.length + 1));
       this.activeChatId = newChat.id;
       this._refreshSidebar(container, Store._state);
       this._switchToChat(container, Store._state);
@@ -609,16 +602,16 @@ window.KairosChatView = {
       if (settings?.apiKey) {
         // Use NIMClientWrapper for rate limiting and cost control
         const res = await NIMClientWrapper.generate(text, 'Chat Task', text, settings);
-        responseContent = res.latex || res.content || 'Response generated successfully.';
+        responseContent = res.latex || res.content || this._t('chat.responseGenerated');
         tokens = res.costInfo?.tokens || res.tokens || 140;
         actualCost = res.costInfo?.actual || res.cost || 0.0001;
       } else {
         // Honest notice instead of a fabricated "optimized your CV" answer:
         // without a provider key there is nothing real to say, so the turn is
         // rendered as a typed error with a direct path to fixing it.
-        error = { title: 'No API key configured', action: 'settings', actionLabel: 'Open settings' };
+        error = { title: this._t('chat.noApiKeyTitle'), action: 'settings', actionLabel: this._t('chat.openSettings') };
         responseContent =
-          'No AI provider is configured yet, so no response was generated. Add an API key in Settings to run live generations.';
+          this._t('chat.noApiKeyMsg');
       }
     } catch (e) {
       console.warn('Chat AI error:', e);
@@ -632,21 +625,21 @@ window.KairosChatView = {
       // carry the action that resolves them.
       const message = String(e?.message || '');
       if (message === 'Operation cancelled by user') {
-        error = { title: 'Cancelled', action: 'retry', actionLabel: 'Send again' };
-        responseContent = 'You stopped this generation before it finished.';
+        error = { title: this._t('chat.cancelledTitle'), action: 'retry', actionLabel: this._t('chat.sendAgain') };
+        responseContent = this._t('chat.cancelledMsg');
       } else if (message.includes('Rate limit')) {
-        error = { title: 'Rate limited', action: 'retry', actionLabel: 'Try again' };
+        error = { title: this._t('chat.rateLimitTitle'), action: 'retry', actionLabel: this._t('chat.tryAgain') };
         responseContent =
-          'The provider is throttling requests. Waiting a minute before retrying usually clears it.';
+          this._t('chat.rateLimitMsg');
       } else if (message.includes('Budget')) {
-        error = { title: 'Budget reached', action: 'settings', actionLabel: 'Adjust budget' };
+        error = { title: this._t('chat.budgetReached'), action: 'settings', actionLabel: this._t('chat.adjustBudget') };
         responseContent =
-          'This request would exceed the spending limit you set. Raise the limit to continue.';
+          this._t('chat.budgetExceededMsg');
       } else {
-        error = { title: 'Generation failed', action: 'settings', actionLabel: 'Open settings' };
+        error = { title: this._t('chat.generationFailed'), action: 'settings', actionLabel: this._t('chat.openSettings') };
         responseContent = message
-          ? `The provider rejected the request: ${message}`
-          : 'The provider could not be reached. Check your API key and connection.';
+          ? `${this._t('chat.providerRejected').replace('{message}', message)}`
+          : this._t('chat.providerUnreachable');
       }
     }
 
