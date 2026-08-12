@@ -8,6 +8,7 @@ const {
   Tray,
   Menu,
   Notification,
+  safeStorage,
 } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -38,6 +39,7 @@ const PromptGuard = require('./prompt-guard');
 
 const { isPathAllowed } = require('./lib/path-guard');
 const { initSentry } = require('./lib/sentry');
+const { loadOrCreateKey } = require('./lib/key-store');
 const registerDbIpc = require('./ipc/register-db');
 const registerAuthIpc = require('./ipc/register-auth');
 const registerBackupIpc = require('./ipc/register-backup');
@@ -217,6 +219,8 @@ app.whenReady().then(async () => {
 
   // Initialize database
   try {
+    // Encryption key comes from safeStorage, which requires app ready.
+    db.setEncryptionKey(loadOrCreateKey({ safeStorage, userDataPath: app.getPath('userData') }));
     db.init();
     console.log('[App] Database initialized successfully');
   } catch (error) {

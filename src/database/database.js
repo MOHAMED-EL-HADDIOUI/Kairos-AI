@@ -1,7 +1,9 @@
 // Kairos AI v3.1 — SQLite Database Manager (Main Process)
-// Production-grade database with better-sqlite3
+// Production-grade database with better-sqlite3-multiple-ciphers, the
+// drop-in SQLCipher-capable fork of better-sqlite3. Unencrypted by default;
+// pass `{ key }` to encrypt the database at rest (cipher support).
 
-const Database = require('better-sqlite3');
+const Database = require('better-sqlite3-multiple-ciphers');
 const path = require('path');
 const fs = require('fs');
 
@@ -14,7 +16,17 @@ class KairosDatabase {
     this.options = {
       verbose: options.verbose || false,
       readonly: options.readonly || false,
+      key: options.key || null,
     };
+  }
+
+  /**
+   * Set the encryption key before init(). Required when the key can only be
+   * obtained after app start (e.g. Electron safeStorage needs app ready).
+   */
+  setEncryptionKey(key) {
+    this.options.key = key;
+    return this;
   }
 
   /**
@@ -31,10 +43,32 @@ class KairosDatabase {
       }
 
       // Open database connection
-      this.db = new Database(this.dbPath, {
+      const dbParams = {
         readonly: this.options.readonly,
         verbose: this.options.verbose ? console.log : null,
-      });
+      };
+      this.db = new Database(this.dbPath, dbParams);
+
+      // Encryption: set the key before any other pragma touches the file.
+      // A plain (unencrypted) SQLite file rejects the key pragma on the
+      // first read, so we reopen without a key and rekey it in place,
+      // transparently migrating legacy databases on first launch.
+      if (this.options.key) {
+        const key =
+          typeof this.options.key === 'string'
+            ? this.options.key.replace(/'/g, "''")
+            : String(this.options.key).replace(/'/g, "''");
+        this.db.pragma(`key = '${key}'`);
+        try {
+          this.db.pragma('user_version');
+        } catch {
+          // Plain (unencrypted) legacy file: reopen without a key and
+          // encrypt it in place via rekey.
+          this.db.close();
+          this.db = new Database(this.dbPath, dbParams);
+          this.db.pragma(`rekey = '${key}'`);
+        }
+      }
 
       // Enable foreign keys
       this.db.pragma('foreign_keys = ON');
@@ -52,6 +86,11 @@ class KairosDatabase {
       return true;
     } catch (error) {
       console.error('[Database] Initialization failed:', error);
+      try {
+        if (this.db) this.db.close();
+      } catch {
+        // Report the original failure; a stuck handle should not mask it.
+      }
       throw error;
     }
   }
