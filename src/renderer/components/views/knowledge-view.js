@@ -13,11 +13,13 @@ const KairosKnowledgeView = (() => {
   let _busy = null; // status string while indexing
   let _error = null;
 
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
+
   const TABS = [
-    { id: 'collections', label: 'Indexed Documents', icon: 'library' },
-    { id: 'search', label: 'Semantic Search', icon: 'search' },
-    { id: 'vectordb', label: 'Vector DB Adapters', icon: 'database' },
-    { id: 'indexer', label: 'Indexing Monitor', icon: 'chart' },
+    { id: 'collections', label: t('knowledge.tabCollections'), icon: 'library' },
+    { id: 'search', label: t('knowledge.tabSearch'), icon: 'search' },
+    { id: 'vectordb', label: t('knowledge.tabVectorDb'), icon: 'database' },
+    { id: 'indexer', label: t('knowledge.tabIndexer'), icon: 'chart' },
   ];
 
   const SUPPORTED_FORMATS = [
@@ -150,8 +152,8 @@ const KairosKnowledgeView = (() => {
 
         <div style="display: flex; justify-content: space-between; align-items: center; background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4);">
           <div>
-            <h2 style="font-size: var(--text-lg); font-weight: var(--fw-bold);">Knowledge Base &amp; RAG Engine</h2>
-            <p style="font-size: var(--text-xs); color: var(--k-t3);">Index documents, then run retrieval over their actual text.</p>
+            <h2 style="font-size: var(--text-lg); font-weight: var(--fw-bold);">${t('knowledge.title')}</h2>
+            <p style="font-size: var(--text-xs); color: var(--k-t3);">${t('knowledge.subtitle')}</p>
           </div>
           <div style="display: flex; gap: var(--sp-2); align-items: center;">
             <div style="display: flex; gap: 6px;">
@@ -176,7 +178,7 @@ const KairosKnowledgeView = (() => {
         <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-3);">
           ${[
             {
-              label: 'Indexed Documents',
+              label: t('knowledge.tabCollections'),
               value: stats.indexedDocuments,
               icon: 'document',
               color: 'var(--k-violet)',
@@ -246,8 +248,8 @@ const KairosKnowledgeView = (() => {
       return `
         <div style="text-align: center; padding: var(--sp-8); color: var(--k-t3);">
           <div style="font-size: 48px; margin-bottom: var(--sp-3);">${KairosIcons.get('library', 48)}</div>
-          <div>${_loaded ? 'No documents indexed yet.' : 'Loading knowledge base…'}</div>
-          ${_loaded ? '<div style="font-size: var(--text-xs); margin-top: var(--sp-2);">Use “+ Index Document” to add a PDF, DOCX, Markdown or JSON file.</div>' : ''}
+          <div>${_loaded ? t('knowledge.emptyDocs') : t('knowledge.loadingKnowledge')}</div>
+          ${_loaded ? `<div style="font-size: var(--text-xs); margin-top: var(--sp-2);">${t('knowledge.emptyHint')}</div>` : ''}
         </div>
       `;
     }
@@ -265,7 +267,7 @@ const KairosKnowledgeView = (() => {
                 <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1); overflow-wrap: anywhere;">${KairosIcons.get('document', 13)} ${escapeHtml(doc.title)}</div>
                 <div style="font-size: var(--text-xs); color: var(--k-t3); margin-top: 2px;">${chunks.length} chunks · ${words} words</div>
               </div>
-              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-success-dim); color: var(--k-success); font-weight: var(--fw-bold); white-space: nowrap;">Indexed</span>
+              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-success-dim); color: var(--k-success); font-weight: var(--fw-bold); white-space: nowrap;">${t('knowledge.indexed')}</span>
             </div>
 
             <div style="font-size: var(--text-xs); color: var(--k-t3);">
@@ -275,7 +277,7 @@ const KairosKnowledgeView = (() => {
             <p style="font-size: var(--text-xs); color: var(--k-t2); line-height: 1.5; margin: 0;">${escapeHtml(snippet(doc.content, 160))}</p>
 
             <div style="display: flex; gap: var(--sp-2);">
-              <button class="kb-remove-doc" data-id="${escapeHtml(doc.id)}" style="flex: 1; padding: 6px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer; font-size: var(--text-xs);">Remove</button>
+              <button class="kb-remove-doc" data-id="${escapeHtml(doc.id)}" style="flex: 1; padding: 6px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer; font-size: var(--text-xs);">${t('knowledge.remove')}</button>
             </div>
           </div>
         `;
@@ -305,7 +307,7 @@ const KairosKnowledgeView = (() => {
       <div style="display: flex; flex-direction: column; gap: var(--sp-4);">
         <div style="display: flex; gap: var(--sp-2);">
           <input id="rag-search-input" type="text" value="${escapeHtml(_searchQuery)}" placeholder="${empty ? 'Index a document first…' : 'Search the text of your indexed documents…'}" ${empty ? 'disabled' : ''} style="flex: 1; padding: 10px var(--sp-4); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); color: var(--k-t1); font-size: var(--text-sm);" />
-          <button id="btn-rag-search" ${empty ? 'disabled' : ''} style="padding: 10px var(--sp-4); background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-md); font-weight: var(--fw-semi); cursor: ${empty ? 'not-allowed' : 'pointer'};">${KairosIcons.get('search', 13)} Search</button>
+          <button id="btn-rag-search" ${empty ? 'disabled' : ''} style="padding: 10px var(--sp-4); background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-md); font-weight: var(--fw-semi); cursor: ${empty ? 'not-allowed' : 'pointer'};">${KairosIcons.get('search', 13)} ${t('knowledge.search')}</button>
         </div>
 
         <div id="rag-results-container" style="display: flex; flex-direction: column; gap: var(--sp-3);">
@@ -316,8 +318,8 @@ const KairosKnowledgeView = (() => {
                     (r, idx) => `
             <div style="background: var(--k-s1); border: 1px solid ${idx === 0 ? 'var(--k-violet)' : 'var(--k-border)'}; border-radius: var(--r-md); padding: var(--sp-3);">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-2); gap: var(--sp-2);">
-                <span style="font-size: var(--text-xs); font-weight: var(--fw-bold); color: var(--k-violet-light); overflow-wrap: anywhere;">[${idx + 1}] ${escapeHtml(r.title || 'Document')}</span>
-                <span style="font-size: 10px; padding: 2px 8px; background: var(--k-success-dim); border-radius: var(--r-full); color: var(--k-success); white-space: nowrap;">${Math.round(r.score * 100)}% relevance</span>
+                <span style="font-size: var(--text-xs); font-weight: var(--fw-bold); color: var(--k-violet-light); overflow-wrap: anywhere;">[${idx + 1}] ${escapeHtml(r.title || t('knowledge.documentLabel'))}</span>
+                <span style="font-size: 10px; padding: 2px 8px; background: var(--k-success-dim); border-radius: var(--r-full); color: var(--k-success); white-space: nowrap;">${Math.round(r.score * 100)}% ${t('knowledge.relevance')}</span>
               </div>
               <p style="font-size: var(--text-xs); color: var(--k-t1); line-height: 1.5; margin: 0;">${escapeHtml(r.content)}</p>
             </div>
@@ -349,7 +351,7 @@ const KairosKnowledgeView = (() => {
         : [];
     return `
       <div>
-        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold); margin-bottom: var(--sp-2);">Vector Database Adapter Registry</h3>
+        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold); margin-bottom: var(--sp-2);">${t('knowledge.adapterRegistry')}</h3>
         <p style="font-size: var(--text-xs); color: var(--k-t3); margin-bottom: var(--sp-4);">
           Retrieval currently runs on the built-in in-process TF-IDF index. The adapters below are planned integration targets and are not connected.
         </p>
@@ -360,7 +362,7 @@ const KairosKnowledgeView = (() => {
             <div style="display: flex; align-items: center; justify-content: space-between; padding: var(--sp-3) var(--sp-4); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); gap: var(--sp-3);">
               <div>
                 <div style="font-weight: var(--fw-semi); font-size: var(--text-sm); color: var(--k-t1);">${KairosIcons.get('database', 13)} ${escapeHtml(db.name)}</div>
-                <div style="font-size: var(--text-xs); color: var(--k-t3);">${escapeHtml(db.type)} ${db.defaultPort ? `· Port ${escapeHtml(db.defaultPort)}` : '· Embedded'}</div>
+                <div style="font-size: var(--text-xs); color: var(--k-t3);">${escapeHtml(db.type)} ${db.defaultPort ? `· ${t('knowledge.port').replace('{n}', escapeHtml(db.defaultPort))}` : t('knowledge.embedded')}</div>
               </div>
               <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-s2); color: var(--k-t3); font-weight: var(--fw-bold); white-space: nowrap;">${escapeHtml(db.status)}</span>
             </div>
@@ -388,7 +390,7 @@ const KairosKnowledgeView = (() => {
 
     return `
       <div style="display: flex; flex-direction: column; gap: var(--sp-4);">
-        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Indexing Monitor</h3>
+        <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">${t('knowledge.indexingMonitor')}</h3>
         <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); max-width: 560px;">
           ${rows
             .map(
