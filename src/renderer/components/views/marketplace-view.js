@@ -8,6 +8,16 @@ const KairosMarketplaceView = (() => {
   let _activeFilter = 'All';
   let _searchQuery = '';
   const _installed = new Set();
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
+  const _filterLabel = (cat) => ({
+    All: t('marketplace.catAll'),
+    Agents: t('marketplace.catAgents'),
+    Themes: t('marketplace.catThemes'),
+    'Prompt Packs': t('marketplace.catPromptPacks'),
+    Templates: t('marketplace.catTemplates'),
+    Workflows: t('marketplace.catWorkflows'),
+    Integrations: t('marketplace.catIntegrations'),
+  }[cat] || cat);
 
   // XSS Protection: _searchQuery is user-controlled and is interpolated into an
   // attribute value on re-render, so it must be escaped before insertion.
@@ -202,20 +212,20 @@ const KairosMarketplaceView = (() => {
         <!-- Header -->
         <div style="background: linear-gradient(135deg, var(--k-s1) 0%, var(--k-s2) 100%); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-5); display: flex; justify-content: space-between; align-items: center;">
           <div>
-            <h2 style="font-size: var(--text-xl); font-weight: var(--fw-black);">${KairosIcons.get('shoppingBag', 20)} Kairos Extension Marketplace</h2>
-            <p style="font-size: var(--text-sm); color: var(--k-t3); margin-top: 4px;">${ITEMS.length} extensions · plugins · themes · prompt packs</p>
+            <h2 style="font-size: var(--text-xl); font-weight: var(--fw-black);">${KairosIcons.get('shoppingBag', 20)} ${t('marketplace.title')}</h2>
+            <p style="font-size: var(--text-sm); color: var(--k-t3); margin-top: 4px;">${t('marketplace.extensionsCount').replace('{n}', ITEMS.length)}</p>
           </div>
-          <button style="padding: 8px var(--sp-4); background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-md); color: var(--k-violet-light); font-weight: var(--fw-semi); cursor: pointer;">Submit Extension →</button>
+          <button style="padding: 8px var(--sp-4); background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-md); color: var(--k-violet-light); font-weight: var(--fw-semi); cursor: pointer;">${t('marketplace.submit')} →</button>
         </div>
 
         <!-- Search & Filters -->
         <div style="display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap;">
-          <input type="text" id="mkt-search" placeholder="Search extensions…" value="${_escape(_searchQuery)}" style="flex: 1; min-width: 200px; padding: 8px var(--sp-3); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); color: var(--k-t1);" />
+          <input type="text" id="mkt-search" placeholder="${t('marketplace.searchPlaceholder')}" value="${_escape(_searchQuery)}" style="flex: 1; min-width: 200px; padding: 8px var(--sp-3); background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); color: var(--k-t1);" />
           <div style="display: flex; gap: var(--sp-1); flex-wrap: wrap;">
             ${CATEGORIES.map(
               (cat) => `
               <button class="mkt-filter-btn" data-filter="${cat}" style="padding: 4px 12px; background: ${_activeFilter === cat ? 'var(--k-violet)' : 'var(--k-s1)'}; border: 1px solid ${_activeFilter === cat ? 'var(--k-violet)' : 'var(--k-border)'}; border-radius: var(--r-full); color: ${_activeFilter === cat ? '#fff' : 'var(--k-t2)'}; font-size: var(--text-xs); cursor: pointer; font-weight: var(--fw-medium);">
-                ${cat}
+                ${_filterLabel(cat)}
               </button>
             `
             ).join('')}
@@ -228,7 +238,7 @@ const KairosMarketplaceView = (() => {
             featured.length > 0
               ? `
             <div>
-              <h3 style="font-size: var(--text-sm); font-weight: var(--fw-bold); color: var(--k-gold); margin-bottom: var(--sp-3);">${KairosIcons.get('star', 13)} Featured Extensions</h3>
+              <h3 style="font-size: var(--text-sm); font-weight: var(--fw-bold); color: var(--k-gold); margin-bottom: var(--sp-3);">${KairosIcons.get('star', 13)} ${t('marketplace.featured')}</h3>
               <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--sp-3);">
                 ${featured.map((item) => renderCard(item, true)).join('')}
               </div>
@@ -241,7 +251,7 @@ const KairosMarketplaceView = (() => {
             rest.length > 0
               ? `
             <div>
-              <h3 style="font-size: var(--text-sm); font-weight: var(--fw-bold); color: var(--k-t2); margin-bottom: var(--sp-3);">All Extensions</h3>
+              <h3 style="font-size: var(--text-sm); font-weight: var(--fw-bold); color: var(--k-t2); margin-bottom: var(--sp-3);">${t('marketplace.allExtensions')}</h3>
               <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-3);">
                 ${rest.map((item) => renderCard(item, false)).join('')}
               </div>
@@ -255,7 +265,7 @@ const KairosMarketplaceView = (() => {
               ? `
             <div style="text-align: center; padding: var(--sp-10); color: var(--k-t3);">
               <div style="margin-bottom: var(--sp-3);">${KairosIcons.get('search', 48)}</div>
-              <div style="margin-top: var(--sp-3);">No extensions found. Try adjusting your search.</div>
+              <div style="margin-top: var(--sp-3);">${t('marketplace.noneFound')}</div>
             </div>
           `
               : ''
@@ -276,7 +286,7 @@ const KairosMarketplaceView = (() => {
             <div class="mkt-card-icon">${KairosIcons.get(item.icon, 28)}</div>
             <div>
               <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1);">${_escape(item.title)}</div>
-              <div style="font-size: 10px; color: var(--k-t3);">by ${_escape(item.author)} · ${_escape(item.version)}</div>
+              <div style="font-size: 10px; color: var(--k-t3);">${t('marketplace.by')} ${_escape(item.author)} · ${_escape(item.version)}</div>
             </div>
           </div>
           <span style="font-size: 10px; padding: 2px 8px; background: var(--k-violet-dim); border: 1px solid var(--k-violet-glow); border-radius: var(--r-full); color: var(--k-violet-light);">${_escape(item.category)}</span>
@@ -291,16 +301,16 @@ const KairosMarketplaceView = (() => {
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: auto;">
           <div style="display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-xs); color: var(--k-t3);">
             <span style="color: var(--k-gold);">${KairosIcons.get('star', 12)} ${item.rating}</span>
-            <span>· ${item.downloads} installs</span>
+            <span>· ${t('marketplace.installs').replace('{n}', item.downloads)}</span>
           </div>
           <div style="display: flex; gap: var(--sp-1);">
             ${
               isInstalled
                 ? `
-              <button class="btn-mkt-uninstall" data-id="${item.id}" style="padding: 4px 10px; background: var(--k-error-dim); border: 1px solid var(--k-error); border-radius: var(--r-sm); color: var(--k-error); cursor: pointer; font-size: var(--text-xs);">Uninstall</button>
+              <button class="btn-mkt-uninstall" data-id="${item.id}" style="padding: 4px 10px; background: var(--k-error-dim); border: 1px solid var(--k-error); border-radius: var(--r-sm); color: var(--k-error); cursor: pointer; font-size: var(--text-xs);">${t('marketplace.uninstall')}</button>
             `
                 : `
-              <button class="btn-mkt-install" data-id="${item.id}" style="padding: 4px 12px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); font-weight: var(--fw-medium); cursor: pointer; font-size: var(--text-xs);">Install</button>
+              <button class="btn-mkt-install" data-id="${item.id}" style="padding: 4px 12px; background: var(--k-violet); color: #fff; border: none; border-radius: var(--r-sm); font-weight: var(--fw-medium); cursor: pointer; font-size: var(--text-xs);">${t('marketplace.install')}</button>
             `
             }
           </div>
@@ -331,7 +341,7 @@ const KairosMarketplaceView = (() => {
         const item = ITEMS.find((i) => i.id === id);
         if (!item) return;
         _installed.add(id);
-        showToast(`${item.title} installed successfully!`, 'success');
+        showToast(`${item.title} ${t('marketplace.installedToast')}`, 'success');
         render(container);
       });
     });
@@ -342,7 +352,7 @@ const KairosMarketplaceView = (() => {
         const item = ITEMS.find((i) => i.id === id);
         if (!item) return;
         _installed.delete(id);
-        showToast(`${item.title} has been uninstalled.`, 'info');
+        showToast(`${item.title} ${t('marketplace.uninstalledToast')}`, 'info');
         render(container);
       });
     });

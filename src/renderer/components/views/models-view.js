@@ -3,6 +3,9 @@
 // Last reviewed: 2026-07-26
 /* global KairosIcons */
 window.KairosModelsView = {
+  _t(key, fallback) {
+    return window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key;
+  },
   _nimModels: null, // cached live fetch results
   _fetchState: 'idle', // idle | loading | done | error
   _filterProvider: 'all',
@@ -164,25 +167,25 @@ window.KairosModelsView = {
         <!-- Header -->
         <div class="view-header">
           <div>
-            <h2>Model Hub</h2>
-            <p>Browse, search, and activate LLMs from NVIDIA NIM and other providers.</p>
+            <h2>${this._t('models.title')}</h2>
+            <p>${this._t('models.subtitle')}</p>
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
             <input type="text" class="text-input text-input-sm" id="model-search"
-              placeholder="Search models…" style="width:200px;" value="${this._escape(this._searchQuery)}"/>
+              placeholder="${this._t('models.searchPlaceholder')}…" style="width:200px;" value="${this._escape(this._searchQuery)}"/>
             <button class="btn btn-secondary btn-sm" id="btn-refresh-nim">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-              ${apiKey ? 'Refresh NVIDIA Models' : 'Connect NVIDIA NIM'}
+              ${apiKey ? this._t('models.refreshNim') : this._t('models.connectNim')}
             </button>
           </div>
         </div>
 
         <!-- Provider filter tabs -->
         <div class="model-provider-tabs" id="model-provider-tabs">
-          <button class="provider-tab ${this._filterProvider === 'all' ? 'active' : ''}" data-provider="all">All Providers</button>
+          <button class="provider-tab ${this._filterProvider === 'all' ? 'active' : ''}" data-provider="all">${this._t('models.allProviders')}</button>
           <button class="provider-tab ${this._filterProvider === 'nvidia' ? 'active' : ''}" data-provider="nvidia">
             <span style="color:#76b900;display:inline-flex;align-items:center;">${KairosIcons.get('dot', 10)}</span> NVIDIA NIM
-            ${apiKey ? '' : '<span class="tab-no-key">No API key</span>'}
+            ${apiKey ? '' : `<span class="tab-no-key">${this._t('models.noApiKeyBadge')}</span>`}
           </button>
           ${this.STATIC_PROVIDERS.map(
             (p) => `
@@ -196,9 +199,9 @@ window.KairosModelsView = {
           <div class="model-section-header">
             <div class="model-section-title">
               <span class="section-dot" style="background:#76b900;"></span>
-              NVIDIA NIM — Live API Models
+              NVIDIA NIM — ${this._t('models.nimSection')}
             </div>
-            <span class="badge badge-purple">${apiKey ? 'Connected' : 'No Key'}</span>
+            <span class="badge badge-purple">${apiKey ? this._t('models.connected') : this._t('models.noKey')}</span>
           </div>
           <div id="nvidia-models-panel">
             ${this._renderNvidiaPanel(apiKey, currentModel)}
@@ -226,7 +229,7 @@ window.KairosModelsView = {
                       m.id.toLowerCase().includes(this._searchQuery.toLowerCase())
                   )
                   .map((m) => this._renderStaticCard(m, p, currentModel))
-                  .join('') || '<p class="no-results">No models match your search.</p>'
+                  .join('') || `<p class="no-results">${this._t('models.noMatch')}</p>`
               }
             </div>
           </div>
@@ -251,22 +254,22 @@ window.KairosModelsView = {
       return `
         <div class="model-no-key">
           <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <p>No NVIDIA NIM API key found.</p>
-          <p class="model-no-key-hint">Go to <strong>Settings → API Keys</strong> and paste your key from <a href="https://build.nvidia.com" target="_blank">build.nvidia.com</a>.</p>
+          <p>${this._t('models.noNimKey')}</p>
+          <p class="model-no-key-hint">${this._t('models.noKeyHint').replace('{settings}', '<strong>Settings → API Keys</strong>').replace('{link}', '<a href="https://build.nvidia.com" target="_blank">build.nvidia.com</a>')}</p>
         </div>`;
     }
     if (this._fetchState === 'loading') {
       return `
         <div class="model-loading">
           <div class="model-spinner"></div>
-          <span>Fetching available models from NVIDIA NIM API…</span>
+          <span>${this._t('models.fetching')}…</span>
         </div>`;
     }
     if (this._fetchState === 'error') {
       return `
         <div class="model-error">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style="stroke: var(--k-error)" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          Failed to fetch models. Check your API key and connection.
+          ${this._t('models.fetchFailed')}
         </div>`;
     }
     if (this._nimModels && this._nimModels.length > 0) {
@@ -278,11 +281,11 @@ window.KairosModelsView = {
       );
       return filtered.length
         ? `<div class="models-grid">${filtered.map((m) => this._renderNimCard(m, currentModel)).join('')}</div>`
-        : `<p class="no-results">No models match "${this._escape(this._searchQuery)}".</p>`;
+        : `<p class="no-results">${this._t('models.noMatchQuery').replace('{q}', this._escape(this._searchQuery))}</p>`;
     }
     return `
       <div class="model-idle-hint">
-        <p>Click <strong>Refresh NVIDIA Models</strong> above to load all available chat models from your NVIDIA NIM account.</p>
+        <p>${this._t('models.idleHint').replace('{refresh}', '<strong>' + this._t('models.refreshNim') + '</strong>')}</p>
       </div>`;
   },
 
@@ -300,9 +303,9 @@ window.KairosModelsView = {
         </div>
         <div class="model-id-row">${this._escape(m.id)}</div>
         <div class="model-card-footer">
-          <span class="status-indicator online">● Live</span>
+          <span class="status-indicator online">● ${this._t('models.live')}</span>
           <button class="btn btn-sm ${isActive ? 'btn-gold' : 'btn-secondary'} btn-set-model" data-id="${this._escape(m.id)}">
-            ${isActive ? KairosIcons.get('check', 12, { strokeWidth: 3 }) + ' Active' : 'Activate'}
+            ${isActive ? KairosIcons.get('check', 12, { strokeWidth: 3 }) + this._t('models.active') : this._t('models.activate')}
           </button>
         </div>
       </div>`;
@@ -317,17 +320,17 @@ window.KairosModelsView = {
             <h3>${this._escape(m.name)}</h3>
             <span class="provider-pill" style="border-color:${provider.color}33;color:${provider.color};">${provider.label}</span>
           </div>
-          <span class="badge ${provider.id === 'local' ? 'badge-green' : 'badge-purple'}">${provider.id === 'local' ? 'Local' : 'Cloud'}</span>
+          <span class="badge ${provider.id === 'local' ? 'badge-green' : 'badge-purple'}">${provider.id === 'local' ? this._t('models.local') : this._t('models.cloud')}</span>
         </div>
         <div class="model-specs">
-          <div class="spec-item"><div class="spec-label">Context</div><div class="spec-value">${m.ctx}</div></div>
-          <div class="spec-item"><div class="spec-label">Pricing</div><div class="spec-value">${m.pricing}</div></div>
-          <div class="spec-item"><div class="spec-label">Best for</div><div class="spec-value">${m.best}</div></div>
+          <div class="spec-item"><div class="spec-label">${this._t('models.specContext')}</div><div class="spec-value">${m.ctx}</div></div>
+          <div class="spec-item"><div class="spec-label">${this._t('models.specPricing')}</div><div class="spec-value">${m.pricing}</div></div>
+          <div class="spec-item"><div class="spec-label">${this._t('models.specBestFor')}</div><div class="spec-value">${m.best}</div></div>
         </div>
         <div class="model-card-footer">
-          <span class="status-indicator ${provider.id === 'local' ? 'local' : 'online'}">● ${provider.id === 'local' ? 'Offline' : 'API'}</span>
+          <span class="status-indicator ${provider.id === 'local' ? 'local' : 'online'}">● ${provider.id === 'local' ? this._t('models.offline') : this._t('models.api')}</span>
           <button class="btn btn-sm ${isActive ? 'btn-gold' : 'btn-secondary'} btn-set-model" data-id="${this._escape(m.id)}">
-            ${isActive ? KairosIcons.get('check', 12, { strokeWidth: 3 }) + ' Active' : 'Activate'}
+            ${isActive ? KairosIcons.get('check', 12, { strokeWidth: 3 }) + this._t('models.active') : this._t('models.activate')}
           </button>
         </div>
       </div>`;

@@ -9,6 +9,8 @@ const AgentsView = (() => {
   let _streaming = false;
   let _abortController = null;
   let _currentCategory = 'All';
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
+  const _catLabel = (cat) => ({ All: t('agents.catAll'), Career: t('agents.catCareer'), Technical: t('agents.catTechnical'), Writing: t('agents.catWriting'), Productivity: t('agents.catProductivity'), General: t('agents.catGeneral') }[cat] || cat);
 
   const CATEGORIES = ['All', 'Career', 'Technical', 'Writing', 'Productivity', 'General'];
 
@@ -21,7 +23,7 @@ const AgentsView = (() => {
         <!-- Sidebar -->
         <aside class="agents-sidebar">
           <div class="agents-sidebar-header">
-            <h2 class="agents-sidebar-title">AI Agents</h2>
+            <h2 class="agents-sidebar-title">${t('agents.title')}</h2>
             <span class="badge-count">${agents.length}</span>
           </div>
 
@@ -29,7 +31,7 @@ const AgentsView = (() => {
             ${CATEGORIES.map(
               (cat) => `
               <button class="agent-cat-btn ${_currentCategory === cat ? 'active' : ''}" data-cat="${cat}">
-                ${cat}
+                ${_catLabel(cat)}
               </button>`
             ).join('')}
           </div>
@@ -54,7 +56,7 @@ const AgentsView = (() => {
       _currentCategory === 'All' ? agents : agents.filter((a) => a.category === _currentCategory);
 
     if (filtered.length === 0) {
-      return `<div class="agents-list-empty">No agents in this category.</div>`;
+      return `<div class="agents-list-empty">${t('agents.noneInCategory')}</div>`;
     }
 
     return filtered
@@ -66,7 +68,7 @@ const AgentsView = (() => {
           <div class="agent-list-name">${escapeHtml(agent.name)}</div>
           <div class="agent-list-cat">${escapeHtml(agent.category)}</div>
         </div>
-        ${agent.pinned ? '<div class="agent-pin-dot" title="Pinned"></div>' : ''}
+        ${agent.pinned ? `<div class="agent-pin-dot" title="${t('agents.pinned')}"></div>` : ''}
       </div>
     `
       )
@@ -78,8 +80,8 @@ const AgentsView = (() => {
     if (!agent) {
       return `<div class="agents-empty-state">
         <div class="empty-icon">${KairosIcons.get('robot', 48)}</div>
-        <h3>Select an Agent</h3>
-        <p>Choose an AI agent from the sidebar to get started</p>
+        <h3>${t('agents.selectAgent')}</h3>
+        <p>${t('agents.selectHint')}</p>
       </div>`;
     }
 
@@ -100,15 +102,15 @@ const AgentsView = (() => {
               <div class="agent-detail-model-row">
                 <span class="agent-model-chip"><span class="agent-model-dot"></span>${escapeHtml(agent.defaultModel.split('/').pop())}</span>
                 <span class="agent-temp-chip">${KairosIcons.get('thermometer', 12)} ${agent.temperature}</span>
-                ${agent.memory ? `<span class="agent-feat-chip">${KairosIcons.get('brain', 12)} Memory</span>` : ''}
-                ${(agent.tools || []).length ? `<span class="agent-feat-chip">${KairosIcons.get('wrench', 12)} ${agent.tools.length} Tool${agent.tools.length > 1 ? 's' : ''}</span>` : ''}
+                ${agent.memory ? `<span class="agent-feat-chip">${KairosIcons.get('brain', 12)} ${t('agents.memory')}</span>` : ''}
+                ${(agent.tools || []).length ? `<span class="agent-feat-chip">${KairosIcons.get('wrench', 12)} ${t('agents.tools').replace('{n}', agent.tools.length)}</span>` : ''}
               </div>
             </div>
           </div>
 
           <!-- Capabilities -->
           <div class="agent-capabilities">
-            <div class="agent-cap-label">Capabilities</div>
+            <div class="agent-cap-label">${t('agents.capabilities')}</div>
             <div class="agent-cap-chips">
               ${(agent.capabilities || []).map((c) => `<span class="agent-cap-chip">${escapeHtml(c)}</span>`).join('')}
             </div>
@@ -117,13 +119,13 @@ const AgentsView = (() => {
           <!-- Action Row -->
           <div class="agent-action-row">
             <button class="btn-agent-action primary" id="btn-agent-new-chat" data-agent-id="${agent.id}">
-              ${KairosIcons.get('plus', 13)} New Conversation
+              ${KairosIcons.get('plus', 13)} ${t('agents.newConversation')}
             </button>
             <button class="btn-agent-action" id="btn-agent-clear" data-agent-id="${agent.id}">
-              ${KairosIcons.get('trash', 13)} Clear History
+              ${KairosIcons.get('trash', 13)} ${t('agents.clearHistory')}
             </button>
             <button class="btn-agent-action ${agent.pinned ? 'active' : ''}" id="btn-agent-pin" data-agent-id="${agent.id}">
-              ${KairosIcons.get('pin', 13)} ${agent.pinned ? 'Pinned' : 'Pin'}
+              ${KairosIcons.get('pin', 13)} ${agent.pinned ? t('agents.pinned') : t('agents.pin')}
             </button>
           </div>
         </div>
@@ -136,8 +138,8 @@ const AgentsView = (() => {
             <div class="agent-chat-welcome">
               <div class="agent-chat-welcome-avatar">${KairosIcons.get(agent.avatar, 32)}</div>
               <div class="agent-chat-welcome-text">
-                <strong>${escapeHtml(agent.name)}</strong> is ready to help.
-                <br>Start a conversation below.
+                <strong>${escapeHtml(agent.name)}</strong> ${t('agents.readyToHelp')}
+                <br>t('agents.startBelow')
               </div>
             </div>
           `
@@ -151,7 +153,7 @@ const AgentsView = (() => {
             <textarea
               class="agent-chat-input"
               id="agent-chat-input"
-              placeholder="Message ${escapeHtml(agent.name)}…"
+              placeholder="${t('agents.messagePlaceholder').replace('{name}', escapeHtml(agent.name))} ${escapeHtml(agent.name)}…"
               rows="1"
             ></textarea>
             <button class="agent-send-btn" id="btn-agent-send" data-agent-id="${agent.id}">
@@ -161,7 +163,7 @@ const AgentsView = (() => {
               </svg>
             </button>
           </div>
-          <div class="agent-chat-hint">Press <kbd>Enter</kbd> to send · <kbd>Shift+Enter</kbd> for new line</div>
+          <div class="agent-chat-hint">${t('agents.chatHint').replace('{enter}', '<kbd>Enter</kbd>').replace('{shift}', '<kbd>Shift+Enter</kbd>')}</div>
         </div>
       </div>
     `;
@@ -173,7 +175,7 @@ const AgentsView = (() => {
       <div class="agent-msg ${isUser ? 'agent-msg-user' : 'agent-msg-ai'}">
         <div class="agent-msg-bubble">
           <div class="agent-msg-content">${escapeHtml(msg.content)}</div>
-          ${msg.tokens ? `<div class="agent-msg-meta">${msg.tokens} tokens</div>` : ''}
+          ${msg.tokens ? `<div class="agent-msg-meta">${t('agents.tokenCount').replace('{n}', msg.tokens)}</div>` : ''}
         </div>
       </div>
     `;
@@ -259,7 +261,7 @@ const AgentsView = (() => {
 
     const settings = Store.getSettings();
     if (!settings.apiKey) {
-      showToast('Please set your API key in Settings first.', 'warning');
+      showToast(t('agents.needApiKey'), 'warning');
       return;
     }
 
@@ -298,7 +300,7 @@ const AgentsView = (() => {
       if (!rateLimitCheck.allowed) {
         const retryMinutes = Math.ceil(rateLimitCheck.retryAfter / 60);
         showToast(
-          `Rate limit exceeded. ${rateLimitCheck.reason}. Try again in ${retryMinutes} minute${retryMinutes > 1 ? 's' : ''}.`,
+          `${t('agents.rateLimit').replace('{reason}', rateLimitCheck.reason).replace('{n}', retryMinutes)}`,
           'error'
         );
         return;
@@ -315,7 +317,7 @@ const AgentsView = (() => {
       const budgetCheck = await window.cvgenie.budget.check(userId, estimate.estimatedCost);
       if (!budgetCheck.allowed) {
         showToast(
-          `Budget limit reached. ${budgetCheck.reason}. Current: $${budgetCheck.current}, Limit: $${budgetCheck.limit}`,
+          `${t('agents.budgetLimit').replace('{reason}', budgetCheck.reason).replace('{cur}', '$' + budgetCheck.current).replace('{lim}', '$' + budgetCheck.limit)}`,
           'error'
         );
         return;
@@ -333,7 +335,7 @@ const AgentsView = (() => {
         const budgetSummary = await window.cvgenie.budget.getSummary(userId);
         const confirmed = await window.CostConfirmation.show(estimate, budgetSummary);
         if (!confirmed) {
-          showToast('Agent chat cancelled', 'info');
+          showToast(t('agents.chatCancelled'), 'info');
           return;
         }
       }
@@ -341,7 +343,7 @@ const AgentsView = (() => {
       // Record rate limit usage
       await window.cvgenie.rateLimit.record(userId, 'agentChat');
     } catch (e) {
-      showToast(`Error: ${e.message}`, 'error');
+      showToast(`${t('agents.errorPrefix')}: ${e.message}`, 'error');
       return;
     }
     // ────────────────────────────────────────────────────────────────────────
