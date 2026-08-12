@@ -47,6 +47,8 @@
     temperatureValue: $('#temperature-value'),
     linkNvidia: $('#link-nvidia'),
 
+    userProfileName: $('#user-profile-name'),
+
     photoFileInput: $('#photo-file-input'),
     btnUploadPhoto: $('#btn-upload-photo'),
     btnRemovePhoto: $('#btn-remove-photo'),
@@ -211,6 +213,7 @@
     // User is authenticated, set current user in store and proceed
     console.log('[App] User authenticated:', currentUser.username);
     Store.setCurrentUser(currentUser.id);
+    if (dom.userProfileName) dom.userProfileName.textContent = currentUser.username;
     // Views need the identity, not just the id — the home dashboard was
     // hardcoded to greet "Alex" because the signed-in user was never put
     // anywhere a view could read it.
