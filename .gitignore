@@ -41,3 +41,4 @@ npm-debug.log*
 playwright-report/
 test-results/
 semgrep-results*.json
+coverage/
