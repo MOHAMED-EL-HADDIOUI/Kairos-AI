@@ -111,4 +111,94 @@ describe('KairosDatabase', () => {
     const version = db.getSchemaVersion();
     expect(version).toBe(3); // v3: Added rate limiting and cost control tables
   });
+
+  test('returns a failure instead of throwing for an invalid SELECT', () => {
+    const result = db.query('SELECT * FROM nonexistent_table', []);
+    expect(result.success).toBe(false);
+    expect(result.error).toBeTruthy();
+    expect(result.rows).toEqual([]);
+  });
+
+  test('retries a SELECT after SQLITE_BUSY and succeeds', () => {
+    const originalPrepare = db.db.prepare.bind(db.db);
+    let calls = 0;
+    db.db.prepare = (sql) => {
+      calls++;
+      if (calls === 1) {
+        const busy = new Error('database is locked');
+        busy.code = 'SQLITE_BUSY';
+        throw busy;
+      }
+      return originalPrepare(sql);
+    };
+    try {
+      const result = db.query('SELECT COUNT(*) as count FROM users', []);
+      expect(result.success).toBe(true);
+      expect(result.rows[0].count).toBeGreaterThan(0);
+      expect(calls).toBe(2);
+    } finally {
+      db.db.prepare = originalPrepare;
+    }
+  });
+
+  test('surrenders with the busy error after repeated SQLITE_BUSY on a SELECT', () => {
+    const originalPrepare = db.db.prepare.bind(db.db);
+    db.db.prepare = () => {
+      const busy = new Error('database is locked');
+      busy.code = 'SQLITE_BUSY';
+      throw busy;
+    };
+    try {
+      const result = db.query('SELECT 1', []);
+      expect(result.success).toBe(false);
+      expect(result.error).toBe('database is locked');
+    } finally {
+      db.db.prepare = originalPrepare;
+    }
+  });
+
+  test('retries a write after SQLITE_BUSY and succeeds', () => {
+    const originalPrepare = db.db.prepare.bind(db.db);
+    let calls = 0;
+    db.db.prepare = (sql) => {
+      if (sql.includes('INSERT INTO users')) {
+        calls++;
+        if (calls === 1) {
+          const busy = new Error('database is locked');
+          busy.code = 'SQLITE_BUSY';
+          throw busy;
+        }
+      }
+      return originalPrepare(sql);
+    };
+    try {
+      const result = db.run('INSERT INTO users (username) VALUES (?)', ['busy-user']);
+      expect(result.success).toBe(true);
+      expect(result.changes).toBe(1);
+      expect(calls).toBe(2);
+    } finally {
+      db.db.prepare = originalPrepare;
+    }
+  });
+
+  test('writes a restorable backup to a valid destination', async () => {
+    const destPath = path.join(__dirname, 'backup-test.db');
+    try {
+      const result = await db.backup(destPath);
+      expect(result.success).toBe(true);
+      expect(result.path).toBe(destPath);
+      expect(fs.existsSync(destPath)).toBe(true);
+
+      expect(() => fs.statSync(destPath).size).not.toThrow();
+    } finally {
+      if (fs.existsSync(destPath)) fs.unlinkSync(destPath);
+    }
+  });
+
+  test('fails cleanly when the backup destination is invalid', async () => {
+    const destPath = path.join(__dirname, 'missing-dir', 'nested', 'out.db');
+    const result = await db.backup(destPath);
+    expect(result.success).toBe(false);
+    expect(result.error).toBeTruthy();
+  });
 });

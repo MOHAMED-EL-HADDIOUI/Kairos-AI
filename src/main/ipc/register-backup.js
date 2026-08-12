@@ -1,10 +1,15 @@
-const { isBackupDestAllowed } = require('../lib/path-guard');
+﻿const { isBackupDestAllowed } = require('../lib/path-guard');
 
 /**
  * Backup & restore handlers. Every operation requires a session and every
  * path is confined to userData/backups or the allowed temp directory.
  */
-module.exports = function registerBackupIpc({ ipcMain, backupService, sessionUserId }) {
+module.exports = function registerBackupIpc({
+  ipcMain,
+  backupService,
+  sessionUserId,
+  isPathAllowed: isBackupDestAllowedFn = isBackupDestAllowed,
+}) {
   /**
    * Create manual backup
    * Returns: { success: boolean, path?: string, metadata?: object, error?: string }
@@ -40,7 +45,7 @@ module.exports = function registerBackupIpc({ ipcMain, backupService, sessionUse
   ipcMain.handle('backup:restore', async (event, backupPath) => {
     try {
       if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
-      if (!isBackupDestAllowed(backupPath)) return { success: false, error: 'Path not allowed' };
+      if (!isBackupDestAllowedFn(backupPath)) return { success: false, error: 'Path not allowed' };
       return await backupService.restoreFromBackup(backupPath);
     } catch (error) {
       console.error('[IPC] backup:restore error:', error);
@@ -55,7 +60,7 @@ module.exports = function registerBackupIpc({ ipcMain, backupService, sessionUse
   ipcMain.handle('backup:delete', async (event, backupPath) => {
     try {
       if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
-      if (!isBackupDestAllowed(backupPath)) return { success: false, error: 'Path not allowed' };
+      if (!isBackupDestAllowedFn(backupPath)) return { success: false, error: 'Path not allowed' };
       return await backupService.deleteBackup(backupPath);
     } catch (error) {
       console.error('[IPC] backup:delete error:', error);
@@ -70,7 +75,7 @@ module.exports = function registerBackupIpc({ ipcMain, backupService, sessionUse
   ipcMain.handle('backup:export', async (event, { destPath, compress }) => {
     try {
       if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
-      if (typeof destPath !== 'string' || !isBackupDestAllowed(destPath)) {
+      if (typeof destPath !== 'string' || !isBackupDestAllowedFn(destPath)) {
         return { success: false, error: 'Path not allowed' };
       }
       return await backupService.exportDatabase(destPath, compress);
@@ -87,7 +92,7 @@ module.exports = function registerBackupIpc({ ipcMain, backupService, sessionUse
   ipcMain.handle('backup:import', async (event, sourcePath) => {
     try {
       if (!sessionUserId(event)) return { success: false, error: 'Not authenticated' };
-      if (!isBackupDestAllowed(sourcePath)) return { success: false, error: 'Path not allowed' };
+      if (!isBackupDestAllowedFn(sourcePath)) return { success: false, error: 'Path not allowed' };
       return await backupService.importDatabase(sourcePath);
     } catch (error) {
       console.error('[IPC] backup:import error:', error);
