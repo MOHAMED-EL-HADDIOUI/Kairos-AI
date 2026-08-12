@@ -9,104 +9,106 @@ const DocumentStudioView = (() => {
   let _streaming = false;
   let _generatedContent = '';
 
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
+
   const DOC_TYPES = [
     {
       id: 'resume',
-      name: 'Executive Resume',
+      name: t('documentStudio.docNameResume'),
       icon: 'document',
       category: 'Career',
-      desc: 'ATS-tailored LaTeX / MD resume',
+      desc: t('documentStudio.docDescResume'),
     },
     {
       id: 'cover-letter',
-      name: 'Cover Letter',
+      name: t('documentStudio.docNameCoverLetter'),
       icon: 'mail',
       category: 'Career',
-      desc: 'Personalized application cover letter',
+      desc: t('documentStudio.docDescCoverLetter'),
     },
     {
       id: 'portfolio',
-      name: 'Developer Portfolio',
+      name: t('documentStudio.docNamePortfolio'),
       icon: 'palette',
       category: 'Career',
-      desc: 'Project case study & showcase',
+      desc: t('documentStudio.docDescPortfolio'),
     },
     {
       id: 'linkedin',
-      name: 'LinkedIn Profile',
+      name: t('documentStudio.docNameLinkedin'),
       icon: 'link',
       category: 'Career',
-      desc: 'Headline & About section optimization',
+      desc: t('documentStudio.docDescLinkedin'),
     },
     {
       id: 'rec-letter',
-      name: 'Recommendation Letter',
+      name: t('documentStudio.docNameRecLetter'),
       icon: 'scroll',
       category: 'Career',
-      desc: 'Professional endorsement draft',
+      desc: t('documentStudio.docDescRecLetter'),
     },
     {
       id: 'motivation',
-      name: 'Motivation Letter',
+      name: t('documentStudio.docNameMotivation'),
       icon: 'target',
       category: 'Career',
-      desc: 'Academic / Fellowship statement',
+      desc: t('documentStudio.docDescMotivation'),
     },
     {
       id: 'proposal',
-      name: 'Project Proposal',
+      name: t('documentStudio.docNameProposal'),
       icon: 'briefcase',
       category: 'Business',
-      desc: 'Client proposal & deliverables scope',
+      desc: t('documentStudio.docDescProposal'),
     },
     {
       id: 'business-plan',
-      name: 'Business Plan',
+      name: t('documentStudio.docNameBusinessPlan'),
       icon: 'chart',
       category: 'Business',
-      desc: 'Executive summary & market strategy',
+      desc: t('documentStudio.docDescBusinessPlan'),
     },
     {
       id: 'tech-doc',
-      name: 'Technical Spec',
+      name: t('documentStudio.docNameTechDoc'),
       icon: 'settings',
       category: 'Engineering',
-      desc: 'Architecture & technical design doc',
+      desc: t('documentStudio.docDescTechDoc'),
     },
     {
       id: 'api-doc',
-      name: 'API Reference',
+      name: t('documentStudio.docNameApiDoc'),
       icon: 'plug',
       category: 'Engineering',
-      desc: 'Endpoint schemas & code examples',
+      desc: t('documentStudio.docDescApiDoc'),
     },
     {
       id: 'readme',
-      name: 'GitHub README',
+      name: t('documentStudio.docNameReadme'),
       icon: 'github',
       category: 'Engineering',
-      desc: 'Open-source project README.md',
+      desc: t('documentStudio.docDescReadme'),
     },
     {
       id: 'presentation',
-      name: 'Slide Presentation',
+      name: t('documentStudio.docNamePresentation'),
       icon: 'monitor',
       category: 'Business',
-      desc: 'Markdown / Marp slide outline',
+      desc: t('documentStudio.docDescPresentation'),
     },
     {
       id: 'meeting-notes',
-      name: 'Meeting Notes',
+      name: t('documentStudio.docNameMeetingNotes'),
       icon: 'edit',
       category: 'Productivity',
-      desc: 'Structured summary & action items',
+      desc: t('documentStudio.docDescMeetingNotes'),
     },
     {
       id: 'reports',
-      name: 'Status Report',
+      name: t('documentStudio.docNameReports'),
       icon: 'trendUp',
       category: 'Productivity',
-      desc: 'Weekly progress & KPI summary',
+      desc: t('documentStudio.docDescReports'),
     },
   ];
 
@@ -116,8 +118,8 @@ const DocumentStudioView = (() => {
         <!-- Document Type Selector Sidebar -->
         <aside class="doc-type-sidebar" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-3); overflow-y: auto;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-3);">
-            <h3 style="font-size: var(--text-sm); font-weight: var(--fw-semi); color: var(--k-t2);">Document Studio</h3>
-            <span class="badge-count" style="background: var(--k-violet-dim); color: var(--k-violet-light); padding: 2px 6px; border-radius: var(--r-full); font-size: 10px;">${DOC_TYPES.length} Types</span>
+            <h3 style="font-size: var(--text-sm); font-weight: var(--fw-semi); color: var(--k-t2);">${t('documentStudio.title')}</h3>
+            <span class="badge-count" style="background: var(--k-violet-dim); color: var(--k-violet-light); padding: 2px 6px; border-radius: var(--r-full); font-size: 10px;">${t('documentStudio.typesCount').replace('{n}', DOC_TYPES.length)}</span>
           </div>
 
           <div class="doc-type-list" style="display: flex; flex-direction: column; gap: var(--sp-2);">
@@ -148,42 +150,42 @@ const DocumentStudioView = (() => {
             </div>
 
             <div class="form-group">
-              <label class="form-label" style="font-size: var(--text-xs); color: var(--k-t2); font-weight: var(--fw-medium);">Document Title / Target</label>
-              <input id="ds-title" class="form-input" placeholder="e.g. Senior AI Engineer Resume / Q3 System Architecture" style="width: 100%; padding: 8px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1);" />
+              <label class="form-label" style="font-size: var(--text-xs); color: var(--k-t2); font-weight: var(--fw-medium);">${t('documentStudio.labelTitle')}</label>
+              <input id="ds-title" class="form-input" placeholder="${t('documentStudio.phTitle')}" style="width: 100%; padding: 8px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1);" />
             </div>
 
             <div class="form-group">
-              <label class="form-label" style="font-size: var(--text-xs); color: var(--k-t2); font-weight: var(--fw-medium);">Context & Core Details</label>
-              <textarea id="ds-context" class="form-input" rows="6" placeholder="Paste requirements, outline points, or key inputs..." style="width: 100%; padding: 8px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); resize: vertical;"></textarea>
+              <label class="form-label" style="font-size: var(--text-xs); color: var(--k-t2); font-weight: var(--fw-medium);">${t('documentStudio.labelContext')}</label>
+              <textarea id="ds-context" class="form-input" rows="6" placeholder="${t('documentStudio.phContext')}" style="width: 100%; padding: 8px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); resize: vertical;"></textarea>
             </div>
 
             <div class="form-group">
-              <label class="form-label" style="font-size: var(--text-xs); color: var(--k-t2); font-weight: var(--fw-medium);">Target Tone & Format</label>
+              <label class="form-label" style="font-size: var(--text-xs); color: var(--k-t2); font-weight: var(--fw-medium);">${t('documentStudio.labelFormat')}</label>
               <select id="ds-format" class="form-input" style="width: 100%; padding: 8px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1);">
-                <option value="markdown">Markdown (.md)</option>
-                <option value="latex">LaTeX Code (.tex)</option>
-                <option value="plain">Plain Text (.txt)</option>
-                <option value="html">HTML Output (.html)</option>
+                <option value="markdown">${t('documentStudio.fmtMarkdown')}</option>
+                <option value="latex">${t('documentStudio.fmtLatex')}</option>
+                <option value="plain">${t('documentStudio.fmtPlain')}</option>
+                <option value="html">${t('documentStudio.fmtHtml')}</option>
               </select>
             </div>
 
             <button class="btn-hub-action" id="btn-ds-generate" style="margin-top: auto; padding: 10px; background: linear-gradient(135deg, var(--k-violet) 0%, var(--k-gold) 100%); color: #fff; font-weight: var(--fw-semi); border: none; border-radius: var(--r-md); cursor: pointer;">
-              ${KairosIcons.get('sparkle', 14)} Generate ${getActiveDocType().name}
+              ${KairosIcons.get('sparkle', 14)} ${t('documentStudio.genBtn').replace('{n}', getActiveDocType().name)}
             </button>
           </section>
 
           <!-- Output Preview & Export -->
           <section class="doc-output-panel" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); display: flex; flex-direction: column;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-3); border-bottom: 1px solid var(--k-border); padding-bottom: var(--sp-2);">
-              <span style="font-size: var(--text-xs); font-weight: var(--fw-semi); color: var(--k-t3);">Live Studio Preview</span>
+              <span style="font-size: var(--text-xs); font-weight: var(--fw-semi); color: var(--k-t3);">${t('documentStudio.previewLabel')}</span>
               <div style="display: flex; gap: 8px;">
-                <button class="btn-contact-action" id="btn-ds-copy" style="padding: 4px 10px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer;">${KairosIcons.get('clipboard', 13)} Copy</button>
-                <button class="btn-contact-action" id="btn-ds-download" style="padding: 4px 10px; background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-sm); color: var(--k-violet-light); cursor: pointer;">${KairosIcons.get('download', 13)} Export File</button>
+                <button class="btn-contact-action" id="btn-ds-copy" style="padding: 4px 10px; background: var(--k-s2); border: 1px solid var(--k-border); border-radius: var(--r-sm); color: var(--k-t1); cursor: pointer;">${KairosIcons.get('clipboard', 13)} ${t('documentStudio.copyBtn')}</button>
+                <button class="btn-contact-action" id="btn-ds-download" style="padding: 4px 10px; background: var(--k-violet-dim); border: 1px solid var(--k-violet); border-radius: var(--r-sm); color: var(--k-violet-light); cursor: pointer;">${KairosIcons.get('download', 13)} ${t('documentStudio.exportBtn')}</button>
               </div>
             </div>
 
             <div class="doc-output-body" id="ds-output-body" style="flex: 1; overflow-y: auto; background: var(--k-s2); padding: var(--sp-3); border-radius: var(--r-sm); font-family: var(--font-mono); font-size: var(--text-xs); line-height: 1.6; color: var(--k-t1); white-space: pre-wrap;">
-              ${_generatedContent ? escapeHtml(_generatedContent) : `Select a document type, enter your details, and click Generate.`}
+              ${_generatedContent ? escapeHtml(_generatedContent) : `${t('documentStudio.emptyHint')}`}
             </div>
           </section>
         </main>
@@ -213,7 +215,7 @@ const DocumentStudioView = (() => {
       btnCopy.addEventListener('click', () => {
         if (_generatedContent) {
           navigator.clipboard.writeText(_generatedContent);
-          showToast('Copied document content to clipboard!', 'success');
+          showToast(t('documentStudio.toastCopied'), 'success');
         }
       });
     }
@@ -241,7 +243,7 @@ const DocumentStudioView = (() => {
 
     const settings = Store.getSettings();
     if (!settings.apiKey) {
-      showToast('API Key required in Settings.', 'warning');
+      showToast(t('documentStudio.toastApiKey'), 'warning');
       return;
     }
 
@@ -256,7 +258,7 @@ Instructions:
 - Do NOT use dummy placeholders like [Insert Name]. Craft a complete high-impact draft.`;
 
     const body = container.querySelector('#ds-output-body');
-    if (body) body.textContent = 'Generating document…';
+    if (body) body.textContent = t('documentStudio.generating');
 
     _streaming = true;
     _generatedContent = '';
@@ -278,8 +280,8 @@ Instructions:
         }
       );
     } catch (e) {
-      showToast(`Error: ${e.message}`, 'error');
-      if (body && !_generatedContent) body.textContent = `Error: ${e.message}`;
+      showToast(`${t('documentStudio.toastError')}: ${e.message}`, 'error');
+      if (body && !_generatedContent) body.textContent = `${t('documentStudio.toastError')}: ${e.message}`;
     } finally {
       _streaming = false;
     }
