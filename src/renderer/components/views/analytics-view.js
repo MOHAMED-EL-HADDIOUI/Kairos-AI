@@ -247,7 +247,7 @@ window.KairosAnalyticsView = {
         const labels = DAYS.map((d, i) => {
           const w = weekly.find((x) => String(x.dow) === String(i));
           const tokens = w ? Number(w.tokens) : 0;
-          return `<span title="${tokens.toLocaleString()} ${this._t('analytics.tokensUnit')}">${d}</span>`;
+          return `<span title="${tokens.toLocaleString()} ${this._t('analytics.tokensUnit')}">${this._t('analytics.day' + d)}</span>`;
         }).join('');
         weeklyEl.innerHTML = `<div style="width: 100%; height: 180px; position: relative;">${this._areaChart(weekly)}</div><div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--k-t3); margin-top: 8px;">${labels}</div>`;
       } else {

@@ -110,11 +110,7 @@ window.KairosOnboardingView = {
             ).join('')}
           </div>
           <div class="ob-hint">${escapeHtml(
-            chosenLang === 'fr'
-              ? "L'interface s'affichera en Français."
-              : chosenLang === 'ar'
-                ? 'ستظهر الواجهة باللغة العربية.'
-                : 'The interface will be displayed in English.'
+            this._t('onboarding.interfaceHint')
           )}</div>
         `;
       }

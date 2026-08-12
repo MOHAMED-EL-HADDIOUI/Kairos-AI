@@ -1,28 +1,28 @@
-// Kairos AI — Job Application Pipeline View (v5.0)
+﻿// Kairos AI â€” Job Application Pipeline View (v5.0)
 //
 // UI/UX overhaul. What this pass addresses, in the order the problems mattered:
 //
-//   1. Emoji were doing structural work. The five pipeline stages — the single
-//      most important vocabulary on this screen — were labelled with 🔖 📬 🎤
-//      🎉 📁. Emoji render differently on every OS, are read aloud verbatim by
+//   1. Emoji were doing structural work. The five pipeline stages â€” the single
+//      most important vocabulary on this screen â€” were labelled with ðŸ”– ðŸ“¬ ðŸŽ¤
+//      ðŸŽ‰ ðŸ“. Emoji render differently on every OS, are read aloud verbatim by
 //      screen readers ("bookmark tab", "party popper") and cannot inherit
 //      stroke weight or colour. They are now SVG, drawn from the same 24px
 //      stroke set as the rest of the app.
 //   2. "Avg Candidate Match" was dishonest. It divided the sum of match scores
 //      by the total number of applications, counting every unscored row as a
-//      zero — so adding a job you had not scored yet visibly dropped your
+//      zero â€” so adding a job you had not scored yet visibly dropped your
 //      average. It now averages only the rows that carry a score, and hides
 //      itself when none do.
 //   3. An empty pipeline showed five columns of "Drop card here or click +".
 //      A first-time user got a scaffold with no explanation and no obvious
 //      first move. There is now a real empty state with one primary action.
-//   4. Destructive delete was a native confirm() — a modal interrupt for an
+//   4. Destructive delete was a native confirm() â€” a modal interrupt for an
 //      action that is trivially reversible. Replaced with immediate delete
 //      plus a 6-second Undo toast, matching the Chat view.
 //   5. Validation was an alert(). Errors now appear beneath the field that
 //      caused them, the field is marked aria-invalid, and focus moves to it.
 //   6. Drag-and-drop was the only way to change a stage. Keyboard users could
-//      not move a card at all. Cards now respond to ←/→ to shift stage.
+//      not move a card at all. Cards now respond to â†/â†’ to shift stage.
 //
 // XSS: all user content escaped via _escape().
 window.KairosJobTrackerView = {
@@ -42,7 +42,7 @@ window.KairosJobTrackerView = {
     { id: 'rejected', title: this._t('jobTracker.stageClosed'), subtitle: this._t('jobTracker.stageClosedSub') },
   ],
 
-  // Line icons, 24px grid, stroke-based — one visual language with the sidebar
+  // Line icons, 24px grid, stroke-based â€” one visual language with the sidebar
   // and every other view.
   _stageIcons: {
     wishlist: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
@@ -78,7 +78,7 @@ window.KairosJobTrackerView = {
     container.innerHTML = `
       <div class="view-container job-tracker-view">
 
-        <!-- ── Header ─────────────────────────────────────────────── -->
+        <!-- â”€â”€ Header â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
         <div class="tracker-header glass-card">
           <div class="tracker-header-content">
             <div class="tracker-header-title">
@@ -136,12 +136,12 @@ window.KairosJobTrackerView = {
           </div>
         </div>
 
-        <!-- ── Metrics ────────────────────────────────────────────── -->
+        <!-- â”€â”€ Metrics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
         <div class="tracker-metrics-grid k-stagger" id="tracker-stats">
           ${this._renderStats(jobs)}
         </div>
 
-        <!-- ── Pipeline ───────────────────────────────────────────── -->
+        <!-- â”€â”€ Pipeline â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
         <div class="pipeline-viewport">
           ${
             jobs.length === 0
@@ -152,7 +152,7 @@ window.KairosJobTrackerView = {
           }
         </div>
 
-        <!-- ── Add / edit dialog ──────────────────────────────────── -->
+        <!-- â”€â”€ Add / edit dialog â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
         <div class="job-modal-overlay" id="job-modal" hidden aria-hidden="true">
           <div class="job-modal glass-card-elevated" role="dialog" aria-labelledby="job-modal-title" aria-modal="true">
             <div class="job-modal-header">
@@ -190,7 +190,7 @@ window.KairosJobTrackerView = {
                 </div>
                 <div class="field">
                   <label class="input-label" for="job-salary">${this._t('jobTracker.compensationLabel')}</label>
-                  <input type="text" id="job-salary" class="text-input input-enhanced" placeholder="e.g. £120k – £150k + equity"/>
+                  <input type="text" id="job-salary" class="text-input input-enhanced" placeholder="e.g. Â£120k â€“ Â£150k + equity"/>
                 </div>
               </div>
 
@@ -248,24 +248,24 @@ window.KairosJobTrackerView = {
     this._bindEvents(container, state, onNavigate);
   },
 
-  // ── Header summary ────────────────────────────────────────────────────────
+  // â”€â”€ Header summary â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // Replaces a fixed marketing sentence with the state of the pipeline. On an
   // empty board it says what the screen is for instead of describing features
   // the user has not reached yet.
   _headerSummary(jobs) {
     if (!jobs.length) {
-      return 'Every role you are chasing, on one board — stage, compensation, and what happens next.';
+      return this._t('jobTracker.emptyHint');
     }
     const counts = this._stages.map((s) => ({
       s,
       n: jobs.filter((j) => j.stage === s.id).length,
     }));
     const live = counts.filter((c) => c.n && c.s.id !== 'rejected');
-    if (!live.length) return `${jobs.length} archived · nothing active`;
-    return live.map((c) => `${c.n} ${c.s.title.toLowerCase()}`).join(' · ');
+    if (!live.length) return `${jobs.length} archived Â· nothing active`;
+    return live.map((c) => `${c.n} ${c.s.title.toLowerCase()}`).join(' Â· ');
   },
 
-  // ── Metrics ───────────────────────────────────────────────────────────────
+  // â”€â”€ Metrics â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   _renderStats(jobs) {
     const total = jobs.length;
@@ -274,7 +274,7 @@ window.KairosJobTrackerView = {
 
     // Only rows that carry a real score participate. Previously an unscored
     // application was averaged in as a zero, so the headline number fell every
-    // time the user added a job — the opposite of what the action means.
+    // time the user added a job â€” the opposite of what the action means.
     const scored = jobs.filter(
       (j) => j.matchScore !== undefined && j.matchScore !== null && j.matchScore !== ''
     );
@@ -310,26 +310,26 @@ window.KairosJobTrackerView = {
           '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>'
         ),
         value: total,
-        label: total === 1 ? 'Application' : 'Applications',
-        note: this._activeStageFilter === 'all' ? 'Showing all' : 'Show all',
+        label: total === 1 ? this._t('jobTracker.statApplication') : this._t('jobTracker.statApplications'),
+        note: this._activeStageFilter === 'all' ? this._t('jobTracker.showingAll') : this._t('jobTracker.showAll'),
       }),
       card({
         filter: 'interview',
         tone: 'gold',
         icon: svg(this._stageIcons.interview),
         value: interviewing,
-        label: 'Interviewing',
-        note: interviewing ? 'Filter to these' : 'None scheduled',
+        label: this._t('jobTracker.statInterviewing'),
+        note: interviewing ? this._t('jobTracker.filterToThese') : this._t('jobTracker.noneScheduled'),
       }),
       card({
         filter: 'offer',
         tone: 'green',
         icon: svg(this._stageIcons.offer),
         value: offers,
-        label: offers === 1 ? 'Offer' : 'Offers',
-        note: offers ? 'Filter to these' : 'None yet',
+        label: offers === 1 ? this._t('jobTracker.statOffer') : this._t('jobTracker.statOffers'),
+        note: offers ? this._t('jobTracker.filterToThese') : this._t('jobTracker.noneYet'),
       }),
-      // Suppressed entirely when nothing is scored — a "0%" placeholder reads
+      // Suppressed entirely when nothing is scored â€” a "0%" placeholder reads
       // as a bad result rather than as missing data.
       avgMatch === null
         ? card({
@@ -337,9 +337,9 @@ window.KairosJobTrackerView = {
             icon: svg(
               '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
             ),
-            value: '—',
-            label: 'Avg match',
-            note: 'Add a score to track',
+            value: 'â€”',
+            label: this._t('jobTracker.statAvgMatch'),
+            note: this._t('jobTracker.addScore'),
           })
         : card({
             tone: 'blue',
@@ -348,16 +348,16 @@ window.KairosJobTrackerView = {
             ),
             value: `${avgMatch}%`,
             label: 'Avg match',
-            note: `Across ${scored.length} scored`,
+            note: this._t('jobTracker.acrossScored').replace('{n}', scored.length),
           }),
     ].join('');
   },
 
-  // ── First run ─────────────────────────────────────────────────────────────
+  // â”€â”€ First run â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   // An empty board previously rendered five columns of dashed drop zones. That
   // is a scaffold, not an onboarding: it shows the machinery before the user
   // has any reason to care about it.
-  // Keeps the #kanban-board id — the board is still the region being described,
+  // Keeps the #kanban-board id â€” the board is still the region being described,
   // it just has nothing in it yet, and downstream code (and the e2e suite)
   // treats that id as "the pipeline surface".
   _renderFirstRun() {
@@ -372,7 +372,7 @@ window.KairosJobTrackerView = {
         </div>
         <h3 class="empty-state-title">${this._t('jobTracker.emptyTracked')}</h3>
         <p class="empty-state-description">
-          Add the first role you are chasing. Cards move left to right as you progress —
+          Add the first role you are chasing. Cards move left to right as you progress â€”
           drag them, or use the arrow keys when a card is focused.
         </p>
         <div class="tracker-first-run-stages" aria-hidden="true">
@@ -382,7 +382,7 @@ window.KairosJobTrackerView = {
             <span class="first-run-stage" style="--stage-color: var(--stage-${s.id});">
               ${this._stageIcon(s.id, 13)} ${s.title}
             </span>
-            ${i < this._stages.length - 1 ? '<span class="first-run-arrow">→</span>' : ''}
+            ${i < this._stages.length - 1 ? '<span class="first-run-arrow">â†’</span>' : ''}
           `
             )
             .join('')}
@@ -398,7 +398,7 @@ window.KairosJobTrackerView = {
     `;
   },
 
-  // ── Kanban ────────────────────────────────────────────────────────────────
+  // â”€â”€ Kanban â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   _filter(jobs) {
     const q = this._searchQuery.toLowerCase().trim();
@@ -512,7 +512,7 @@ window.KairosJobTrackerView = {
         ${
           job.notes
             ? `<div class="card-notes-preview">${this._escape(
-                job.notes.length > 80 ? job.notes.slice(0, 80) + '…' : job.notes
+                job.notes.length > 80 ? job.notes.slice(0, 80) + 'â€¦' : job.notes
               )}</div>`
             : ''
         }
@@ -541,7 +541,7 @@ window.KairosJobTrackerView = {
     `;
   },
 
-  // ── Table ─────────────────────────────────────────────────────────────────
+  // â”€â”€ Table â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   _renderTableView(jobs) {
     const filteredJobs = this._filter(jobs);
@@ -567,8 +567,8 @@ window.KairosJobTrackerView = {
               filteredJobs.length === 0
                 ? `<tr><td colspan="8" class="table-empty">${
                     this._searchQuery.trim()
-                      ? `Nothing matches “${this._escape(this._searchQuery)}”. Clear the filter to see all ${jobs.length}.`
-                      : 'No applications in this stage yet.'
+                      ? this._t('jobTracker.noMatches').replace('{q}', this._escape(this._searchQuery)).replace('{n}', jobs.length)
+                      : this._t('jobTracker.noStageJobs')
                   }</td></tr>`
                 : filteredJobs
                     .map((job) => {
@@ -593,10 +593,10 @@ window.KairosJobTrackerView = {
                               ${this._stageIcon(stageObj.id, 12)} ${stageObj.title}
                             </span>
                           </td>
-                          <td>${this._escape(job.location || '—')}</td>
-                          <td>${this._escape(job.salary || '—')}</td>
-                          <td class="td-num">${hasScore ? `<span class="match-score-badge ${scoreClass}">${score}%</span>` : '—'}</td>
-                          <td class="td-date">${this._escape(job.date || '—')}</td>
+                          <td>${this._escape(job.location || 'â€”')}</td>
+                          <td>${this._escape(job.salary || 'â€”')}</td>
+                          <td class="td-num">${hasScore ? `<span class="match-score-badge ${scoreClass}">${score}%</span>` : 'â€”'}</td>
+                          <td class="td-date">${this._escape(job.date || 'â€”')}</td>
                           <td class="td-actions">
                             <button class="btn btn-ghost btn-xs btn-edit-job" data-id="${job.id}">${this._t('jobTracker.edit')}</button>
                             <button class="btn btn-ghost btn-xs btn-danger-text btn-delete-job" data-id="${job.id}">${this._t('jobTracker.delete')}</button>
@@ -612,7 +612,7 @@ window.KairosJobTrackerView = {
     `;
   },
 
-  // ── Events ────────────────────────────────────────────────────────────────
+  // â”€â”€ Events â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   _bindEvents(container, state, onNavigate) {
     const rerender = () => this.render(container, Store._state, onNavigate);
@@ -661,7 +661,7 @@ window.KairosJobTrackerView = {
       .querySelector('#btn-empty-add-job')
       ?.addEventListener('click', (e) => openAdd(e.currentTarget));
 
-    // ── Modal dismissal ──────────────────────────────────────────────────
+    // â”€â”€ Modal dismissal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const closeModal = (e) => {
       if (e) {
         e.preventDefault();
@@ -723,7 +723,7 @@ window.KairosJobTrackerView = {
       this._saveJob(container);
     });
 
-    // Clear a field's error the moment the user starts fixing it — leaving it
+    // Clear a field's error the moment the user starts fixing it â€” leaving it
     // on screen while they type reads as "still wrong".
     ['#job-company', '#job-role'].forEach((sel) => {
       container.querySelector(sel)?.addEventListener('input', (e) => {
@@ -731,7 +731,7 @@ window.KairosJobTrackerView = {
       });
     });
 
-    // ── Search ───────────────────────────────────────────────────────────
+    // â”€â”€ Search â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     // Filters in place rather than re-rendering: the board keeps its scroll
     // position and cards do not flash out and back in on every keystroke.
     container.querySelector('#job-search')?.addEventListener('input', (e) => {
@@ -819,7 +819,7 @@ window.KairosJobTrackerView = {
       });
     });
 
-    // Destructive, but trivially reversible — so it is reversible rather than
+    // Destructive, but trivially reversible â€” so it is reversible rather than
     // confirmed. A confirm() dialog costs every user a click to protect
     // against a mistake that Undo already covers.
     container.querySelectorAll('.btn-delete-job').forEach((btn) => {
@@ -836,7 +836,7 @@ window.KairosJobTrackerView = {
         Store.deleteJobApplication(id);
         this.render(container, s, this._onNavigate);
 
-        this._showUndoToast(container, `Removed ${removed.company || 'application'}`, () => {
+        this._showUndoToast(container, this._t('jobTracker.removedToast').replace('{n}', removed.company || this._t('jobTracker.applicationNoun')), () => {
           Store.addJobApplication(removed);
           this.render(container, Store._state, this._onNavigate);
         });
@@ -844,7 +844,7 @@ window.KairosJobTrackerView = {
     });
   },
 
-  // Single path for every stage change — drag, keyboard, or otherwise — so the
+  // Single path for every stage change â€” drag, keyboard, or otherwise â€” so the
   // persistence and re-render behaviour cannot drift between them.
   _moveJob(id, newStage, { refocus = false } = {}) {
     const job = (Store._state.jobApplications || []).find((j) => j.id === id);
@@ -958,17 +958,17 @@ window.KairosJobTrackerView = {
     });
   },
 
-  // ── Modal ─────────────────────────────────────────────────────────────────
+  // â”€â”€ Modal â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   _openModal(job, defaultStage = 'applied') {
     const modal = this._container?.querySelector('#job-modal');
     const title = this._container?.querySelector('#job-modal-title');
     if (!modal) return;
 
-    if (title) title.textContent = job ? 'Edit job application' : 'Add job application';
+    if (title) title.textContent = job ? this._t('jobTracker.editModalTitle') : this._t('jobTracker.addModalTitle');
 
     const saveBtn = this._container.querySelector('#btn-modal-save .btn-label');
-    if (saveBtn) saveBtn.textContent = job ? 'Save changes' : 'Save application';
+    if (saveBtn) saveBtn.textContent = job ? this._t('jobTracker.saveChangesBtn') : this._t('jobTracker.saveApplication');
 
     const companyEl = this._container.querySelector('#job-company');
     const roleEl = this._container.querySelector('#job-role');
@@ -1056,7 +1056,7 @@ window.KairosJobTrackerView = {
     }
   },
 
-  // ── Validation ────────────────────────────────────────────────────────────
+  // â”€â”€ Validation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
   _setFieldError(input, message) {
     if (!input) return;
@@ -1088,13 +1088,13 @@ window.KairosJobTrackerView = {
     // one. The previous alert() named the problem but left the user to find it.
     let firstInvalid = null;
     if (!company) {
-      this._setFieldError(companyEl, 'Enter the company name.');
+      this.this._setFieldError(companyEl, this._t('jobTracker.companyRequired'));
       firstInvalid = firstInvalid || companyEl;
     } else {
       this._clearFieldError(companyEl);
     }
     if (!role) {
-      this._setFieldError(roleEl, 'Enter the role title.');
+      this.this._setFieldError(roleEl, this._t('jobTracker.roleRequired'));
       firstInvalid = firstInvalid || roleEl;
     } else {
       this._clearFieldError(roleEl);

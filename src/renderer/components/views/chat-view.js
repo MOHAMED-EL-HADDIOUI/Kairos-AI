@@ -58,7 +58,7 @@ window.KairosChatView = {
           <div class="chat-workspace-header" id="chat-workspace-header">
             <div class="chat-header-info">
               <h2 class="chat-header-title" id="chat-header-title">
-                ${currentChat ? this._escape(currentChat.title) : 'AI Workspace Chat'}
+                ${currentChat ? this._escape(currentChat.title) : this._t('chat.workspaceTitle')}
               </h2>
               <div class="chat-header-model">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
@@ -261,7 +261,7 @@ window.KairosChatView = {
         '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="13"/><line x1="12" y1="16.5" x2="12.01" y2="16.5"/></svg>'
       );
       const label = document.createElement('span');
-      label.textContent = error.title || 'Something went wrong';
+      label.textContent = error.title || this._t('chat.somethingWrong');
       sender.append(icon, label);
     }
 
@@ -516,7 +516,7 @@ window.KairosChatView = {
       titleEl.style.opacity = '0';
       titleEl.style.transform = 'translateY(-6px)';
       setTimeout(() => {
-        titleEl.textContent = chat ? chat.title : 'AI Workspace Chat';
+        titleEl.textContent = chat ? chat.title : this._t('chat.workspaceTitle');
         titleEl.style.opacity = '1';
         titleEl.style.transform = 'translateY(0)';
       }, 160);
