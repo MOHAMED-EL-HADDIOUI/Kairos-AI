@@ -111,6 +111,17 @@ export async function login(window) {
   }
 
   await window.waitForSelector('.auth-view', { timeout: 20000, state: 'detached' });
+
+  // First run on a fresh profile shows the onboarding wizard, which keeps the
+  // sidebar hidden until it is dismissed. Skip it if it appears.
+  const onboarding = window.locator('.onboarding');
+  try {
+    await onboarding.waitFor({ state: 'visible', timeout: 5000 });
+    await window.locator('#ob-skip').click();
+  } catch {
+    // No onboarding on this run — the workspace is already visible.
+  }
+
   await window.waitForSelector('#sidebar-nav', { timeout: 15000, state: 'visible' });
   await waitForAppReady(window);
 }
