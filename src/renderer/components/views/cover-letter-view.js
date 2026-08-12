@@ -7,8 +7,20 @@ const CoverLetterView = (() => {
   let _streaming = false;
   let _output = '';
 
-  const TONES = ['Professional', 'Confident', 'Conversational', 'Enthusiastic', 'Concise'];
-  const LENGTHS = ['Short (150 words)', 'Standard (250 words)', 'Detailed (400 words)'];
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
+
+  const TONES = [
+    { id: 'Professional', label: t('coverLetter.toneProfessional') },
+    { id: 'Confident', label: t('coverLetter.toneConfident') },
+    { id: 'Conversational', label: t('coverLetter.toneConversational') },
+    { id: 'Enthusiastic', label: t('coverLetter.toneEnthusiastic') },
+    { id: 'Concise', label: t('coverLetter.toneConcise') },
+  ];
+  const LENGTHS = [
+    { id: 'Short (150 words)', label: t('coverLetter.lengthShort') },
+    { id: 'Standard (250 words)', label: t('coverLetter.lengthStandard') },
+    { id: 'Detailed (400 words)', label: t('coverLetter.lengthDetailed') },
+  ];
 
   function render(container) {
     container.innerHTML = `
@@ -18,73 +30,73 @@ const CoverLetterView = (() => {
           <div class="cl-form-header">
             <div class="cl-form-icon">${KairosIcons.get('mail', 22)}</div>
             <div>
-              <h2 class="cl-form-title">Cover Letter Builder</h2>
-              <p class="cl-form-sub">AI-crafted, personalized to every role</p>
+              <h2 class="cl-form-title">${t('coverLetter.title')}</h2>
+              <p class="cl-form-sub">${t('coverLetter.subtitle')}</p>
             </div>
           </div>
 
           <div class="cl-form-body">
             <div class="form-group">
-              <label class="form-label">Target Job Title</label>
-              <input id="cl-job-title" class="form-input" placeholder="Staff Product Designer" />
+              <label class="form-label">${t('coverLetter.labelJobTitle')}</label>
+              <input id="cl-job-title" class="form-input" placeholder="${t('coverLetter.phJobTitle')}" />
             </div>
             <div class="form-group">
-              <label class="form-label">Company Name</label>
-              <input id="cl-company" class="form-input" placeholder="Linear" />
+              <label class="form-label">${t('coverLetter.labelCompany')}</label>
+              <input id="cl-company" class="form-input" placeholder="${t('coverLetter.phCompany')}" />
             </div>
             <div class="form-group">
-              <label class="form-label">Hiring Manager (optional)</label>
-              <input id="cl-manager" class="form-input" placeholder="Sarah Chen" />
+              <label class="form-label">${t('coverLetter.labelManager')}</label>
+              <input id="cl-manager" class="form-input" placeholder="${t('coverLetter.phManager')}" />
             </div>
             <div class="form-group">
-              <label class="form-label">Job Description / Key Requirements</label>
-              <textarea id="cl-jd" class="form-input" rows="5" placeholder="Paste the job description or key bullet points here…"></textarea>
+              <label class="form-label">${t('coverLetter.labelJd')}</label>
+              <textarea id="cl-jd" class="form-input" rows="5" placeholder="${t('coverLetter.phJd')}"></textarea>
             </div>
             <div class="form-group">
-              <label class="form-label">Your Key Achievements & Value Prop</label>
-              <textarea id="cl-achievements" class="form-input" rows="4" placeholder="E.g. Reduced load time by 60%, led team of 8 engineers, built product from 0 to $2M ARR…"></textarea>
+              <label class="form-label">${t('coverLetter.labelAchievements')}</label>
+              <textarea id="cl-achievements" class="form-input" rows="4" placeholder="${t('coverLetter.phAchievements')}"></textarea>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label class="form-label">Tone</label>
+                <label class="form-label">${t('coverLetter.labelTone')}</label>
                 <select id="cl-tone" class="form-input">
-                  ${TONES.map((t) => `<option value="${t}">${t}</option>`).join('')}
+                  ${TONES.map((toneOpt) => `<option value="${toneOpt.id}">${toneOpt.label}</option>`).join('')}
                 </select>
               </div>
               <div class="form-group">
-                <label class="form-label">Length</label>
+                <label class="form-label">${t('coverLetter.labelLength')}</label>
                 <select id="cl-length" class="form-input">
-                  ${LENGTHS.map((l) => `<option value="${l}">${l}</option>`).join('')}
+                  ${LENGTHS.map((lenOpt) => `<option value="${lenOpt.id}">${lenOpt.label}</option>`).join('')}
                 </select>
               </div>
             </div>
             <div class="form-group">
-              <label class="form-label">Why This Company?</label>
-              <textarea id="cl-why" class="form-input" rows="2" placeholder="What excites you about this company specifically?"></textarea>
+              <label class="form-label">${t('coverLetter.labelWhy')}</label>
+              <textarea id="cl-why" class="form-input" rows="2" placeholder="${t('coverLetter.phWhy')}"></textarea>
             </div>
           </div>
 
           <div class="cl-form-actions">
             <button class="btn-cl-generate" id="btn-cl-generate">
               <span id="cl-gen-icon">${KairosIcons.get('sparkle', 14)}</span>
-              <span id="cl-gen-label">Generate Cover Letter</span>
+              <span id="cl-gen-label">${t('coverLetter.genBtn')}</span>
             </button>
-            <button class="btn-cl-secondary" id="btn-cl-clear">Clear</button>
+            <button class="btn-cl-secondary" id="btn-cl-clear">${t('coverLetter.clearBtn')}</button>
           </div>
         </section>
 
         <!-- Right: Preview -->
         <section class="cl-preview-panel">
           <div class="cl-preview-toolbar">
-            <span class="cl-preview-label">Preview</span>
+            <span class="cl-preview-label">${t('coverLetter.previewLabel')}</span>
             <div class="cl-preview-actions">
-              <button class="btn-cl-tool" id="btn-cl-copy" title="Copy to clipboard">
+              <button class="btn-cl-tool" id="btn-cl-copy" title="${t('coverLetter.copyTitle')}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                Copy
+                ${t('coverLetter.copyBtn')}
               </button>
-              <button class="btn-cl-tool" id="btn-cl-download" title="Save as .txt">
+              <button class="btn-cl-tool" id="btn-cl-download" title="${t('coverLetter.saveTitle')}">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                Download
+                ${t('coverLetter.downloadBtn')}
               </button>
             </div>
           </div>
@@ -96,8 +108,8 @@ const CoverLetterView = (() => {
                 : `
               <div class="cl-preview-placeholder">
                 <div class="cl-preview-placeholder-icon">${KairosIcons.get('mail', 40)}</div>
-                <h3>Your cover letter will appear here</h3>
-                <p>Fill in the form and click Generate to get a personalized, AI-crafted cover letter</p>
+                <h3>${t('coverLetter.placeholderTitle')}</h3>
+                <p>${t('coverLetter.placeholderSub')}</p>
               </div>
             `
             }
@@ -125,7 +137,7 @@ const CoverLetterView = (() => {
       btnCopy.addEventListener('click', () => {
         if (_output) {
           navigator.clipboard.writeText(_output);
-          showToast('Copied to clipboard!', 'success');
+          showToast(t('coverLetter.toastCopied'), 'success');
         }
       });
     }
@@ -152,13 +164,13 @@ const CoverLetterView = (() => {
     const achievements = get('cl-achievements');
 
     if (!jobTitle || !company) {
-      showToast('Please fill in Job Title and Company.', 'warning');
+      showToast(t('coverLetter.toastFill'), 'warning');
       return;
     }
 
     const settings = Store.getSettings();
     if (!settings.apiKey) {
-      showToast('API key required. Set it in Settings.', 'warning');
+      showToast(t('coverLetter.toastApiKey'), 'warning');
       return;
     }
 
@@ -214,7 +226,7 @@ Instructions:
       if (!rateLimitCheck.allowed) {
         const retryMinutes = Math.ceil(rateLimitCheck.retryAfter / 60);
         showToast(
-          `Rate limit exceeded. ${rateLimitCheck.reason}. Try again in ${retryMinutes} minute${retryMinutes > 1 ? 's' : ''}.`,
+          `t('coverLetter.rateLimitExceeded').replace('{n}', rateLimitCheck.reason).replace('{m}', retryMinutes)`,
           'error'
         );
         return;
@@ -231,7 +243,7 @@ Instructions:
       const budgetCheck = await window.cvgenie.budget.check(userId, estimate.estimatedCost);
       if (!budgetCheck.allowed) {
         showToast(
-          `Budget limit reached. ${budgetCheck.reason}. Current: $${budgetCheck.current}, Limit: $${budgetCheck.limit}`,
+          `t('coverLetter.budgetLimit').replace('{n}', budgetCheck.reason).replace('{c}', budgetCheck.current).replace('{l}', budgetCheck.limit)`,
           'error'
         );
         return;
@@ -249,7 +261,7 @@ Instructions:
         const budgetSummary = await window.cvgenie.budget.getSummary(userId);
         const confirmed = await window.CostConfirmation.show(estimate, budgetSummary);
         if (!confirmed) {
-          showToast('Cover letter generation cancelled', 'info');
+          showToast(t('coverLetter.toastCancelled'), 'info');
           return;
         }
       }
@@ -257,7 +269,7 @@ Instructions:
       // Record rate limit usage
       await window.cvgenie.rateLimit.record(userId, 'coverLetter');
     } catch (e) {
-      showToast(`Error: ${e.message}`, 'error');
+      showToast(`${t('coverLetter.toastError')}: ${e.message}`, 'error');
       return;
     }
     // ────────────────────────────────────────────────────────────────────────
@@ -266,7 +278,7 @@ Instructions:
     const btnIcon = container.querySelector('#cl-gen-icon');
     const preview = container.querySelector('#cl-preview-body');
 
-    if (btnLabel) btnLabel.textContent = 'Generating…';
+    if (btnLabel) btnLabel.textContent = t('coverLetter.generating');
     if (btnIcon) btnIcon.style.opacity = '0.5';
 
     preview.innerHTML = `<pre class="cl-output-text cl-streaming" id="cl-streaming-text"></pre>`;
@@ -316,10 +328,10 @@ Instructions:
 
       console.log('[Cover Letter] Generated in', duration, 'ms. Cost:', costDetails.totalCost);
     } catch (err) {
-      showToast(`Error: ${err.message}`, 'error');
+      showToast(`${t('coverLetter.toastError')}: ${err.message}`, 'error');
     } finally {
       _streaming = false;
-      if (btnLabel) btnLabel.textContent = 'Generate Cover Letter';
+      if (btnLabel) btnLabel.textContent = t('coverLetter.genBtn');
       if (btnIcon) {
         btnIcon.innerHTML = KairosIcons.get('sparkle', 14);
         btnIcon.style.opacity = '';
