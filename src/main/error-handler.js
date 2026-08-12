@@ -8,9 +8,10 @@ const path = require('path');
 const { sanitizeTrustedBasePath } = require('./trusted-path');
 
 class ErrorHandler {
-  constructor(app, database) {
+  constructor(app, database, sentry = null) {
     this.app = app;
     this.db = database;
+    this.sentry = sentry;
     // app.getPath('userData') is a trusted Electron API returning the system
     // user data path. Validate it before building any filesystem paths.
     const userDataPath = sanitizeTrustedBasePath(app.getPath('userData'));
@@ -73,6 +74,13 @@ class ErrorHandler {
         console.error('[ErrorHandler] Failed to store error in database:', err);
       });
 
+      // Report to Sentry (async, non-blocking)
+      if (this.sentry) {
+        this.sentry.captureException(error, { error_type: type, ...additionalContext }).catch((err) => {
+          console.error('[ErrorHandler] Failed to report to Sentry:', err);
+        });
+      }
+
       // For critical errors, attempt recovery
       if (type === 'uncaughtException') {
         // Give time for async operations to complete
@@ -115,6 +123,11 @@ class ErrorHandler {
 
       // Store in database
       await this.storeErrorInDatabase(enrichedData);
+
+      // Report to Sentry (async, non-blocking, best-effort)
+      if (this.sentry) {
+        this.sentry.captureException(errorObj, { error_category: enrichedData.error_category }).catch(() => {});
+      }
 
       return { success: true };
     } catch (error) {

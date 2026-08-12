@@ -37,6 +37,7 @@ const BudgetManager = require('./budget-manager');
 const PromptGuard = require('./prompt-guard');
 
 const { isPathAllowed } = require('./lib/path-guard');
+const { initSentry } = require('./lib/sentry');
 const registerDbIpc = require('./ipc/register-db');
 const registerAuthIpc = require('./ipc/register-auth');
 const registerBackupIpc = require('./ipc/register-backup');
@@ -51,7 +52,7 @@ const db = new KairosDatabase(dbPath);
 const migrationService = new MigrationService(db, app.getPath('userData'));
 const authService = new AuthService(db);
 const backupService = new BackupService(db, app.getPath('userData'));
-const errorHandler = new ErrorHandler(app, db);
+const errorHandler = new ErrorHandler(app, db, initSentry());
 const autoSaveService = new AutoSaveService(db);
 const rateLimiter = new RateLimiter(db);
 const costEstimator = new CostEstimator(db);
