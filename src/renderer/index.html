@@ -11,6 +11,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="styles/main.css" />
+    <link rel="stylesheet" href="styles/splash.css" />
     <link rel="stylesheet" href="styles/auth.css" />
     <link rel="stylesheet" href="styles/error-toast.css" />
     <link rel="stylesheet" href="styles/recovery-modal.css" />
@@ -22,6 +23,23 @@
     <link rel="stylesheet" href="styles/kairos-ui.css" />
   </head>
   <body>
+    <!-- Splash screen. Removed by KairosSplash.hide() once the app reports
+         ready (app.js) or as a window-load safety net (splash.js). -->
+    <div id="splash-screen" role="presentation" aria-hidden="true">
+      <div class="sp-inner">
+        <div class="sp-logo-stage">
+          <span class="sp-ring"></span>
+          <span class="sp-ring r2"></span>
+          <span class="sp-arc"></span>
+          <img src="assets/kairos-logo.png" alt="" />
+        </div>
+        <div class="sp-wordmark">
+          <span class="sp-kairos">Kairos</span>
+          <span class="sp-ai">AI</span>
+        </div>
+        <div class="sp-tagline">World-Class AI Desktop Platform</div>
+      </div>
+    </div>
     <div id="app" role="application" aria-label="Kairos AI">
       <!-- ═══ CUSTOM TITLE BAR ═══ -->
       <header class="titlebar" role="banner">
@@ -846,6 +864,7 @@
     <script src="components/notifications-profile.js"></script>
 
     <!-- Master Controller -->
-    <script src="components/app.js"></script>
+    <script src="components/splash.js"></script>
+<script src="components/app.js"></script>
   </body>
 </html>

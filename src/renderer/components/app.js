@@ -204,6 +204,7 @@
       console.log('[App] No authenticated user, showing login screen');
       dom.mainViewport.innerHTML = '<div id="auth-root"></div>';
       await window.AuthView.render(document.getElementById('auth-root'));
+      if (window.KairosSplash) window.KairosSplash.hide();
       return;
     }
 
@@ -271,6 +272,7 @@
       applyI18n();
       updateStatusBar();
     }
+    if (window.KairosSplash) window.KairosSplash.hide();
   }
 
   async function loadSecureApiKey() {
