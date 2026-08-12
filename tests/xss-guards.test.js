@@ -23,7 +23,7 @@ describe('XSS guards — user/AI data must stay escaped in innerHTML templates',
     expect(src).toContain('${escapeHtml(p.title)}');
     expect(src).toContain('${escapeHtml(p.category)}');
     expect(src).toContain('${escapeHtml(p.status)}');
-    expect(src).toContain('${escapeHtml(p.updatedAt)}');
+    expect(src).toContain('escapeHtml(p.updatedAt)');
     expect(src).toContain('${escapeHtml(proj.title)}');
     expect(src).not.toContain('${p.title}');
     expect(src).not.toContain('${p.category}');
@@ -34,9 +34,9 @@ describe('XSS guards — user/AI data must stay escaped in innerHTML templates',
   it('productivity-view: kanban task + calendar event data escaped', () => {
     const src = read('components/views/productivity-view.js');
     expect(src).toContain('${escapeHtml(task.title)}');
-    expect(src).toContain('${escapeHtml(task.project || \'General\')}');
-    expect(src).toContain('${escapeHtml(task.due || \'No date\')}');
-    expect(src).toContain('${escapeHtml(ev.company || \'Interview\')}');
+    expect(src).toContain("escapeHtml(task.project || t('productivity.fallbackGeneral'))");
+    expect(src).toContain("escapeHtml(task.due || t('productivity.noDate'))");
+    expect(src).toContain("escapeHtml(ev.company || t('productivity.interviewFallback'))");
     expect(src).not.toContain('${task.title}');
     expect(src).not.toContain('${task.project');
     expect(src).not.toContain('${ev.company');
@@ -47,8 +47,8 @@ describe('XSS guards — user/AI data must stay escaped in innerHTML templates',
     const src = read('components/views/career-hub-view.js');
     expect(src).toContain('${escapeHtml(job.company)}');
     expect(src).toContain('${escapeHtml(job.role)}');
-    expect(src).toContain('${escapeHtml(job.salary || \'—\')}');
-    expect(src).toContain('${escapeHtml(job.notes || \'No notes yet.\')}');
+    expect(src).toContain("escapeHtml(job.salary || '—')");
+    expect(src).toContain("escapeHtml(job.notes || t('careerHub.noNotesYet'))");
     expect(src).toContain('${escapeHtml(ev.title)}');
     expect(src).toContain('${escapeHtml(ev.subtitle)}');
     expect(src).toContain('${escapeHtml(ev.date)}');
