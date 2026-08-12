@@ -67,7 +67,7 @@ const KairosKnowledgeView = (() => {
     );
 
     if (!res || res.success === false) {
-      _error = (res && res.error) || 'Could not read the knowledge base.';
+      _error = (res && res.error) || t('knowledge.readError');
       _documents = [];
     } else {
       _error = null;
@@ -106,7 +106,7 @@ const KairosKnowledgeView = (() => {
    *  and persist it. Returns the new document or null if cancelled. */
   async function indexFileFromDialog() {
     if (!window.cvgenie || !window.cvgenie.openCV) {
-      throw new Error('File access is only available inside the desktop app.');
+      throw new Error(t('knowledge.desktopOnly'));
     }
 
     const file = await window.cvgenie.openCV();
@@ -135,7 +135,7 @@ const KairosKnowledgeView = (() => {
 
     const result = await persistDocument(doc);
     if (result && result.success === false) {
-      throw new Error(result.error || 'Failed to save the indexed document.');
+      throw new Error(result.error || t('knowledge.saveError'));
     }
 
     _documents = [doc, ..._documents];
@@ -183,15 +183,15 @@ const KairosKnowledgeView = (() => {
               icon: 'document',
               color: 'var(--k-violet)',
             },
-            { label: 'Chunks', value: stats.chunkCount, icon: 'puzzle', color: 'var(--k-gold)' },
+            { label: t('knowledge.statsChunks'), value: stats.chunkCount, icon: 'puzzle', color: 'var(--k-gold)' },
             {
-              label: 'Words Indexed',
+              label: t('knowledge.statsWords'),
               value: stats.totalWords,
               icon: 'edit',
               color: 'var(--k-blue)',
             },
             {
-              label: 'Retrieval',
+              label: t('knowledge.statsRetrieval'),
               value: 'TF-IDF',
               icon: 'search',
               color: 'var(--k-success)',
@@ -265,7 +265,7 @@ const KairosKnowledgeView = (() => {
             <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-2);">
               <div style="min-width: 0;">
                 <div style="font-weight: var(--fw-bold); font-size: var(--text-sm); color: var(--k-t1); overflow-wrap: anywhere;">${KairosIcons.get('document', 13)} ${escapeHtml(doc.title)}</div>
-                <div style="font-size: var(--text-xs); color: var(--k-t3); margin-top: 2px;">${chunks.length} chunks · ${words} words</div>
+                <div style="font-size: var(--text-xs); color: var(--k-t3); margin-top: 2px;">${t('knowledge.docStats').replace('{chunks}', chunks.length).replace('{words}', words)}</div>
               </div>
               <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-success-dim); color: var(--k-success); font-weight: var(--fw-bold); white-space: nowrap;">${t('knowledge.indexed')}</span>
             </div>
@@ -295,10 +295,10 @@ const KairosKnowledgeView = (() => {
   }
 
   function formatIndexedAt(ts) {
-    if (!ts) return 'Recently indexed';
+    if (!ts) return t('knowledge.tsRecently');
     const ms = Number(ts) * (Number(ts) > 1e12 ? 1 : 1000);
     const d = new Date(ms);
-    return Number.isNaN(d.getTime()) ? 'Recently indexed' : `Indexed ${d.toLocaleString()}`;
+    return Number.isNaN(d.getTime()) ? t('knowledge.tsRecently') : `${t('knowledge.tsIndexed').replace('{n}', d.toLocaleString())}`;
   }
 
   function renderSearch() {
@@ -331,10 +331,10 @@ const KairosKnowledgeView = (() => {
               <div style="font-size: 48px; margin-bottom: var(--sp-3);">${KairosIcons.get('search', 48)}</div>
               <div>${
                 empty
-                  ? 'Nothing is indexed yet — add a document to enable search.'
+                  ? t('knowledge.nothingIndexed')
                   : _searchQuery
-                    ? 'No passages matched that query.'
-                    : 'Enter a query above to search your indexed documents.'
+                    ? t('knowledge.noPassages')
+                    : t('knowledge.searchHint')
               }</div>
             </div>
           `
@@ -353,7 +353,7 @@ const KairosKnowledgeView = (() => {
       <div>
         <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold); margin-bottom: var(--sp-2);">${t('knowledge.adapterRegistry')}</h3>
         <p style="font-size: var(--text-xs); color: var(--k-t3); margin-bottom: var(--sp-4);">
-          Retrieval currently runs on the built-in in-process TF-IDF index. The adapters below are planned integration targets and are not connected.
+          ${t('knowledge.adapterHint')}
         </p>
         <div style="display: flex; flex-direction: column; gap: var(--sp-3);">
           ${adapters
@@ -364,7 +364,7 @@ const KairosKnowledgeView = (() => {
                 <div style="font-weight: var(--fw-semi); font-size: var(--text-sm); color: var(--k-t1);">${KairosIcons.get('database', 13)} ${escapeHtml(db.name)}</div>
                 <div style="font-size: var(--text-xs); color: var(--k-t3);">${escapeHtml(db.type)} ${db.defaultPort ? `· ${t('knowledge.port').replace('{n}', escapeHtml(db.defaultPort))}` : t('knowledge.embedded')}</div>
               </div>
-              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-s2); color: var(--k-t3); font-weight: var(--fw-bold); white-space: nowrap;">${escapeHtml(db.status)}</span>
+              <span style="padding: 2px 8px; border-radius: var(--r-full); font-size: 10px; background: var(--k-s2); color: var(--k-t3); font-weight: var(--fw-bold); white-space: nowrap;">${escapeHtml(db.status === 'Not configured' ? t('knowledge.notConfigured') : db.status)}</span>
             </div>
           `
             )
@@ -376,15 +376,15 @@ const KairosKnowledgeView = (() => {
 
   function renderIndexer(stats) {
     const rows = [
-      { label: 'Documents indexed', value: stats.indexedDocuments },
-      { label: 'Total chunks', value: stats.chunkCount },
-      { label: 'Total words', value: stats.totalWords },
-      { label: 'Average chunk size', value: `${stats.averageChunkWords} words` },
-      { label: 'Chunking', value: `${CHUNK_SIZE} words / ${CHUNK_OVERLAP} overlap` },
-      { label: 'Scoring', value: 'TF-IDF weighted cosine similarity' },
+      { label: t('knowledge.statsDocsIndexed'), value: stats.indexedDocuments },
+      { label: t('knowledge.statsTotalChunks'), value: stats.chunkCount },
+      { label: t('knowledge.statsTotalWords'), value: stats.totalWords },
+      { label: t('knowledge.statsAvgChunk'), value: `${t('knowledge.chunkWords').replace('{n}', stats.averageChunkWords)}` },
+      { label: t('knowledge.chunking'), value: `${t('knowledge.chunkingValue').replace('{n}', CHUNK_SIZE).replace('{m}', CHUNK_OVERLAP)}` },
+      { label: t('knowledge.scoring'), value: t('knowledge.scoringValue') },
       {
-        label: 'Storage',
-        value: hasDb() ? 'SQLite (knowledge_base)' : 'In-memory (no database bridge)',
+        label: t('knowledge.storage'),
+        value: hasDb() ? t('knowledge.storageSqlite') : t('knowledge.storageMemory'),
       },
     ];
 
