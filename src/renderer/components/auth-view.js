@@ -1,10 +1,13 @@
-/* global window, KairosIcons, escapeHtml */
-// Kairos AI — Authentication View (Login/Signup)
+﻿/* global window, KairosIcons, escapeHtml */
+// Kairos AI â€” Authentication View (Login/Signup)
 
 window.AuthView = (function () {
   let currentMode = 'select'; // 'select', 'create', 'login'
   let users = [];
   let selectedUser = null;
+
+  const t = (key, fallback) =>
+    window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key;
 
   async function render(container) {
     try {
@@ -37,9 +40,9 @@ window.AuthView = (function () {
         <div class="auth-view">
           <div class="auth-container">
             <div class="error-message">
-              <h2>${KairosIcons.get('alertTriangle', 20)} Authentication Error</h2>
+              <h2>${KairosIcons.get('alertTriangle', 20)} ${t('auth.authenticationError')}</h2>
               <p>${escapeHtml(error.message)}</p>
-              <button class="btn btn-primary" onclick="location.reload()">Retry</button>
+              <button class="btn btn-primary" onclick="location.reload()">${t('auth.retry')}</button>
             </div>
           </div>
         </div>
@@ -50,8 +53,8 @@ window.AuthView = (function () {
   function renderProfileSelect() {
     return `
       <div class="profile-select">
-        <h2>Welcome Back</h2>
-        <p class="section-description">Select your profile to continue</p>
+        <h2></h2>
+        <p class="section-description"></p>
         
         <div class="profile-list">
           ${users
@@ -61,7 +64,7 @@ window.AuthView = (function () {
               <div class="profile-avatar">${u.username[0].toUpperCase()}</div>
               <div class="profile-info">
                 <div class="profile-name">${u.username}</div>
-                ${u.last_login ? `<div class="profile-last-login">Last login: ${formatDate(u.last_login)}</div>` : ''}
+                ${u.last_login ? `<div class="profile-last-login">${t('auth.lastLogin')}${formatDate(u.last_login)}</div>` : ''}
               </div>
               ${u.has_password ? `<div class="profile-locked">${KairosIcons.get('lock', 14)}</div>` : ''}
             </div>
@@ -76,7 +79,7 @@ window.AuthView = (function () {
             <line x1="12" y1="8" x2="12" y2="16"></line>
             <line x1="8" y1="12" x2="16" y2="12"></line>
           </svg>
-          Create New Profile
+          ${t('auth.createNewProfile')}
         </button>
       </div>
     `;
@@ -85,12 +88,12 @@ window.AuthView = (function () {
   function renderCreateProfile() {
     return `
       <div class="create-profile">
-        <h2>Create Profile</h2>
-        <p class="section-description">Set up your Kairos AI profile</p>
+        <h2></h2>
+        <p class="section-description"></p>
         
         <form id="createProfileForm" class="auth-form">
           <div class="form-group">
-            <label for="username">Username *</label>
+            <label for="username"></label>
             <input 
               type="text" 
               id="username" 
@@ -99,30 +102,30 @@ window.AuthView = (function () {
               minlength="3" 
               maxlength="20" 
               pattern="[a-zA-Z0-9_]+"
-              placeholder="Enter your username"
+              placeholder=""
               autocomplete="username"
             />
-            <small class="form-hint">3-20 characters, letters, numbers, and underscore only</small>
+            <small class="form-hint"></small>
           </div>
           
           <div class="form-group">
-            <label for="password">Password (Optional)</label>
+            <label for="password"></label>
             <input 
               type="password" 
               id="password" 
               name="password"
               minlength="8"
-              placeholder="Leave blank for no password"
+              placeholder=""
               autocomplete="new-password"
             />
-            <small class="form-hint">At least 8 characters. Leave blank if this is your personal computer.</small>
+            <small class="form-hint"></small>
           </div>
           
           <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Create Profile</button>
+            <button type="submit" class="btn btn-primary"></button>
             ${
               users.length > 0
-                ? '<button type="button" class="btn btn-outline" id="btnBackToSelect">Back</button>'
+                ? '<button type="button" class="btn btn-outline" id="btnBackToSelect"></button>'
                 : ''
             }
           </div>
@@ -140,26 +143,26 @@ window.AuthView = (function () {
     return `
       <div class="login-form">
         <div class="profile-avatar large">${selectedUser.username[0].toUpperCase()}</div>
-        <h2>Welcome Back, ${selectedUser.username}</h2>
-        <p class="section-description">Enter your password to continue</p>
+        <h2>${t('auth.welcomeBackName', t('auth.welcomeBack'))}, ${selectedUser.username}</h2>
+        <p class="section-description"></p>
         
         <form id="loginForm" class="auth-form">
           <div class="form-group">
-            <label for="password">Password</label>
+            <label for="password"></label>
             <input 
               type="password" 
               id="password" 
               name="password"
               required 
               autofocus
-              placeholder="Enter your password"
+              placeholder=""
               autocomplete="current-password"
             />
           </div>
           
           <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Login</button>
-            <button type="button" class="btn btn-outline" id="btnBackToSelect">Back</button>
+            <button type="submit" class="btn btn-primary"></button>
+            <button type="button" class="btn btn-outline" id="btnBackToSelect"></button>
           </div>
         </form>
       </div>
@@ -229,7 +232,7 @@ window.AuthView = (function () {
 
     const submitBtn = e.target.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Creating...';
+    submitBtn.textContent = t('auth.creating');
 
     const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value || null;
@@ -243,13 +246,13 @@ window.AuthView = (function () {
       } else {
         showError(result.error || 'Failed to create profile');
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Create Profile';
+        submitBtn.textContent = t('auth.createProfile');
       }
     } catch (error) {
       console.error('[AuthView] Create profile error:', error);
       showError('An error occurred. Please try again.');
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Create Profile';
+      submitBtn.textContent = t('auth.createProfile');
     }
   }
 
@@ -258,7 +261,7 @@ window.AuthView = (function () {
 
     const submitBtn = e.target.querySelector('button[type="submit"]');
     submitBtn.disabled = true;
-    submitBtn.textContent = 'Logging in...';
+    submitBtn.textContent = t('auth.loggingIn');
 
     const password = document.getElementById('password').value;
 
@@ -268,7 +271,7 @@ window.AuthView = (function () {
       console.error('[AuthView] Login error:', error);
       showError('Incorrect password');
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Login';
+      submitBtn.textContent = t('auth.login');
       document.getElementById('password').value = '';
       document.getElementById('password').focus();
     }
@@ -282,11 +285,11 @@ window.AuthView = (function () {
       // Reload to show main app
       window.location.reload();
     } else if (result.retryAfter) {
-      // Locked out — surface the wait time instead of a generic error
+      // Locked out â€” surface the wait time instead of a generic error
       document.getElementById('password').value = '';
       showError(result.error || `Too many attempts. Try again in ${result.retryAfter}s.`);
     } else {
-      throw new Error(result.error || 'Login failed');
+      throw new Error(result.error || t('auth.loginFailed'));
     }
   }
 
@@ -308,7 +311,7 @@ window.AuthView = (function () {
   }
 
   function formatDate(timestamp) {
-    if (!timestamp) return 'Never';
+    if (!timestamp) return t('auth.never');
     const date = new Date(timestamp * 1000);
     const now = new Date();
     const diffMs = now - date;
@@ -316,10 +319,10 @@ window.AuthView = (function () {
     const diffHours = Math.floor(diffMs / 3600000);
     const diffDays = Math.floor(diffMs / 86400000);
 
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins} min ago`;
-    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
-    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+    if (diffMins < 1) return t('auth.justNow');
+    if (diffMins < 60) return t('auth.minAgo').replace('{n}', diffMins);
+    if (diffHours < 24) return t('auth.hourAgo').replace('{n}', diffHours);
+    if (diffDays < 7) return t('auth.dayAgo').replace('{n}', diffDays);
     return date.toLocaleDateString();
   }
 
@@ -327,3 +330,5 @@ window.AuthView = (function () {
     render,
   };
 })();
+
+
