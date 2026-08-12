@@ -9,6 +9,10 @@
 window.KairosAnalyticsView = {
   PALETTE: ['var(--k-violet)', 'var(--k-cyan)', 'var(--k-gold)', 'var(--k-success)', 'var(--k-red)', 'var(--k-blue)'],
 
+  _t(key, fallback) {
+    return window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key;
+  },
+
   async _query(sql, params) {
     if (!window.cvgenie || !window.cvgenie.dbQuery) {
       return { success: false, rows: [] };
@@ -94,7 +98,7 @@ window.KairosAnalyticsView = {
     const polyline = `0,${H} ${line} ${W},${H}`;
 
     return `
-      <svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Weekly token velocity area chart">
+      <svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${this._t('analytics.chartAriaWeekly')}">
         <defs>
           <linearGradient id="area-grad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" style="stop-color: var(--k-violet)" stop-opacity="0.4"/>
@@ -125,7 +129,7 @@ window.KairosAnalyticsView = {
       .join('');
 
     return `
-      <svg width="140" height="140" viewBox="0 0 100 100" role="img" aria-label="AI Model share donut chart">
+      <svg width="140" height="140" viewBox="0 0 100 100" role="img" aria-label="${this._t('analytics.chartAriaDonut')}">
         <circle cx="50" cy="50" r="${R}" fill="transparent" style="stroke: var(--k-s3)" stroke-width="14"/>
         ${arcs}
       </svg>
@@ -134,68 +138,68 @@ window.KairosAnalyticsView = {
 
   render(container, _state, _onNavigate) {
     container.innerHTML = `
-      <div class="view-container analytics-view" role="region" aria-label="Analytics and Insights Dashboard">
+      <div class="view-container analytics-view" role="region" aria-label="${this._t('analytics.regionAria')}">
         <div class="view-header">
           <div>
-            <h2>Analytics & Enterprise Insights</h2>
-            <p>Usage, token velocity, ATS match distributions, and application conversion — all computed from your local database.</p>
+            <h2>${this._t('analytics.title')}</h2>
+            <p>${this._t('analytics.subtitle')}</p>
           </div>
           <div style="display: flex; gap: var(--sp-2);">
-            <button class="btn btn-secondary" id="btn-export-csv" aria-label="Export analytics report as CSV">${KairosIcons.get('download', 13)} Export CSV Report</button>
-            <button class="btn btn-gold" id="btn-refresh-analytics" aria-label="Refresh dashboard data">${KairosIcons.get('refresh', 13)} Refresh Metrics</button>
+            <button class="btn btn-secondary" id="btn-export-csv" aria-label="${this._t('analytics.exportAria')}">${KairosIcons.get('download', 13)} ${this._t('analytics.exportBtn')}</button>
+            <button class="btn btn-gold" id="btn-refresh-analytics" aria-label="${this._t('analytics.refreshAria')}">${KairosIcons.get('refresh', 13)} ${this._t('analytics.refreshBtn')}</button>
           </div>
         </div>
 
         <div class="analytics-metrics-row">
           <div class="stat-box hover-lift" tabindex="0">
-            <div class="stat-title">Total Tokens Consumed</div>
+            <div class="stat-title">${this._t('analytics.kpiTokens')}</div>
             <div class="stat-value text-purple" data-kpi="tokens">—</div>
-            <div class="stat-foot">${KairosIcons.get('zap', 12)} NVIDIA NIM & Local Engines</div>
+            <div class="stat-foot">${KairosIcons.get('zap', 12)} ${this._t('analytics.kpiTokensFoot')}</div>
           </div>
           <div class="stat-box hover-lift" tabindex="0">
-            <div class="stat-title">Total API Cost</div>
+            <div class="stat-title">${this._t('analytics.kpiCost')}</div>
             <div class="stat-value text-gold" data-kpi="cost">—</div>
-            <div class="stat-foot">${KairosIcons.get('money', 12)} Actual spend tracked in api_usage</div>
+            <div class="stat-foot">${KairosIcons.get('money', 12)} ${this._t('analytics.kpiCostFoot')}</div>
           </div>
           <div class="stat-box hover-lift" tabindex="0">
-            <div class="stat-title">Avg ATS Match Rate</div>
+            <div class="stat-title">${this._t('analytics.kpiAts')}</div>
             <div class="stat-value text-green" data-kpi="ats">—</div>
-            <div class="stat-foot" data-kpi="ats-note">${KairosIcons.get('trophy', 12)} Based on scored applications</div>
+            <div class="stat-foot" data-kpi="ats-note">${KairosIcons.get('trophy', 12)} ${this._t('analytics.kpiAtsFoot')}</div>
           </div>
           <div class="stat-box hover-lift" tabindex="0">
-            <div class="stat-title">Generations Handled</div>
+            <div class="stat-title">${this._t('analytics.kpiGenerations')}</div>
             <div class="stat-value" data-kpi="generations">—</div>
-            <div class="stat-foot" data-kpi="generations-note">${KairosIcons.get('document', 12)} AI calls recorded locally</div>
+            <div class="stat-foot" data-kpi="generations-note">${KairosIcons.get('document', 12)} ${this._t('analytics.kpiGenerationsFoot')}</div>
           </div>
         </div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); margin-top: var(--sp-4);">
           <div class="analytics-chart-box" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4);">
             <div class="chart-box-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-3);">
-              <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Weekly Token Consumption Velocity</h3>
-              <span class="badge badge-purple">7-Day Trend</span>
+              <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">${this._t('analytics.weeklyTitle')}</h3>
+              <span class="badge badge-purple">${this._t('analytics.weeklyBadge')}</span>
             </div>
-            <div id="analytics-weekly" style="width: 100%; height: 180px; display: flex; align-items: center; justify-content: center; color: var(--k-t3); font-size: var(--text-sm);">Loading...</div>
+            <div id="analytics-weekly" style="width: 100%; height: 180px; display: flex; align-items: center; justify-content: center; color: var(--k-t3); font-size: var(--text-sm);">${this._t('analytics.loading')}</div>
           </div>
 
           <div class="analytics-chart-box" style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4);">
             <div class="chart-box-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-3);">
-              <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">AI Model Distribution Share</h3>
+              <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">${this._t('analytics.modelsTitle')}</h3>
               <span class="badge badge-green" data-kpi="models-badge">—</span>
             </div>
-            <div id="analytics-models" style="display: flex; align-items: center; gap: var(--sp-4); height: 180px; color: var(--k-t3); font-size: var(--text-sm);">Loading...</div>
+            <div id="analytics-models" style="display: flex; align-items: center; gap: var(--sp-4); height: 180px; color: var(--k-t3); font-size: var(--text-sm);">${this._t('analytics.loading')}</div>
           </div>
         </div>
 
         <div style="background: var(--k-s1); border: 1px solid var(--k-border); border-radius: var(--r-md); padding: var(--sp-4); margin-top: var(--sp-4);">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-3);">
             <div>
-              <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">Application Conversion Funnel</h3>
-              <p style="font-size: var(--text-xs); color: var(--k-t3);">Your tracked applications, from pipeline entry to offer.</p>
+              <h3 style="font-size: var(--text-md); font-weight: var(--fw-bold);">${this._t('analytics.funnelTitle')}</h3>
+              <p style="font-size: var(--text-xs); color: var(--k-t3);">${this._t('analytics.funnelSub')}</p>
             </div>
             <span class="badge badge-gold" data-kpi="funnel-rate">—</span>
           </div>
-          <div id="analytics-funnel" style="color: var(--k-t3); font-size: var(--text-sm);">Loading...</div>
+          <div id="analytics-funnel" style="color: var(--k-t3); font-size: var(--text-sm);">${this._t('analytics.loading')}</div>
         </div>
       </div>
     `;
@@ -225,13 +229,13 @@ window.KairosAnalyticsView = {
     set('[data-kpi="cost"]', `$${totalCost.toFixed(4)}`);
     set('[data-kpi="generations"]', String(generations));
     const genNoteEl = container.querySelector('[data-kpi="generations-note"]');
-    if (genNoteEl) genNoteEl.innerHTML = `${KairosIcons.get('document', 12)} ${data.docCount} documents saved`;
+    if (genNoteEl) genNoteEl.innerHTML = `${KairosIcons.get('document', 12)} ${this._t('analytics.documentsSaved').replace('{n}', data.docCount)}`;
     set('[data-kpi="ats"]', scoredJobs ? `${avgAts}%` : '—');
     const atsNoteEl = container.querySelector('[data-kpi="ats-note"]');
     if (atsNoteEl) {
       atsNoteEl.innerHTML = scoredJobs
-        ? `${KairosIcons.get('trophy', 12)} Peak: ${peakAts}% across ${scoredJobs} scored`
-        : `${KairosIcons.get('trophy', 12)} Score applications to see match rates`;
+        ? `${KairosIcons.get('trophy', 12)} ${this._t('analytics.atsPeak').replace('{n}', peakAts).replace('{m}', scoredJobs)}`
+        : `${KairosIcons.get('trophy', 12)} ${this._t('analytics.atsEmptyNote')}`;
     }
 
     // Weekly chart
@@ -243,11 +247,11 @@ window.KairosAnalyticsView = {
         const labels = DAYS.map((d, i) => {
           const w = weekly.find((x) => String(x.dow) === String(i));
           const tokens = w ? Number(w.tokens) : 0;
-          return `<span title="${tokens.toLocaleString()} tokens">${d}</span>`;
+          return `<span title="${tokens.toLocaleString()} ${this._t('analytics.tokensUnit')}">${d}</span>`;
         }).join('');
         weeklyEl.innerHTML = `<div style="width: 100%; height: 180px; position: relative;">${this._areaChart(weekly)}</div><div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--k-t3); margin-top: 8px;">${labels}</div>`;
       } else {
-        weeklyEl.innerHTML = 'No token activity in the last 7 days.';
+        weeklyEl.innerHTML = this._t('analytics.weeklyEmpty');
       }
     }
 
@@ -256,8 +260,8 @@ window.KairosAnalyticsView = {
     const badgeEl = container.querySelector('[data-kpi="models-badge"]');
     if (modelsEl) {
       if (models.length === 0) {
-        modelsEl.textContent = 'No model usage recorded yet.';
-        if (badgeEl) badgeEl.textContent = 'No data';
+        modelsEl.textContent = this._t('analytics.modelsEmpty');
+        if (badgeEl) badgeEl.textContent = this._t('analytics.noData');
       } else {
         const total = models.reduce((s, m) => s + Number(m.tokens || 0), 0);
         const segments = models.slice(0, 6).map((m) => ({
@@ -265,7 +269,7 @@ window.KairosAnalyticsView = {
           pct: total ? Math.round((Number(m.tokens) / total) * 1000) / 10 : 0,
           tokens: Number(m.tokens),
         }));
-        if (badgeEl) badgeEl.textContent = `${segments.length} Models Active`;
+        if (badgeEl) badgeEl.textContent = `${this._t('analytics.modelsActive').replace('{n}', segments.length)}`;
 
         const legend = document.createElement('div');
         legend.style.cssText = 'flex: 1; display: flex; flex-direction: column; gap: 8px;';
@@ -281,7 +285,7 @@ window.KairosAnalyticsView = {
           `;
           row.querySelector('span span').textContent = s.name;
           const pctEl = row.querySelector('span:last-child');
-          pctEl.textContent = `${s.pct}% (${s.tokens.toLocaleString()} tok)`;
+          pctEl.textContent = `${s.pct}% (${this._t('analytics.tokAbbr')})`;
           legend.appendChild(row);
         });
 
@@ -290,7 +294,7 @@ window.KairosAnalyticsView = {
         donutWrap.innerHTML = `${this._donut(segments)}
           <div style="position: absolute; top:0; left:0; width:100%; height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center;">
             <span style="font-size: var(--text-md); font-weight: var(--fw-black); color: var(--k-t1);"></span>
-            <span style="font-size: 10px; color: var(--k-t3);">Tokens</span>
+            <span style="font-size: 10px; color: var(--k-t3);">${this._t('analytics.tokensLabel')}</span>
           </div>`;
         donutWrap.querySelector('span').textContent = this._formatCompact(total);
 
@@ -305,10 +309,10 @@ window.KairosAnalyticsView = {
     const funnelRateEl = container.querySelector('[data-kpi="funnel-rate"]');
     if (funnelEl) {
       if (funnel.length === 0) {
-        funnelEl.textContent = 'No applications tracked yet. Add jobs to your pipeline to see conversion.';
-        if (funnelRateEl) funnelRateEl.textContent = 'No data';
+        funnelEl.textContent = this._t('analytics.funnelEmpty');
+        if (funnelRateEl) funnelRateEl.textContent = this._t('analytics.noData');
       } else {
-        const STAGE_LABELS = { wishlist: 'Wishlist', applied: 'Applied', interview: 'Interview', offer: 'Offer' };
+        const STAGE_LABELS = { wishlist: this._t('analytics.stageWishlist'), applied: this._t('analytics.stageApplied'), interview: this._t('analytics.stageInterview'), offer: this._t('analytics.stageOffer') };
         funnelEl.innerHTML = '';
         const list = document.createElement('div');
         list.style.cssText = 'display: flex; flex-direction: column; gap: 10px;';
@@ -328,7 +332,7 @@ window.KairosAnalyticsView = {
         });
         funnelEl.appendChild(list);
         if (funnelRateEl) {
-          funnelRateEl.textContent = offerRate === null ? '—' : `${offerRate}% Offer Rate`;
+          funnelRateEl.textContent = offerRate === null ? '—' : `${this._t('analytics.offerRate').replace('{n}', offerRate)}`;
         }
       }
     }
@@ -362,7 +366,7 @@ window.KairosAnalyticsView = {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       if (typeof Store !== 'undefined' && Store.showToast) {
-        Store.showToast('Analytics CSV exported', 'success');
+        Store.showToast(this._t('analytics.csvExported'), 'success');
       }
     } catch (error) {
       console.error('[Analytics] CSV export failed:', error);
