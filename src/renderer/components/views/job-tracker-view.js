@@ -25,6 +25,7 @@
 //      not move a card at all. Cards now respond to â†/â†’ to shift stage.
 //
 // XSS: all user content escaped via _escape().
+const _t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
 window.KairosJobTrackerView = {
   _t(key, fallback) {
     return window.KairosI18nEngine
@@ -35,11 +36,11 @@ window.KairosJobTrackerView = {
   // board re-themes with the rest of the app instead of pinning five hex
   // literals into the markup.
   _stages: [
-    { id: 'wishlist', title: this._t('jobTracker.stageWishlist'), subtitle: this._t('jobTracker.stageWishlistSub') },
-    { id: 'applied', title: this._t('jobTracker.stageApplied'), subtitle: this._t('jobTracker.stageAppliedSub') },
-    { id: 'interview', title: this._t('jobTracker.stageInterview'), subtitle: this._t('jobTracker.stageInterviewSub') },
-    { id: 'offer', title: this._t('jobTracker.stageOffer'), subtitle: this._t('jobTracker.stageOfferSub') },
-    { id: 'rejected', title: this._t('jobTracker.stageClosed'), subtitle: this._t('jobTracker.stageClosedSub') },
+    { id: 'wishlist', title: _t('jobTracker.stageWishlist'), subtitle: _t('jobTracker.stageWishlistSub') },
+    { id: 'applied', title: _t('jobTracker.stageApplied'), subtitle: _t('jobTracker.stageAppliedSub') },
+    { id: 'interview', title: _t('jobTracker.stageInterview'), subtitle: _t('jobTracker.stageInterviewSub') },
+    { id: 'offer', title: _t('jobTracker.stageOffer'), subtitle: _t('jobTracker.stageOfferSub') },
+    { id: 'rejected', title: _t('jobTracker.stageClosed'), subtitle: _t('jobTracker.stageClosedSub') },
   ],
 
   // Line icons, 24px grid, stroke-based â€” one visual language with the sidebar

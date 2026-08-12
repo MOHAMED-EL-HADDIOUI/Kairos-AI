@@ -110,7 +110,7 @@ window.KairosOnboardingView = {
             ).join('')}
           </div>
           <div class="ob-hint">${escapeHtml(
-            this._t('onboarding.interfaceHint')
+            t('onboarding.interfaceHint')
           )}</div>
         `;
       }
