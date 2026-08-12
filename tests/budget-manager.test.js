@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Tests for BudgetManager Service
  */
 
@@ -17,7 +17,7 @@ describe('BudgetManager', () => {
   let db;
   let costEstimator;
   let budgetManager;
-  const testDbPath = path.join(os.tmpdir(), 'kairos-test', 'test-budget-manager.db');
+  const testDbPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'test-budget-manager.db');
 
   beforeEach(async () => {
     // Ensure test directory exists

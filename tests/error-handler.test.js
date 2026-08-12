@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit Tests for Error Handler Service
  */
 
@@ -10,7 +10,7 @@ import os from 'os';
 // Mock Electron modules
 vi.mock('electron', () => ({
   app: {
-    getPath: () => path.join(os.tmpdir(), 'kairos-test'),
+    getPath: () => path.join(os.tmpdir(), 'kairos-test-' + process.pid),
     getVersion: () => '1.0.0',
   },
 }));
@@ -22,8 +22,8 @@ const KairosDatabase = (await import('../src/database/database.js')).default;
 describe('ErrorHandler', () => {
   let errorHandler;
   let db;
-  const testDbPath = path.join(os.tmpdir(), 'kairos-test', 'test-error.db');
-  const logDir = path.join(os.tmpdir(), 'kairos-test', 'logs');
+  const testDbPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'test-error.db');
+  const logDir = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'logs');
 
   beforeEach(async () => {
     // Clean up test database and logs
@@ -40,7 +40,7 @@ describe('ErrorHandler', () => {
 
     // Create mock app
     const mockApp = {
-      getPath: () => path.join(os.tmpdir(), 'kairos-test'),
+      getPath: () => path.join(os.tmpdir(), 'kairos-test-' + process.pid),
       getVersion: () => '1.0.0',
     };
 

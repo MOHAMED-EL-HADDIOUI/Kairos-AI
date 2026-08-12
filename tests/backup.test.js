@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit Tests for Backup Service
  */
 
@@ -10,7 +10,7 @@ import os from 'os';
 // Mock Electron modules
 vi.mock('electron', () => ({
   app: {
-    getPath: () => path.join(os.tmpdir(), 'kairos-test'),
+    getPath: () => path.join(os.tmpdir(), 'kairos-test-' + process.pid),
     getVersion: () => '1.0.0',
   },
 }));
@@ -41,8 +41,8 @@ const KairosDatabase = (await import('../src/database/database.js')).default;
 describe('BackupService', () => {
   let backupService;
   let db;
-  const testDbPath = path.join(os.tmpdir(), 'kairos-test', 'test-backup.db');
-  const backupDir = path.join(os.tmpdir(), 'kairos-test', 'backups');
+  const testDbPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'test-backup.db');
+  const backupDir = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'backups');
 
   beforeEach(async () => {
     // Clean up test database and backups
@@ -62,7 +62,7 @@ describe('BackupService', () => {
     await db.run(`INSERT INTO users (id, username) VALUES (?, 'testuser')`, [userId]);
     await db.run(`INSERT INTO user_settings (user_id, model) VALUES (?, 'test-model')`, [userId]);
     
-    backupService = new BackupService(db, path.join(os.tmpdir(), 'kairos-test'));
+    backupService = new BackupService(db, path.join(os.tmpdir(), 'kairos-test-' + process.pid));
   });
 
   afterEach(() => {
@@ -255,7 +255,7 @@ describe('BackupService', () => {
 
   describe('Export/Import', () => {
     it('should export database compressed', async () => {
-      const exportPath = path.join(os.tmpdir(), 'kairos-test', 'export-test.db.gz');
+      const exportPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'export-test.db.gz');
       
       const result = await backupService.exportDatabase(exportPath, true);
       
@@ -276,7 +276,7 @@ describe('BackupService', () => {
     }, 15000); // Increase timeout to 15 seconds
 
     it('should export database uncompressed', async () => {
-      const exportPath = path.join(os.tmpdir(), 'kairos-test', 'export-test.db');
+      const exportPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'export-test.db');
       
       const result = await backupService.exportDatabase(exportPath, false);
       
@@ -301,7 +301,7 @@ describe('BackupService', () => {
       const initialCount = initialUsers.rows.length;
       
       // Export first
-      const exportPath = path.join(os.tmpdir(), 'kairos-test', 'import-test.db.gz');
+      const exportPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'import-test.db.gz');
       await backupService.exportDatabase(exportPath, true);
       
       // Wait for export to complete

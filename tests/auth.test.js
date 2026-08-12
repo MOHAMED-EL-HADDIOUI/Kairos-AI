@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit Tests for Authentication Service
  */
 
@@ -10,7 +10,7 @@ import os from 'os';
 // Mock Electron modules
 vi.mock('electron', () => ({
   app: {
-    getPath: () => path.join(os.tmpdir(), 'kairos-test'),
+    getPath: () => path.join(os.tmpdir(), 'kairos-test-' + process.pid),
   },
   safeStorage: {
     isEncryptionAvailable: () => true,
@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
 
 // bcryptjs is deliberately NOT mocked. `src/main/auth.js` is CommonJS and pulls
 // it in with `require('bcryptjs')`, which Vitest's ESM `vi.mock` factory never
-// intercepted — the assertions were passing a mock that the service never
+// intercepted â€” the assertions were passing a mock that the service never
 // touched, so they proved nothing and eventually failed outright. Running the
 // real implementation verifies what actually matters: that stored hashes are
 // genuine bcrypt hashes and that verification accepts only the right password.
@@ -33,7 +33,7 @@ const KairosDatabase = (await import('../src/database/database.js')).default;
 describe('AuthService', () => {
   let authService;
   let db;
-  const testDbPath = path.join(os.tmpdir(), 'kairos-test', 'test-auth.db');
+  const testDbPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'test-auth.db');
 
   beforeEach(async () => {
     // Clean up test database
@@ -581,7 +581,7 @@ describe('AuthService', () => {
       }
       expect(authService.getLoginLock(1, 'alice').locked).toBe(true);
 
-      // Window (60s) aged out, lock expired — next failure restarts counting
+      // Window (60s) aged out, lock expired â€” next failure restarts counting
       vi.setSystemTime(new Date('2026-01-01T00:02:01Z'));
       authService.recordLoginFailure(1, 'alice');
       expect(authService.getLoginLock(1, 'alice')).toEqual({ locked: false, retryAfterSeconds: 0 });
@@ -593,9 +593,9 @@ describe('AuthService', () => {
       }
       expect(authService.getLoginLock(1, 'alice').locked).toBe(true);
 
-      // Same user, different window — not locked
+      // Same user, different window â€” not locked
       expect(authService.getLoginLock(2, 'alice').locked).toBe(false);
-      // Same window, different user — not locked
+      // Same window, different user â€” not locked
       expect(authService.getLoginLock(1, 'bob').locked).toBe(false);
 
       // Username matching is case-insensitive

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Tests for RateLimiter Service
  */
 
@@ -15,7 +15,7 @@ const KairosDatabase = require(path.join(__dirname, '..', 'src', 'database', 'da
 describe('RateLimiter', () => {
   let db;
   let rateLimiter;
-  const testDbPath = path.join(os.tmpdir(), 'kairos-test', 'test-rate-limiter.db');
+  const testDbPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'test-rate-limiter.db');
 
   beforeEach(async () => {
     // Ensure test directory exists

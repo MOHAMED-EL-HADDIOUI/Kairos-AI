@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Tests for CostEstimator Service
  */
 
@@ -15,7 +15,7 @@ const KairosDatabase = require(path.join(__dirname, '..', 'src', 'database', 'da
 describe('CostEstimator', () => {
   let db;
   let costEstimator;
-  const testDbPath = path.join(os.tmpdir(), 'kairos-test', 'test-cost-estimator.db');
+  const testDbPath = path.join(os.tmpdir(), 'kairos-test-' + process.pid, 'test-cost-estimator.db');
 
   beforeEach(async () => {
     // Ensure test directory exists
