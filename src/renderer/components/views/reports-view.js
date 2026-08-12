@@ -13,6 +13,8 @@ const ReportsView = (() => {
       .replace(/'/g, '&#39;');
   }
 
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
+
   function render(container) {
     const analytics = Store.get('analytics') || {};
     const jobs = Store.get('jobApplications') || [];
@@ -33,22 +35,22 @@ const ReportsView = (() => {
         <!-- Header -->
         <div class="reports-header">
           <div>
-            <h1 class="reports-title">Insights & Analytics</h1>
-            <p class="reports-subtitle">Your Kairos AI usage, career progress, and performance data</p>
+            <h1 class="reports-title">${t('reports.title')}</h1>
+            <p class="reports-subtitle">${t('reports.subtitle')}</p>
           </div>
           <div class="reports-header-actions">
-            <button class="btn-report-action" id="btn-export-report">${KairosIcons.get('download', 13)} Export Report</button>
+            <button class="btn-report-action" id="btn-export-report">${KairosIcons.get('download', 13)} ${t('reports.exportBtn')}</button>
           </div>
         </div>
 
         <!-- KPI Row -->
         <div class="kpi-grid">
-          ${renderKPI('Total Generations', analytics.totalGenerations || 0, 'refresh', 'All-time AI runs')}
-          ${renderKPI('Tokens Consumed', formatNum(analytics.tokensConsumed || 0), 'type', 'All-time input + output')}
-          ${renderKPI('Est. Cost', '$' + (analytics.estimatedCost || 0).toFixed(4), 'money', 'API spend to date')}
-          ${renderKPI('Avg ATS Score', (analytics.atsMatchAvg || 0).toFixed(1) + '%', 'target', 'Resume match quality')}
-          ${renderKPI('Applications', analytics.applicationsTracked || jobs.length, 'clipboard', 'Jobs tracked')}
-          ${renderKPI('Offers Received', analytics.offersReceived || stageMap['offer'] || 0, 'handshake', 'Active offers')}
+          ${renderKPI(t('reports.kpiGenerations'), analytics.totalGenerations || 0, 'refresh', t('reports.kpiGenerationsSub'))}
+          ${renderKPI(t('reports.kpiTokens'), formatNum(analytics.tokensConsumed || 0), 'type', t('reports.kpiTokensSub'))}
+          ${renderKPI(t('reports.kpiCost'), '$' + (analytics.estimatedCost || 0).toFixed(4), 'money', t('reports.kpiCostSub'))}
+          ${renderKPI(t('reports.kpiAts'), (analytics.atsMatchAvg || 0).toFixed(1) + '%', 'target', t('reports.kpiAtsSub'))}
+          ${renderKPI(t('reports.kpiApplications'), analytics.applicationsTracked || jobs.length, 'clipboard', t('reports.kpiApplicationsSub'))}
+          ${renderKPI(t('reports.kpiOffers'), analytics.offersReceived || stageMap['offer'] || 0, 'handshake', t('reports.kpiOffersSub'))}
         </div>
 
         <!-- Charts Row -->
@@ -56,8 +58,8 @@ const ReportsView = (() => {
           <!-- Weekly Activity -->
           <div class="chart-card">
             <div class="chart-card-header">
-              <h3 class="chart-title">Weekly AI Activity</h3>
-              <span class="chart-badge">Last 7 days</span>
+              <h3 class="chart-title">${t('reports.weeklyTitle')}</h3>
+              <span class="chart-badge">${t('reports.weeklyBadge')}</span>
             </div>
             <div class="bar-chart" id="chart-weekly">
               ${weekly
@@ -65,7 +67,7 @@ const ReportsView = (() => {
                   (d) => `
                 <div class="bar-col">
                   <div class="bar-fill-wrap">
-                    <div class="bar-fill" style="height:${Math.round((d.count / maxWeekly) * 100)}%" title="${d.count} generations">
+                    <div class="bar-fill" style="height:${Math.round((d.count / maxWeekly) * 100)}%" title="${d.count} ${t('reports.generationsUnit')}">
                       <div class="bar-tooltip">${d.count}</div>
                     </div>
                   </div>
@@ -80,8 +82,8 @@ const ReportsView = (() => {
           <!-- Model Usage -->
           <div class="chart-card">
             <div class="chart-card-header">
-              <h3 class="chart-title">Model Usage Breakdown</h3>
-              <span class="chart-badge">${modelBreakdown.length} models</span>
+              <h3 class="chart-title">${t('reports.modelsTitle')}</h3>
+              <span class="chart-badge">${t('reports.modelsBadge').replace('{n}', modelBreakdown.length)}</span>
             </div>
             <div class="donut-chart-wrap">
               ${renderDonut(modelBreakdown)}
@@ -107,8 +109,8 @@ const ReportsView = (() => {
         <!-- Application Pipeline -->
         <div class="chart-card" style="margin-top:0">
           <div class="chart-card-header">
-            <h3 class="chart-title">Application Pipeline</h3>
-            <span class="chart-badge">${jobs.length} total</span>
+            <h3 class="chart-title">${t('reports.pipelineTitle')}</h3>
+            <span class="chart-badge">${t('reports.totalBadge').replace('{n}', jobs.length)}</span>
           </div>
           <div class="pipeline-stages">
             ${['wishlist', 'applied', 'interview', 'offer', 'rejected']
@@ -116,11 +118,11 @@ const ReportsView = (() => {
                 const count = stageMap[stage] || 0;
                 const pct = jobs.length ? Math.round((count / jobs.length) * 100) : 0;
                 const labels = {
-                  wishlist: 'Wishlist',
-                  applied: 'Applied',
-                  interview: 'Interview',
-                  offer: 'Offer',
-                  rejected: 'Rejected',
+                  wishlist: t('reports.stageWishlist'),
+                  applied: t('reports.stageApplied'),
+                  interview: t('reports.stageInterview'),
+                  offer: t('reports.stageOffer'),
+                  rejected: t('reports.stageRejected'),
                 };
                 return `
                 <div class="pipeline-stage">
@@ -142,18 +144,18 @@ const ReportsView = (() => {
         <!-- Model Perf Table -->
         <div class="chart-card" style="margin-top:0">
           <div class="chart-card-header">
-            <h3 class="chart-title">Model Performance</h3>
+            <h3 class="chart-title">${t('reports.perfTitle')}</h3>
           </div>
           <table class="perf-table">
             <thead>
               <tr>
-                <th>Model</th>
-                <th>Provider</th>
-                <th>Latency</th>
-                <th>Context</th>
-                <th>Pricing</th>
-                <th>Best For</th>
-                <th>Status</th>
+                <th>${t('reports.thModel')}</th>
+                <th>${t('reports.thProvider')}</th>
+                <th>${t('reports.thLatency')}</th>
+                <th>${t('reports.thContext')}</th>
+                <th>${t('reports.thPricing')}</th>
+                <th>${t('reports.thBestFor')}</th>
+                <th>${t('reports.thStatus')}</th>
               </tr>
             </thead>
             <tbody>
@@ -180,8 +182,8 @@ const ReportsView = (() => {
         <!-- Agent Activity -->
         <div class="chart-card" style="margin-top:0">
           <div class="chart-card-header">
-            <h3 class="chart-title">Agent Roster</h3>
-            <span class="chart-badge">${agents.length} agents · ${agents.filter((a) => a.pinned).length} pinned</span>
+            <h3 class="chart-title">${t('reports.agentsTitle')}</h3>
+            <span class="chart-badge">${t('reports.agentsBadge').replace('{n}', agents.length).replace('{m}', agents.filter((a) => a.pinned).length)}</span>
           </div>
           <div class="agent-activity-grid">
             ${agents
@@ -192,7 +194,7 @@ const ReportsView = (() => {
                 <div class="agent-activity-avatar">${KairosIcons.get(a.avatar, 14)}</div>
                 <div class="agent-activity-name">${escapeHtml(a.name)}</div>
                 <div class="agent-activity-cat">${escapeHtml(a.category)}</div>
-                <div class="agent-activity-msgs">${(a.history || []).length} msgs</div>
+                <div class="agent-activity-msgs">${t('reports.msgsCount').replace('{n}', (a.history || []).length)}</div>
               </div>
             `
               )
@@ -217,7 +219,7 @@ const ReportsView = (() => {
   }
 
   function renderDonut(data) {
-    if (!data.length) return '<div style="color:var(--k-t3);padding:var(--sp-4)">No data</div>';
+    if (!data.length) return '<div style="color:var(--k-t3);padding:var(--sp-4)">' + t('reports.noData') + '</div>';
     const total = data.reduce((sum, d) => sum + d.pct, 0);
     let cumulative = 0;
     const r = 60;
@@ -250,7 +252,7 @@ const ReportsView = (() => {
         ${segments.join('')}
         <circle cx="${cx}" cy="${cy}" r="${r - 12}" fill="var(--k-s1)" />
         <text x="${cx}" y="${cy - 4}" text-anchor="middle" fill="var(--k-t1)" font-size="18" font-weight="600">${total}%</text>
-        <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="var(--k-t3)" font-size="10">Used</text>
+        <text x="${cx}" y="${cy + 16}" text-anchor="middle" fill="var(--k-t3)" font-size="10">${t('reports.usedLabel')}</text>
       </svg>
     `;
   }
