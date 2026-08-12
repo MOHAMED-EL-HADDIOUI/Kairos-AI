@@ -7,6 +7,7 @@ const PortfolioView = (() => {
   let _activeProject = null;
   let _streaming = false;
   let _generatedCase = '';
+  const t = (key, fallback) => (window.KairosI18nEngine ? window.KairosI18nEngine.t(key, fallback) : fallback || key);
 
   function render(container) {
     const projects = Store.get('projects') || [];
@@ -16,12 +17,12 @@ const PortfolioView = (() => {
         <!-- Sidebar -->
         <aside class="portfolio-sidebar">
           <div class="portfolio-sidebar-header">
-            <h2 class="portfolio-sidebar-title">Portfolio</h2>
+            <h2 class="portfolio-sidebar-title">${t('portfolio.title')}</h2>
             <button class="btn-portfolio-add" id="btn-portfolio-add-proj">+</button>
           </div>
-          <div class="portfolio-sidebar-subtitle">Developer showcase builder</div>
+          <div class="portfolio-sidebar-subtitle">${t('portfolio.subtitle')}</div>
           <div class="portfolio-project-list">
-            ${projects.length === 0 ? `<div class="portfolio-empty-list">No projects yet</div>` : ''}
+            ${projects.length === 0 ? `<div class="portfolio-empty-list">${t('portfolio.noneYet')}</div>` : ''}
             ${projects
               .map(
                 (p) => `
@@ -53,29 +54,29 @@ const PortfolioView = (() => {
       <div class="portfolio-home">
         <div class="portfolio-home-hero">
           <div class="portfolio-home-icon">${KairosIcons.get('palette', 32)}</div>
-          <h2 class="portfolio-home-title">Portfolio Builder</h2>
-          <p class="portfolio-home-sub">Transform your projects into compelling case studies that showcase real impact and technical depth.</p>
+          <h2 class="portfolio-home-title">${t('portfolio.builderTitle')}</h2>
+          <p class="portfolio-home-sub">${t('portfolio.homeSub')}</p>
           <button class="btn-portfolio-cta" id="btn-portfolio-start">
-            Create Your First Case Study →
+            ${t('portfolio.ctaFirst')}
           </button>
         </div>
 
         <div class="portfolio-stats-row">
           <div class="portfolio-stat">
             <div class="portfolio-stat-value">${projects.length}</div>
-            <div class="portfolio-stat-label">Projects</div>
+            <div class="portfolio-stat-label">${t('portfolio.statProjects')}</div>
           </div>
           <div class="portfolio-stat">
             <div class="portfolio-stat-value">${projects.filter((p) => p.status === 'In Progress').length}</div>
-            <div class="portfolio-stat-label">In Progress</div>
+            <div class="portfolio-stat-label">${t('portfolio.statInProgress')}</div>
           </div>
           <div class="portfolio-stat">
             <div class="portfolio-stat-value">${Math.round(projects.reduce((s, p) => s + (p.progress || 0), 0) / Math.max(projects.length, 1))}%</div>
-            <div class="portfolio-stat-label">Avg Completion</div>
+            <div class="portfolio-stat-label">${t('portfolio.statAvgCompletion')}</div>
           </div>
         </div>
 
-        <h3 class="portfolio-section-label">Your Projects</h3>
+        <h3 class="portfolio-section-label">${t('portfolio.yourProjects')}</h3>
         <div class="portfolio-cards-grid">
           ${projects
             .map(
@@ -94,8 +95,8 @@ const PortfolioView = (() => {
                 <span class="portfolio-progress-pct">${escapeHtml(p.progress || 0)}%</span>
               </div>
               <div class="portfolio-card-meta">
-                Updated ${escapeHtml(p.updatedAt)}
-                ${p.members ? ` · ${p.members.length} member${p.members.length > 1 ? 's' : ''}` : ''}
+                ${t('portfolio.updated').replace('{n}', escapeHtml(p.updatedAt))}
+                ${p.members ? ` · ${p.members.length} ${p.members.length > 1 ? t('portfolio.membersPlural') : t('portfolio.membersSingular')}` : ''}
               </div>
             </div>
           `
@@ -113,45 +114,45 @@ const PortfolioView = (() => {
     return `
       <div class="portfolio-detail">
         <div class="portfolio-detail-header">
-          <button class="btn-portfolio-back" id="btn-portfolio-back">← Back</button>
+          <button class="btn-portfolio-back" id="btn-portfolio-back">${t('portfolio.back')}</button>
           <h2 class="portfolio-detail-title">${escapeHtml(proj.title)}</h2>
           <span class="portfolio-card-status portfolio-status-${escapeHtml(proj.status.replace(' ', '-').toLowerCase())}">${escapeHtml(proj.status)}</span>
         </div>
 
         <!-- Case Study Generator -->
         <div class="portfolio-generator-section">
-          <h3 class="portfolio-gen-label">AI Case Study Generator</h3>
-          <p class="portfolio-gen-sub">Describe your project and let Kairos AI craft a compelling case study.</p>
+          <h3 class="portfolio-gen-label">${t('portfolio.genLabel')}</h3>
+          <p class="portfolio-gen-sub">${t('portfolio.genSub')}</p>
 
           <div class="portfolio-form-grid">
             <div class="form-group">
-              <label class="form-label">Problem Statement</label>
-              <textarea id="port-problem" class="form-input" rows="2" placeholder="What problem did this project solve?"></textarea>
+              <label class="form-label">${t('portfolio.labelProblem')}</label>
+              <textarea id="port-problem" class="form-input" rows="2" placeholder="${t('portfolio.phProblem')}"></textarea>
             </div>
             <div class="form-group">
-              <label class="form-label">Your Solution</label>
-              <textarea id="port-solution" class="form-input" rows="2" placeholder="What did you build and how?"></textarea>
+              <label class="form-label">${t('portfolio.labelSolution')}</label>
+              <textarea id="port-solution" class="form-input" rows="2" placeholder="${t('portfolio.phSolution')}"></textarea>
             </div>
             <div class="form-group">
-              <label class="form-label">Measurable Impact</label>
-              <textarea id="port-impact" class="form-input" rows="2" placeholder="E.g. Reduced load time 60%, 10k users, $2M ARR…"></textarea>
+              <label class="form-label">${t('portfolio.labelImpact')}</label>
+              <textarea id="port-impact" class="form-input" rows="2" placeholder="${t('portfolio.phImpact')}"></textarea>
             </div>
             <div class="form-group">
-              <label class="form-label">Tech Stack</label>
-              <input id="port-stack" class="form-input" placeholder="React, Node.js, PostgreSQL, AWS…" />
+              <label class="form-label">${t('portfolio.labelStack')}</label>
+              <input id="port-stack" class="form-input" placeholder="${t('portfolio.phStack')}" />
             </div>
             <div class="form-group">
-              <label class="form-label">Team Size & Role</label>
-              <input id="port-role" class="form-input" placeholder="Solo developer / Led team of 5" />
+              <label class="form-label">${t('portfolio.labelRole')}</label>
+              <input id="port-role" class="form-input" placeholder="${t('portfolio.phRole')}" />
             </div>
             <div class="form-group">
-              <label class="form-label">Duration</label>
-              <input id="port-duration" class="form-input" placeholder="6 months / Q1 2025 – Q3 2025" />
+              <label class="form-label">${t('portfolio.labelDuration')}</label>
+              <input id="port-duration" class="form-input" placeholder="${t('portfolio.phDuration')}" />
             </div>
           </div>
 
           <button class="btn-portfolio-generate" id="btn-portfolio-generate">
-            ${KairosIcons.get('sparkle', 14)} Generate Case Study
+            ${KairosIcons.get('sparkle', 14)} ${t('portfolio.genBtn')}
           </button>
         </div>
 
@@ -161,8 +162,8 @@ const PortfolioView = (() => {
             ? `
           <div class="portfolio-output-section">
             <div class="portfolio-output-toolbar">
-              <span class="portfolio-output-label">${KairosIcons.get('document', 13)} Generated Case Study</span>
-              <button class="btn-cl-tool" id="btn-port-copy">Copy</button>
+              <span class="portfolio-output-label">${KairosIcons.get('document', 13)} ${t('portfolio.outputLabel')}</span>
+              <button class="btn-cl-tool" id="btn-port-copy">${t('portfolio.copy')}</button>
             </div>
             <pre class="portfolio-output-text">${escapeHtml(_generatedCase)}</pre>
           </div>
@@ -204,13 +205,13 @@ const PortfolioView = (() => {
     const duration = g('port-duration');
 
     if (!problem || !solution) {
-      showToast('Please fill in Problem Statement and Solution.', 'warning');
+      showToast(t('portfolio.toastFill'), 'warning');
       return;
     }
 
     const settings = Store.getSettings();
     if (!settings.apiKey) {
-      showToast('API key required. Configure it in Settings.', 'warning');
+      showToast(t('portfolio.toastApiKey'), 'warning');
       return;
     }
 
@@ -233,7 +234,7 @@ Structure the case study with these sections:
 Write in first-person, active voice. Be specific about technical decisions and measurable outcomes.`;
 
     const btn = container.querySelector('#btn-portfolio-generate');
-    if (btn) btn.textContent = 'Generating…';
+    if (btn) btn.textContent = t('portfolio.generating');
     _streaming = true;
     _generatedCase = '';
 
@@ -253,10 +254,10 @@ Write in first-person, active voice. Be specific about technical decisions and m
         }
       );
     } catch (err) {
-      showToast(`Error: ${err.message}`, 'error');
+      showToast(`${t('portfolio.toastError')}: ${err.message}`, 'error');
     } finally {
       _streaming = false;
-      if (btn) btn.innerHTML = `${KairosIcons.get('sparkle', 14)} Generate Case Study`;
+      if (btn) btn.innerHTML = `${KairosIcons.get('sparkle', 14)} ${t('portfolio.genBtn')}`;
       render(container);
     }
   }
@@ -294,7 +295,7 @@ Write in first-person, active voice. Be specific about technical decisions and m
       btnCopy.addEventListener('click', () => {
         if (_generatedCase) {
           navigator.clipboard.writeText(_generatedCase);
-          showToast('Copied!', 'success');
+          showToast(t('portfolio.toastCopied'), 'success');
         }
       });
     }
