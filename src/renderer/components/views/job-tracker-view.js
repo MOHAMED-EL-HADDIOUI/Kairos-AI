@@ -26,15 +26,20 @@
 //
 // XSS: all user content escaped via _escape().
 window.KairosJobTrackerView = {
+  _t(key, fallback) {
+    return window.KairosI18nEngine
+      ? window.KairosI18nEngine.t(key, fallback)
+      : fallback || key;
+  },
   // Stage colours live in kairos-ui.css as --stage-* custom properties so the
   // board re-themes with the rest of the app instead of pinning five hex
   // literals into the markup.
   _stages: [
-    { id: 'wishlist', title: 'Wishlist', subtitle: 'Saved for later' },
-    { id: 'applied', title: 'Applied', subtitle: 'Awaiting reply' },
-    { id: 'interview', title: 'Interviewing', subtitle: 'In conversation' },
-    { id: 'offer', title: 'Offer', subtitle: 'Decision time' },
-    { id: 'rejected', title: 'Closed', subtitle: 'Archived' },
+    { id: 'wishlist', title: this._t('jobTracker.stageWishlist'), subtitle: this._t('jobTracker.stageWishlistSub') },
+    { id: 'applied', title: this._t('jobTracker.stageApplied'), subtitle: this._t('jobTracker.stageAppliedSub') },
+    { id: 'interview', title: this._t('jobTracker.stageInterview'), subtitle: this._t('jobTracker.stageInterviewSub') },
+    { id: 'offer', title: this._t('jobTracker.stageOffer'), subtitle: this._t('jobTracker.stageOfferSub') },
+    { id: 'rejected', title: this._t('jobTracker.stageClosed'), subtitle: this._t('jobTracker.stageClosedSub') },
   ],
 
   // Line icons, 24px grid, stroke-based — one visual language with the sidebar
@@ -84,7 +89,7 @@ window.KairosJobTrackerView = {
                 </svg>
               </div>
               <div>
-                <h2 class="gradient-text-gold">Job pipeline</h2>
+                <h2 class="gradient-text-gold">${this._t('jobTracker.pipelineTitle')}</h2>
                 <p>${this._headerSummary(jobs)}</p>
               </div>
             </div>
@@ -95,9 +100,9 @@ window.KairosJobTrackerView = {
                   <circle cx="11" cy="11" r="8"/>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
-                <label class="sr-only" for="job-search">Filter applications</label>
+                <label class="sr-only" for="job-search">${this._t('jobTracker.filterLabel')}</label>
                 <input type="text" class="text-input input-enhanced" id="job-search"
-                       placeholder="Filter company or role…" value="${this._escape(this._searchQuery)}" autocomplete="off"/>
+                       placeholder="${this._t('jobTracker.filterPlaceholder')}" value="${this._escape(this._searchQuery)}" autocomplete="off"/>
               </div>
 
               <!-- Segmented control is a real radiogroup: it is a choice
@@ -125,7 +130,7 @@ window.KairosJobTrackerView = {
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
-                <span>Add application</span>
+                <span>${this._t('jobTracker.addApplication')}</span>
               </button>
             </div>
           </div>
@@ -152,8 +157,8 @@ window.KairosJobTrackerView = {
           <div class="job-modal glass-card-elevated" role="dialog" aria-labelledby="job-modal-title" aria-modal="true">
             <div class="job-modal-header">
               <div class="modal-header-info">
-                <h3 id="job-modal-title">Add job application</h3>
-                <p class="modal-subtitle">Company and role are all you need. Everything else can wait.</p>
+                <h3 id="job-modal-title">${this._t('jobTracker.addModalTitle')}</h3>
+                <p class="modal-subtitle">${this._t('jobTracker.addModalDesc')}</p>
               </div>
               <button type="button" class="btn btn-ghost btn-icon-sm" id="btn-modal-close" aria-label="Close dialog">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -165,13 +170,13 @@ window.KairosJobTrackerView = {
             <form id="job-form" class="job-modal-body" novalidate>
               <div class="form-row form-row-2">
                 <div class="field">
-                  <label class="input-label" for="job-company">Company <span class="req" aria-hidden="true">*</span></label>
+                  <label class="input-label" for="job-company">${this._t('jobTracker.companyLabel')} <span class="req" aria-hidden="true">*</span></label>
                   <input type="text" id="job-company" class="text-input input-enhanced" required
                          aria-describedby="job-company-error" placeholder="e.g. Google DeepMind" autocomplete="organization"/>
                   <p class="field-error" id="job-company-error" role="alert" hidden></p>
                 </div>
                 <div class="field">
-                  <label class="input-label" for="job-role">Role <span class="req" aria-hidden="true">*</span></label>
+                  <label class="input-label" for="job-role">${this._t('jobTracker.roleLabel')} <span class="req" aria-hidden="true">*</span></label>
                   <input type="text" id="job-role" class="text-input input-enhanced" required
                          aria-describedby="job-role-error" placeholder="e.g. Senior AI Engineer"/>
                   <p class="field-error" id="job-role-error" role="alert" hidden></p>
@@ -180,17 +185,17 @@ window.KairosJobTrackerView = {
 
               <div class="form-row form-row-2">
                 <div class="field">
-                  <label class="input-label" for="job-location">Location</label>
-                  <input type="text" id="job-location" class="text-input input-enhanced" placeholder="Remote / London / SF"/>
+                  <label class="input-label" for="job-location">${this._t('jobTracker.locationLabel')}</label>
+                  <input type="text" id="job-location" class="text-input input-enhanced" placeholder="${this._t('jobTracker.locationPlaceholder')}"/>
                 </div>
                 <div class="field">
-                  <label class="input-label" for="job-salary">Compensation</label>
+                  <label class="input-label" for="job-salary">${this._t('jobTracker.compensationLabel')}</label>
                   <input type="text" id="job-salary" class="text-input input-enhanced" placeholder="e.g. £120k – £150k + equity"/>
                 </div>
               </div>
 
               <fieldset class="form-row stage-fieldset">
-                <legend class="input-label">Stage</legend>
+                <legend class="input-label">${this._t('jobTracker.stageSelectLabel')}</legend>
                 <div class="stage-picker-grid" id="stage-picker-grid">
                   ${this._stages
                     .map(
@@ -208,29 +213,29 @@ window.KairosJobTrackerView = {
 
               <div class="form-row form-row-2">
                 <div class="field">
-                  <label class="input-label" for="job-match">Match score</label>
+                  <label class="input-label" for="job-match">${this._t('jobTracker.matchScoreLabel')}</label>
                   <input type="number" id="job-match" class="text-input input-enhanced" min="0" max="100" value="85"
                          aria-describedby="job-match-hint" inputmode="numeric"/>
-                  <p class="field-hint" id="job-match-hint">How well your CV fits the posting, 0–100.</p>
+                  <p class="field-hint" id="job-match-hint">${this._t('jobTracker.matchScoreDesc')}</p>
                 </div>
                 <div class="field">
-                  <label class="input-label" for="job-tags">Tags</label>
+                  <label class="input-label" for="job-tags">${this._t('jobTracker.tagsLabel')}</label>
                   <input type="text" id="job-tags" class="text-input input-enhanced"
-                         aria-describedby="job-tags-hint" placeholder="AI/LLM, Remote, Staff"/>
-                  <p class="field-hint" id="job-tags-hint">Separate with commas.</p>
+                         aria-describedby="job-tags-hint" placeholder="${this._t('jobTracker.tagsPlaceholder')}"/>
+                  <p class="field-hint" id="job-tags-hint">${this._t('jobTracker.tagsHint')}</p>
                 </div>
               </div>
 
               <div class="form-row field">
-                <label class="input-label" for="job-notes">Notes</label>
+                <label class="input-label" for="job-notes">${this._t('jobTracker.notesLabel')}</label>
                 <textarea id="job-notes" class="text-input input-enhanced" rows="3"
-                          placeholder="Referral contact, key requirements, prep notes…"></textarea>
+                          placeholder="${this._t('jobTracker.notesPlaceholder')}"></textarea>
               </div>
 
               <div class="job-modal-footer">
-                <button type="button" class="btn btn-secondary" id="btn-modal-cancel">Cancel</button>
+                <button type="button" class="btn btn-secondary" id="btn-modal-cancel">${this._t('jobTracker.cancel')}</button>
                 <button type="submit" class="btn btn-gold" id="btn-modal-save">
-                  <span class="btn-label">Save application</span>
+                  <span class="btn-label">${this._t('jobTracker.saveApplication')}</span>
                 </button>
               </div>
             </form>
@@ -365,7 +370,7 @@ window.KairosJobTrackerView = {
             <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
           </svg>
         </div>
-        <h3 class="empty-state-title">No applications tracked yet</h3>
+        <h3 class="empty-state-title">${this._t('jobTracker.emptyTracked')}</h3>
         <p class="empty-state-description">
           Add the first role you are chasing. Cards move left to right as you progress —
           drag them, or use the arrow keys when a card is focused.
@@ -434,7 +439,7 @@ window.KairosJobTrackerView = {
                     <span class="column-count-pill">${stageJobs.length}</span>
                   </div>
                   <button class="btn-col-add" data-stage="${stage.id}"
-                          aria-label="Add application to ${stage.title}" title="Add to ${stage.title}">
+                          aria-label="Add application to ${stage.title}" title="${this._t('jobTracker.addToStage').replace('{stage}', stage.title)}">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
                   </button>
                 </div>
@@ -444,7 +449,7 @@ window.KairosJobTrackerView = {
                     stageJobs.length === 0
                       ? `<div class="kanban-empty-drop" data-stage="${stage.id}">
                           <span class="kanban-empty-hint">${this._escape(stage.subtitle)}</span>
-                          <button type="button" class="kanban-empty-add" data-stage="${stage.id}">Add here</button>
+                          <button type="button" class="kanban-empty-add" data-stage="${stage.id}">${this._t('jobTracker.addHere')}</button>
                          </div>`
                       : stageJobs.map((job) => this._renderKanbanCard(job, stage)).join('')
                   }
@@ -478,7 +483,7 @@ window.KairosJobTrackerView = {
           </div>
           ${
             hasScore
-              ? `<span class="match-score-badge ${scoreClass}" title="CV match score">${score}%</span>`
+              ? `<span class="match-score-badge ${scoreClass}" title="${this._t('jobTracker.cvMatchScore')}">${score}%</span>`
               : ''
           }
         </div>
@@ -522,7 +527,7 @@ window.KairosJobTrackerView = {
         }
 
         <div class="card-bottom-row">
-          <span class="job-date-text">${this._escape(job.date || 'Recently added')}</span>
+          <span class="job-date-text">${this._escape(job.date || this._t('jobTracker.recentlyAdded'))}</span>
           <div class="card-actions-group">
             <button class="btn-card-action btn-edit-job" data-id="${job.id}" aria-label="Edit ${this._escape(job.company)} application">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
@@ -544,17 +549,17 @@ window.KairosJobTrackerView = {
     return `
       <div class="table-container glass-card">
         <table class="pipeline-table">
-          <caption class="sr-only">Job applications, ${filteredJobs.length} shown</caption>
+          <caption class="sr-only">${this._t('jobTracker.jobsShown').replace('{n}', filteredJobs.length)}</caption>
           <thead>
             <tr>
-              <th scope="col">Company</th>
-              <th scope="col">Role</th>
-              <th scope="col">Stage</th>
-              <th scope="col">Location</th>
-              <th scope="col">Compensation</th>
-              <th scope="col" class="th-num">Match</th>
-              <th scope="col">Added</th>
-              <th scope="col" class="th-actions">Actions</th>
+              <th scope="col">${this._t('jobTracker.companyLabel')}</th>
+              <th scope="col">${this._t('jobTracker.roleLabel')}</th>
+              <th scope="col">${this._t('jobTracker.stageSelectLabel')}</th>
+              <th scope="col">${this._t('jobTracker.locationLabel')}</th>
+              <th scope="col">${this._t('jobTracker.compensationLabel')}</th>
+              <th scope="col" class="th-num">${this._t('jobTracker.matchHeader')}</th>
+              <th scope="col">${this._t('jobTracker.addedHeader')}</th>
+              <th scope="col" class="th-actions">${this._t('jobTracker.actionsHeader')}</th>
             </tr>
           </thead>
           <tbody>
@@ -593,8 +598,8 @@ window.KairosJobTrackerView = {
                           <td class="td-num">${hasScore ? `<span class="match-score-badge ${scoreClass}">${score}%</span>` : '—'}</td>
                           <td class="td-date">${this._escape(job.date || '—')}</td>
                           <td class="td-actions">
-                            <button class="btn btn-ghost btn-xs btn-edit-job" data-id="${job.id}">Edit</button>
-                            <button class="btn btn-ghost btn-xs btn-danger-text btn-delete-job" data-id="${job.id}">Delete</button>
+                            <button class="btn btn-ghost btn-xs btn-edit-job" data-id="${job.id}">${this._t('jobTracker.edit')}</button>
+                            <button class="btn btn-ghost btn-xs btn-danger-text btn-delete-job" data-id="${job.id}">${this._t('jobTracker.delete')}</button>
                           </td>
                         </tr>
                       `;
@@ -886,7 +891,7 @@ window.KairosJobTrackerView = {
     const undoBtn = document.createElement('button');
     undoBtn.type = 'button';
     undoBtn.className = 'k-undo-btn';
-    undoBtn.textContent = 'Undo';
+    undoBtn.textContent = this._t('chat.undo');
 
     toast.append(label, undoBtn);
     container.appendChild(toast);
