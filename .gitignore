@@ -19,6 +19,7 @@ out/
 
 # Local IDE/agent configuration (may contain secrets)
 .claude/
+.opencode/
 
 # OS files
 .DS_Store
