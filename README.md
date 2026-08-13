@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/kairos-logo.png" alt="Kairos AI Logo" width="140" />
+<img width="140"  alt="Kairos AI Logo" src="https://github.com/user-attachments/assets/dca61e55-d713-48de-bf87-56498dd823d2" />
 
 # Kairos AI
 
