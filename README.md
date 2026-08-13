@@ -24,6 +24,9 @@ behind a single, themeable, accessible interface.
 
 </div>
 
+<img width="692" height="388" alt="Demo" src="https://github.com/user-attachments/assets/cb5e6b62-e41d-4cd9-a07b-7c5b0c5a6e53" />
+
+
 ---
 
 ## 📑 Table of Contents
