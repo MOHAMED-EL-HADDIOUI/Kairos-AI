@@ -17,7 +17,9 @@ function isValidKey(key) {
  * @throws when the key file is unreadable.
  */
 function loadOrCreateKey({ safeStorage, userDataPath, logger = console }) {
-  const keyFile = path.join(userDataPath, 'kairos-key.bin');
+  // userDataPath is a system path from Electron's app.getPath('userData');
+  // the file name is a hardcoded constant, not user input.
+  const keyFile = path.join(userDataPath, 'kairos-key.bin'); // nosemgrep: javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal
   const storage = safeStorage && safeStorage.isEncryptionAvailable ? safeStorage : null;
 
   const readStoredKey = () => {
