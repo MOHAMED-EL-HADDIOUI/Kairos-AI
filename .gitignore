@@ -43,3 +43,7 @@ playwright-report/
 test-results/
 semgrep-results*.json
 coverage/
+
+# Python bytecode and local caches
+__pycache__/
+*.py[cod]
